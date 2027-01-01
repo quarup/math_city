@@ -245,11 +245,15 @@ GeneratedQuestion decimalNotationHundredths(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Now write it: 0, point, tenths, hundredths.',
+      // 40 hundredths is 0.4: nothing to write after the tenths, and the
+      // wrong choices drop their end zeros too.
+      prompt: left == 0
+          ? 'Now write it: 0, point, tenths. No hundredths left.'
+          : 'Now write it: 0, point, tenths, hundredths.',
       answer: correct,
       distractors: _stepDecimalSlips(answer, [
         '0.$left$tenths',
-        '$tenths.$left',
+        if (left == 0) '$tenths' else '$tenths.$left',
         '$n',
         '0.00$n',
       ]),
@@ -369,7 +373,7 @@ List<WalkthroughStep> _compareDecimalSteps({
   steps.add(
     WalkthroughStep(
       prompt: a == b
-          ? 'All digits match. Which is bigger?'
+          ? 'Look at both numbers now. Which is bigger?'
           : 'So which is bigger?',
       answer: correct,
       distractors: choices,
@@ -492,17 +496,21 @@ WalkthroughStep _putPointStep({
   required Decimal result,
   required List<WorkLine> lines,
 }) {
-  final zeros = '$whole'.length <= places ? ' Add 0s.' : '';
+  // The answer is written the way the question wants it (8.6, not 8.60),
+  // so the wrong choices are too: an end zero must not give them away.
+  final hint = '$whole'.length <= places
+      ? ' Add 0s.'
+      : (whole % 10 == 0 ? ' Drop end 0s.' : '');
   return WalkthroughStep(
     prompt:
         'Put the point in $whole, $places ${places == 1 ? "place" : "places"} '
-        'from the right.$zeros',
+        'from the right.$hint',
     answer: result.toCanonical(),
     distractors: _stepDecimalSlips(result, [
-      _withPlaces(whole, places - 1),
-      _withPlaces(whole, places + 1),
+      Decimal(whole, places - 1).toCanonical(),
+      Decimal(whole, places + 1).toCanonical(),
       '$whole',
-      _withPlaces(whole, places + 2),
+      Decimal(whole, places + 2).toCanonical(),
     ]),
     answerFormat: AnswerFormat.decimal,
     diagram: WorkBoardSpec(
@@ -549,8 +557,8 @@ List<WalkthroughStep>? _addSubDecimalSteps(
     if (short != null)
       WalkthroughStep(
         prompt:
-            'Write ${short.toCanonical()} with $places digits after the '
-            'point.',
+            'Write ${short.toCanonical()} with $places '
+            '${places == 1 ? "digit" : "digits"} after the point.',
         answer: _withPlaces(inPlaces(short), places),
         distractors: _stepDecimalSlips(short, [
           _withPlaces(short.scaled, places),
@@ -568,18 +576,21 @@ List<WalkthroughStep>? _addSubDecimalSteps(
         ),
       ),
     WalkthroughStep(
-      prompt: '${isAdd ? "Add" : "Subtract"} without the points: $x $op $y',
+      prompt: 'Leave out the points and ${isAdd ? "add" : "subtract"}.',
       answer: '$w',
       distractors: stepDistractors([
+        // Slips: the digits as first written, not lined up (0.1 + 8.32 as
+        // 1 + 832); the other operation; a ten too many or too few.
+        if (isAdd) a.scaled + b.scaled else (a.scaled - b.scaled).abs(),
         if (isAdd) (x - y).abs() else x + y,
         w + 10,
-        w - 10,
+        if (w >= 10) w - 10,
       ], answer: w),
       diagram: WorkBoardSpec(
         lines: [
           problem,
           if (short != null) lined,
-          const WorkLine('without points = ?', mark: asking),
+          WorkLine('$x $op $y = ?', mark: asking),
         ],
       ),
     ),
@@ -706,10 +717,11 @@ Decimal _pickAddSubOperand(Random rand) {
 // Multiplication (Grade 5)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// Walk-through of decimal multiplication: leave the points out, multiply
-/// (one factor split into its biggest place and the rest when both are over
-/// 9), count the places, put the point back. [x] × [y] are the factors
-/// without their points, in the question's order.
+/// Walk-through of decimal multiplication: leave the points out, multiply,
+/// count the places, put the point back. One factor is kept whole and the
+/// other taken apart by its places, so each step multiplies by one digit
+/// (18 × 12 is 18 × 10 and 18 × 2). [x] × [y] are the factors without their
+/// points, in the question's order.
 List<WalkthroughStep> _multDecimalSteps({
   required String problem,
   required int x,
@@ -721,93 +733,101 @@ List<WalkthroughStep> _multDecimalSteps({
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final product = x * y;
-  // Split the smaller factor: 18 × 12 becomes 18 × 10 and 18 × 2.
-  final split = min(x, y);
-  final other = max(x, y);
-  var unit = 1;
-  while (split ~/ unit >= 10) {
-    unit *= 10;
-  }
-  var big = split ~/ unit * unit;
-  var rest = split - big;
-  // A one-digit factor splits the other one instead (28 × 9).
-  var kept = other;
-  if (split < 10 && other >= 10) {
-    unit = 1;
-    while (other ~/ unit >= 10) {
-      unit *= 10;
+  // 432 → [400, 30, 2]; a zero digit gives no part.
+  List<int> partsOf(int v) {
+    final out = <int>[];
+    var unit = 1;
+    for (var r = v; r > 0; r ~/= 10, unit *= 10) {
+      if (r % 10 != 0) out.insert(0, r % 10 * unit);
     }
-    big = other ~/ unit * unit;
-    rest = other - big;
-    kept = split;
+    return out;
   }
-  final isSplit = big >= 10 && rest > 0;
-  final head = [
-    WorkLine(problem),
-    WorkLine('without points: $x × $y', mark: worked),
+
+  // A one-digit factor is the one kept (8 × 432 is 8 × 400, 8 × 30 and
+  // 8 × 2, all facts); otherwise the factor with fewer parts is split.
+  final lo = min(x, y);
+  final hi = max(x, y);
+  final loParts = partsOf(lo);
+  final hiParts = partsOf(hi);
+  final splitHi = lo < 10 || hiParts.length < loParts.length;
+  final kept = splitHi ? lo : hi;
+  final taken = splitHi ? hi : lo;
+  final parts = splitHi ? hiParts : loParts;
+  // Times 1 needs no taking apart.
+  final isSplit = parts.length > 1 && lo > 1;
+  final problemLine = WorkLine(problem);
+  final withoutPoints = WorkLine('without points: $x × $y', mark: worked);
+  final partLines = [
+    for (final f in parts) WorkLine('$kept × $f = ${kept * f}', mark: worked),
   ];
+  final named = parts.length == 2
+      ? '${parts[0]} and ${parts[1]}'
+      : '${parts.sublist(0, parts.length - 1).join(", ")} and ${parts.last}';
 
-  WalkthroughStep times(int f, List<WorkLine> lines) => WalkthroughStep(
-    prompt: 'What is $kept × $f?',
-    answer: '${kept * f}',
-    distractors: stepDistractors([
-      kept + f,
-      kept * f + kept,
-      if (f >= 10) kept * f ~/ 10 else kept * f - kept,
-    ], answer: kept * f),
-    practices: kept < 10 && f < 10
-        ? 'mult_facts_within_100'
-        : (kept < 10 && f < 100 && f % 10 == 0
-              ? 'mult_1digit_by_multiple_of_10'
-              : null),
-    diagram: WorkBoardSpec(
-      lines: [
-        ...lines,
-        WorkLine('$kept × $f = ?', mark: asking),
-      ],
-    ),
-  );
+  WalkthroughStep times(int i) {
+    final f = parts[i];
+    // The board shows four lines well; the problem makes way for the parts.
+    final above = [
+      if (i < 2) problemLine,
+      withoutPoints,
+      ...partLines.take(i),
+    ];
+    return WalkthroughStep(
+      prompt: i == 0 ? '$taken is $named. Start with the $f.' : 'Now the $f.',
+      answer: '${kept * f}',
+      distractors: stepDistractors([
+        kept + f,
+        kept * f + kept,
+        if (f >= 10) kept * f ~/ 10 else kept * f - kept,
+      ], answer: kept * f),
+      practices: kept < 10 && f < 10
+          ? 'mult_facts_within_100'
+          : (kept < 10 && f < 100 ? 'mult_1digit_by_multiple_of_10' : null),
+      diagram: WorkBoardSpec(
+        lines: [
+          ...above,
+          WorkLine('$kept × $f = ?', mark: asking),
+        ],
+      ),
+    );
+  }
 
-  final bigLine = WorkLine('$kept × $big = ${kept * big}', mark: worked);
-  final restLine = WorkLine('$kept × $rest = ${kept * rest}', mark: worked);
   final productLine = WorkLine('$x × $y = $product', mark: worked);
-  // The board holds five lines, so the two parts make way for their total.
-  final done = [WorkLine(problem), productLine];
+  // The parts make way for their total.
+  final done = [problemLine, productLine];
 
   return [
     if (isSplit) ...[
-      times(big, head),
-      times(rest, [...head, bigLine]),
+      for (var i = 0; i < parts.length; i++) times(i),
       WalkthroughStep(
-        prompt: 'Add the two parts.',
+        prompt: 'Add the ${parts.length == 2 ? "two" : "three"} parts.',
         answer: '$product',
         distractors: stepDistractors([
           product + 10,
           product - 10,
-          kept * big,
+          kept * parts.first,
         ], answer: product),
         diagram: WorkBoardSpec(
           lines: [
-            WorkLine(problem),
-            bigLine,
-            restLine,
+            if (parts.length == 2) problemLine,
+            ...partLines,
             WorkLine('$x × $y = ?', mark: asking),
           ],
         ),
       ),
     ] else
       WalkthroughStep(
-        prompt: 'Leave out the point${places > 1 ? "s" : ""}. What is $x × $y?',
+        prompt: 'Leave out the point${places > 1 ? "s" : ""} and multiply.',
         answer: '$product',
         distractors: stepDistractors([
           x + y,
-          product + min(x, y),
-          product - min(x, y),
+          product + lo,
+          product - lo,
         ], answer: product),
         practices: x < 10 && y < 10 ? 'mult_facts_within_100' : null,
         diagram: WorkBoardSpec(
           lines: [
-            WorkLine(problem),
+            problemLine,
             WorkLine('$x × $y = ?', mark: asking),
           ],
         ),
@@ -989,7 +1009,11 @@ GeneratedQuestion decimalToThousandthsRead(Random rand) {
   final left = n % 10;
   final underHundred = n % 100;
   final whole = WorkLine('$n thousandths');
-  final tenthsFound = WorkLine('tenths = $tenths', mark: worked);
+  // Says what is left, so the next step's number is on the board.
+  final tenthsFound = WorkLine(
+    tenths == 0 ? 'tenths = 0' : 'tenths = $tenths, $underHundred left',
+    mark: worked,
+  );
   final hundredthsFound = WorkLine('hundredths = $hundredths', mark: worked);
   final steps = [
     WalkthroughStep(
@@ -1043,11 +1067,16 @@ GeneratedQuestion decimalToThousandthsRead(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Now write it: 0, point, then the three digits.',
+      // 320 thousandths is 0.32: only the digits that are not end zeros.
+      prompt: underHundred == 0
+          ? 'Now write it: 0, point, tenths. Nothing else left.'
+          : left == 0
+          ? 'Now write it: 0, point, tenths, hundredths.'
+          : 'Now write it: 0, point, then the three digits.',
       answer: correct,
       distractors: _stepDecimalSlips(answer, [
         _shiftPoint(answer, -1).toCanonical(),
-        '0.$left$hundredths$tenths',
+        Decimal(left * 100 + hundredths * 10 + tenths, 3).toCanonical(),
         '$n',
         _shiftPoint(answer, -2).toCanonical(),
       ]),
