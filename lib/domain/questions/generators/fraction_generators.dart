@@ -789,6 +789,9 @@ GeneratedQuestion multFractionsProper(Random rand) {
     '$tops/${b + d}', // added the bottoms
     '${a + c}/$bottoms', // added the tops
     '${tops + 1}/$bottoms',
+    // Spares for when the slips above coincide (1/2 × 1/2).
+    '$tops/${bottoms + 1}',
+    '${tops + 1}/${bottoms + 1}',
   ]) {
     final f = Fraction.tryParse(s)!;
     final taken = lastStepDistractors.any(

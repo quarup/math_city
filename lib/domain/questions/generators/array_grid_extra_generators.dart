@@ -570,7 +570,8 @@ GeneratedQuestion distributiveMultOverAdd(Random rand) {
         distractors: stepDistractors([
           a * x + y, // only multiplied the first part
           correct + 10,
-          correct - 10,
+          // 3 × 3 is 9: ten less would be below zero.
+          if (correct > 10) correct - 10 else correct + 1,
         ], answer: correct),
         diagram: split(left: DiagramMark.worked, right: DiagramMark.worked),
         practices: 'add_within_100',

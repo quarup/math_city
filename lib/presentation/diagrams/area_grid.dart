@@ -339,56 +339,61 @@ class _CountGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = (count + cols - 1) ~/ cols;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: List.generate(rows, (r) {
-        final inThisRow = (count - r * cols).clamp(0, cols);
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(
-            inThisRow,
-            // Discrete circles with a gap between them — touching solid
-            // squares with faint dividers were near-impossible for a K
-            // kid to count.
-            (c) {
-              final index = r * cols + c;
-              final isCounted = index < counted;
-              final isAsking = !isCounted && index < counted + asking;
-              return Container(
-                width: cellSize,
-                height: cellSize,
-                margin: const EdgeInsets.all(2),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: isCounted
-                      ? kStepWorkedSoft
-                      : isAsking
-                      ? kStepAskingSoft
-                      : fill,
-                  shape: BoxShape.circle,
-                  border: isCounted
-                      ? Border.all(color: kStepWorked, width: 2.5)
-                      : isAsking
-                      ? Border.all(color: kStepAsking, width: 3.5)
-                      : Border.all(color: borderColor, width: 1.2),
-                ),
-                child: isCounted
-                    ? Text(
-                        '${index + 1}',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          height: 1,
-                          fontWeight: FontWeight.w800,
-                          color: kStepWorkedDeep,
-                        ),
-                      )
-                    : null,
-              );
-            },
-          ),
-        );
-      }),
+    // Ten objects in a row are wider than a phone's picture area; shrink
+    // to fit rather than overflow.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: List.generate(rows, (r) {
+          final inThisRow = (count - r * cols).clamp(0, cols);
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(
+              inThisRow,
+              // Discrete circles with a gap between them — touching solid
+              // squares with faint dividers were near-impossible for a K
+              // kid to count.
+              (c) {
+                final index = r * cols + c;
+                final isCounted = index < counted;
+                final isAsking = !isCounted && index < counted + asking;
+                return Container(
+                  width: cellSize,
+                  height: cellSize,
+                  margin: const EdgeInsets.all(2),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: isCounted
+                        ? kStepWorkedSoft
+                        : isAsking
+                        ? kStepAskingSoft
+                        : fill,
+                    shape: BoxShape.circle,
+                    border: isCounted
+                        ? Border.all(color: kStepWorked, width: 2.5)
+                        : isAsking
+                        ? Border.all(color: kStepAsking, width: 3.5)
+                        : Border.all(color: borderColor, width: 1.2),
+                  ),
+                  child: isCounted
+                      ? Text(
+                          '${index + 1}',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            height: 1,
+                            fontWeight: FontWeight.w800,
+                            color: kStepWorkedDeep,
+                          ),
+                        )
+                      : null,
+                );
+              },
+            ),
+          );
+        }),
+      ),
     );
   }
 }
