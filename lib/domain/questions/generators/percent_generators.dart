@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:math_city/domain/questions/decimal.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/fraction.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
@@ -162,6 +163,182 @@ List<String> _percentStepChoices(int answer, List<int> slips) {
 // percent_of_quantity (Grade 6)
 // ─────────────────────────────────────────────────────────────────────────
 
+/// A line of working an earlier step settled.
+WorkLine _done(String text) => WorkLine(text, mark: DiagramMark.worked);
+
+/// The work board while a step asks about [ask]; a word problem's [story]
+/// stays on top with [lit] highlighted.
+WorkBoardSpec _board(
+  List<WorkLine> lines,
+  String ask, {
+  String? story,
+  List<String> lit = const [],
+}) => WorkBoardSpec(
+  story: story,
+  storyHighlights: lit,
+  lines: [
+    ...lines,
+    WorkLine(ask, mark: DiagramMark.asking),
+  ],
+);
+
+/// Up to three fractions that differ in value from [top]/[bottom], the
+/// [slips] first. Does not draw from a `Random`.
+List<String> _otherFractions(int top, int bottom, List<(int, int)> slips) {
+  final out = <String>[];
+  for (final (n, d) in [
+    ...slips,
+    for (var k = 1; k <= 4; k++) (top, bottom + k),
+  ]) {
+    if (out.length == 3) break;
+    if (d == 0 || n * bottom == d * top || out.contains('$n/$d')) continue;
+    out.add('$n/$d');
+  }
+  return out;
+}
+
+/// Walk-through for "[rate]% of [quantity]", shared by the percent
+/// generators. A whole number of hundreds is taken [rate] at a time;
+/// anything else goes through the fraction: one part, then the parts.
+/// [ask] names what the last step finds. Also returns the lines the steps
+/// leave on the board, for a generator that carries on from there.
+({List<WalkthroughStep> steps, List<WorkLine> lines}) _percentOfSteps({
+  required int rate,
+  required int quantity,
+  required String ask,
+  List<WorkLine> given = const [],
+  String? story,
+}) {
+  WorkBoardSpec board(List<WorkLine> lines, String line, String lit) => _board(
+    [...given, ...lines],
+    line,
+    story: story,
+    lit: [if (story != null) lit],
+  );
+  final result = rate * quantity ~/ 100;
+  final percentLit = '$rate%';
+  final quantityLit = '$quantity coins';
+
+  if (quantity == 100) {
+    return (
+      steps: [
+        WalkthroughStep(
+          prompt: '$rate% means $rate out of every how many?',
+          answer: '100',
+          distractors: stepDistractors([10, 1000, rate], answer: 100),
+          diagram: board(const [], '$rate% = $rate out of ?', percentLit),
+        ),
+        WalkthroughStep(
+          prompt: 'Here the whole is exactly 100. $ask',
+          answer: '$result',
+          distractors: stepDistractors([
+            100 - rate,
+            100 + rate,
+            100,
+          ], answer: result),
+          diagram: board(
+            [_done('$rate% = $rate out of 100')],
+            '$rate% of 100 = ?',
+            quantityLit,
+          ),
+        ),
+      ],
+      lines: [...given, _done('$rate% of 100 = $result')],
+    );
+  }
+
+  if (quantity % 100 == 0) {
+    final hundreds = quantity ~/ 100;
+    final split = _done('$quantity = $hundreds hundreds');
+    return (
+      steps: [
+        WalkthroughStep(
+          prompt: 'How many hundreds are in $quantity?',
+          answer: '$hundreds',
+          distractors: stepDistractors([
+            quantity ~/ 10,
+            hundreds + 1,
+            hundreds - 1,
+          ], answer: hundreds),
+          diagram: board(const [], '$quantity = ? hundreds', quantityLit),
+        ),
+        WalkthroughStep(
+          prompt:
+              '$rate% takes $rate from each of the $hundreds hundreds. $ask',
+          answer: '$result',
+          distractors: stepDistractors([
+            rate,
+            rate + hundreds,
+            rate * (hundreds + 1),
+          ], answer: result),
+          diagram: board([split], '$hundreds × $rate = ?', percentLit),
+        ),
+      ],
+      lines: [...given, split, _done('$hundreds × $rate = $result')],
+    );
+  }
+
+  final top = rate ~/ _gcd(rate, 100);
+  final bottom = 100 ~/ _gcd(rate, 100);
+  final part = quantity ~/ bottom;
+  final asFraction = _done('$rate% = $top/$bottom');
+  final onePart = _done('$quantity ÷ $bottom = $part');
+  return (
+    steps: [
+      WalkthroughStep(
+        prompt:
+            '$rate% is $rate out of 100. What fraction is that, simplified?',
+        answer: '$top/$bottom',
+        distractors: _otherFractions(top, bottom, [
+          (1, rate),
+          (top, bottom * 10),
+          (bottom - top, bottom),
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.fraction,
+        diagram: board(const [], '$rate% = ?', percentLit),
+      ),
+      WalkthroughStep(
+        prompt: top == 1
+            ? '$rate% is 1 of $bottom equal parts of $quantity. $ask'
+            : 'Split $quantity into $bottom equal parts. How big is one part?',
+        answer: '$part',
+        distractors: stepDistractors([
+          quantity - bottom,
+          bottom,
+          part + 1,
+        ], answer: part),
+        diagram: board([asFraction], '$quantity ÷ $bottom = ?', quantityLit),
+        practices: quantity <= 100 && bottom <= 10 && part <= 10
+            ? 'div_facts_within_100'
+            : null,
+      ),
+      if (top > 1)
+        WalkthroughStep(
+          prompt: '$rate% is $top of those parts. $ask',
+          answer: '$result',
+          distractors: stepDistractors([
+            part,
+            part + top,
+            quantity - result,
+          ], answer: result),
+          diagram: board(
+            [asFraction, onePart],
+            '$top × $part = ?',
+            percentLit,
+          ),
+          practices: top <= 10 && part <= 10 ? 'mult_facts_within_100' : null,
+        ),
+    ],
+    lines: [
+      ...given,
+      asFraction,
+      onePart,
+      if (top > 1) _done('$top × $part = $result'),
+    ],
+  );
+}
+
 /// "What is P% of Q?" — picks P, Q so the answer is a whole number.
 ///
 /// To guarantee an integer result, parameters are drawn from two
@@ -201,11 +378,19 @@ GeneratedQuestion percentOfQuantity(Random rand) {
     '${quantity - answer}', // "the rest"
   ];
 
+  final walk = _percentOfSteps(
+    rate: percent,
+    quantity: quantity,
+    ask: 'How much is that?',
+    given: [WorkLine('$percent% of $quantity')],
+  );
+
   return GeneratedQuestion(
     conceptId: 'percent_of_quantity',
     prompt: 'What is $percent% of $quantity?',
     correctAnswer: correct,
     distractors: _wholeDistractors(answer, candidates, rand),
+    steps: walk.steps,
     explanation: [
       '$percent% means $percent/100.',
       '$percent% of $quantity = $percent ÷ 100 × $quantity.',
@@ -249,11 +434,95 @@ GeneratedQuestion findWholeFromPartPercent(Random rand) {
     '${part + percent}',
   ];
 
+  // Walk-through. Friendly percents go through the fraction (find one
+  // part, then all of them); the others count groups of `percent`, each of
+  // which came from 100.
+  final problem = WorkLine('$part is $percent% of ?');
+  final List<WalkthroughStep> steps;
+  if (useFriendlyPercent) {
+    final top = percent ~/ _gcd(percent, 100);
+    final bottom = 100 ~/ _gcd(percent, 100);
+    final one = part ~/ top;
+    final asFraction = _done('$percent% = $top/$bottom');
+    steps = [
+      WalkthroughStep(
+        prompt:
+            '$percent% is $percent out of 100. What fraction is that, '
+            'simplified?',
+        answer: '$top/$bottom',
+        distractors: _otherFractions(top, bottom, [
+          (1, percent),
+          (top, bottom * 10),
+          (bottom - top, bottom),
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.fraction,
+        diagram: _board([problem], '$percent% = ?'),
+      ),
+      if (top > 1)
+        WalkthroughStep(
+          prompt:
+              '$part is $top of the $bottom equal parts. How big is one part?',
+          answer: '$one',
+          distractors: stepDistractors([
+            part * top,
+            part - top,
+            one + 1,
+          ], answer: one),
+          diagram: _board([problem, asFraction], '$part ÷ $top = ?'),
+        ),
+      WalkthroughStep(
+        prompt: top == 1
+            ? '$part is 1 of $bottom equal parts. How big is the whole?'
+            : 'The whole is all $bottom parts. How big is the whole?',
+        answer: correct,
+        distractors: stepDistractors([
+          one + bottom,
+          part * bottom,
+          one * (bottom - 1),
+        ], answer: whole),
+        diagram: _board([
+          problem,
+          asFraction,
+          if (top > 1) _done('$part ÷ $top = $one'),
+        ], '$bottom × $one = ?'),
+      ),
+    ];
+  } else {
+    final groups = part ~/ percent;
+    steps = [
+      WalkthroughStep(
+        prompt:
+            '$percent% means $percent out of every 100. How many groups of '
+            '$percent are in $part?',
+        answer: '$groups',
+        distractors: stepDistractors([
+          part - percent,
+          groups + 1,
+          groups * 10,
+        ], answer: groups),
+        diagram: _board([problem], '$part ÷ $percent = ?'),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Each group of $percent came from 100. So what is the whole '
+            'number?',
+        answer: correct,
+        distractors: stepDistractors([part, 100 + part, 100], answer: whole),
+        diagram: _board([
+          problem,
+          _done('$part ÷ $percent = $groups'),
+        ], '$groups × 100 = ?'),
+      ),
+    ];
+  }
+
   return GeneratedQuestion(
     conceptId: 'find_whole_from_part_percent',
     prompt: '$part is $percent% of what number?',
     correctAnswer: correct,
     distractors: _wholeDistractors(whole, candidates, rand),
+    steps: steps,
     explanation: [
       '"$part is $percent% of W" means $part = $percent/100 × W.',
       'So W = $part × 100 ÷ $percent.',
@@ -294,13 +563,107 @@ GeneratedQuestion percentChange(Random rand) {
     '${percent * 10}',
   ];
 
+  // Walk-through: the change, the change as a fraction of the start, then
+  // that fraction of 100.
+  final story = isIncrease
+      ? 'A value goes from $original to $updated. What percent increase?'
+      : 'A value goes from $original to $updated. What percent decrease?';
+  final common = _gcd(delta, original);
+  final top = delta ~/ common;
+  final bottom = original ~/ common;
+  final hundredPart = 100 ~/ bottom;
+  final changed = _done('change = $delta');
+  final overStart = _done('change ÷ start = $delta/$original');
+  final simplified = _done('$delta/$original = $top/$bottom');
+  final fractionLines = [changed, overStart, if (common > 1) simplified];
+  final steps = [
+    WalkthroughStep(
+      prompt: 'How much did the value go ${isIncrease ? 'up' : 'down'}?',
+      answer: '$delta',
+      distractors: stepDistractors([
+        original + updated,
+        updated,
+        delta + 10,
+      ], answer: delta),
+      diagram: _board(
+        const [],
+        'change = ?',
+        story: story,
+        lit: ['$original', '$updated'],
+      ),
+      practices: original <= 100 && updated <= 100 ? 'sub_within_100' : null,
+    ),
+    WalkthroughStep(
+      prompt: 'The change is what fraction of the start, $original?',
+      answer: '$delta/$original',
+      distractors: _otherFractions(delta, original, [
+        (delta, updated),
+        (updated, original),
+        (original, delta),
+      ]),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.fraction,
+      diagram: _board(
+        [changed],
+        'change ÷ start = ?',
+        story: story,
+        lit: ['$original'],
+      ),
+    ),
+    if (common > 1)
+      WalkthroughStep(
+        prompt: 'Now simplify $delta/$original as far as you can.',
+        answer: '$top/$bottom',
+        distractors: _otherFractions(top, bottom, [
+          (top, bottom + top),
+          (bottom, top),
+          (top + 1, bottom),
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.fraction,
+        diagram: _board(
+          [changed, overStart],
+          '$delta/$original = ?',
+          story: story,
+        ),
+      ),
+    WalkthroughStep(
+      prompt: top == 1
+          ? 'The start is 100%. The change is 1 of $bottom equal parts. '
+                'What percent is that?'
+          : 'The start is 100%. Split it into $bottom equal parts. How big '
+                'is one?',
+      answer: '$hundredPart',
+      distractors: stepDistractors([
+        bottom,
+        100 - bottom,
+        hundredPart + 5,
+      ], answer: hundredPart),
+      diagram: _board(fractionLines, '100 ÷ $bottom = ?', story: story),
+    ),
+    if (top > 1)
+      WalkthroughStep(
+        prompt: 'The change is $top of those parts. What percent is that?',
+        answer: correct,
+        distractors: stepDistractors([
+          hundredPart,
+          delta,
+          100 - percent,
+        ], answer: percent),
+        diagram: _board(
+          [...fractionLines, _done('100 ÷ $bottom = $hundredPart')],
+          '$top × $hundredPart = ?',
+          story: story,
+        ),
+      ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'percent_change',
-    prompt: isIncrease
-        ? 'A value goes from $original to $updated. What percent increase?'
-        : 'A value goes from $original to $updated. What percent decrease?',
+    prompt: story,
     correctAnswer: correct,
     distractors: _wholeDistractors(percent, candidates, rand),
+    steps: steps,
     explanation: [
       'Change = |$updated − $original| = $delta.',
       'Percent $word = change ÷ original × 100.',
@@ -340,13 +703,45 @@ GeneratedQuestion simpleInterest(Random rand) {
     '${principal * rate * years}',
   ];
 
+  // Walk-through: one year's interest, then that many years of it.
+  final story =
+      '$principal coins earn $rate% simple interest per year for $years '
+      'year${years == 1 ? "" : "s"}. How much interest? (in coins)';
+  final oneYear = _percentOfSteps(
+    rate: rate,
+    quantity: principal,
+    ask: 'How much interest in one year?',
+    story: story,
+  );
+  final yearly = principal * rate ~/ 100;
+  final steps = [
+    ...oneYear.steps,
+    if (years > 1)
+      WalkthroughStep(
+        prompt:
+            'Simple interest is the same every year. How much after $years '
+            'years?',
+        answer: correct,
+        distractors: stepDistractors([
+          yearly,
+          yearly + years,
+          yearly * (years - 1),
+        ], answer: interest),
+        diagram: _board(
+          oneYear.lines,
+          '$years × $yearly = ?',
+          story: story,
+          lit: ['$years years'],
+        ),
+      ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'simple_interest',
-    prompt:
-        '$principal coins earn $rate% simple interest per year for $years '
-        'year${years == 1 ? "" : "s"}. How much interest? (in coins)',
+    prompt: story,
     correctAnswer: correct,
     distractors: _wholeDistractors(interest, candidates, rand),
+    steps: steps,
     explanation: [
       'Simple interest = principal × rate × time ÷ 100.',
       '$principal × $rate × $years ÷ 100 = $correct coins.',
@@ -379,13 +774,22 @@ GeneratedQuestion commission(Random rand) {
     '${sale - rate}',
   ];
 
+  final story =
+      'A salesperson earns $rate% commission on a sale of $sale coins. '
+      'How much commission? (in coins)';
+  final walk = _percentOfSteps(
+    rate: rate,
+    quantity: sale,
+    ask: 'How many coins is the commission?',
+    story: story,
+  );
+
   return GeneratedQuestion(
     conceptId: 'commission',
-    prompt:
-        'A salesperson earns $rate% commission on a sale of $sale coins. '
-        'How much commission? (in coins)',
+    prompt: story,
     correctAnswer: correct,
     distractors: _wholeDistractors(earned, candidates, rand),
+    steps: walk.steps,
     explanation: [
       'Commission = sale × rate ÷ 100.',
       '$sale × $rate ÷ 100 = ${_coins(earned)}.',
@@ -427,11 +831,61 @@ GeneratedQuestion markupMarkdown(Random rand) {
             'the sale price? (in coins)';
 
   final change = isUp ? 'Markup' : 'Markdown';
+
+  // Walk-through: how big the change is, which way it goes, the new price.
+  final walk = _percentOfSteps(
+    rate: rate,
+    quantity: original,
+    ask: 'How many coins is the ${change.toLowerCase()}?',
+    story: prompt,
+  );
+  final sum = '$original ${isUp ? "+" : "−"} $delta';
+  final steps = [
+    ...walk.steps,
+    WalkthroughStep(
+      prompt:
+          'The price goes ${isUp ? "up" : "down"}. How do you find the new '
+          'price?',
+      answer: sum,
+      distractors: [
+        '$original ${isUp ? "−" : "+"} $delta',
+        // Worked with the rate as if it were coins.
+        if (rate != delta && rate != original)
+          '$original ${isUp ? "+" : "−"} $rate'
+        else
+          '$original × $delta',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: _board(
+        walk.lines,
+        'new price = ?',
+        story: prompt,
+        lit: [if (isUp) 'marks it up' else 'markdown'],
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          '$delta coins ${isUp ? "more" : "less"} than $original. What is '
+          'the new price?',
+      answer: correct,
+      distractors: stepDistractors([
+        delta,
+        if (isUp) original - delta else original + delta,
+        original,
+      ], answer: updated),
+      diagram: _board(walk.lines, '$sum = ?', story: prompt),
+      practices: original <= 100 && updated <= 100
+          ? (isUp ? 'add_within_100' : 'sub_within_100')
+          : null,
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'markup_markdown',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _wholeDistractors(updated, candidates, rand),
+    steps: steps,
     explanation: [
       '$change = $original × $rate ÷ 100 = $delta coins.',
       'New = $original ${isUp ? "+" : "−"} $delta = $correct coins.',
@@ -477,11 +931,19 @@ GeneratedQuestion salesTaxTip(Random rand) {
       : 'A bike costs $bill coins. A $rate% tax is added. How much is '
             'the tax? (in coins)';
 
+  final walk = _percentOfSteps(
+    rate: rate,
+    quantity: bill,
+    ask: 'How many coins is the ${isTip ? "service charge" : "tax"}?',
+    story: prompt,
+  );
+
   return GeneratedQuestion(
     conceptId: 'sales_tax_tip',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _wholeDistractors(extra, candidates, rand),
+    steps: walk.steps,
     explanation: [
       '${isTip ? "Service charge" : "Tax"} = price × rate ÷ 100.',
       '$bill × $rate ÷ 100 = ${_coins(extra)}.',
@@ -597,11 +1059,20 @@ GeneratedQuestion convertFractionDecimalPercent(Random rand) {
     if (seen.add(v2)) distractors.add(v2);
   }
 
+  final steps = _convertSteps(
+    from: from,
+    to: to,
+    percent: percent,
+    fraction: fraction,
+    shown: shown,
+  );
+
   return GeneratedQuestion(
     conceptId: 'convert_fraction_decimal_percent',
     prompt: 'Write $shown as $targetWord.',
     correctAnswer: correct,
     distractors: distractors.take(3).toList(),
+    steps: steps,
     explanation: [
       'Three forms: $fractionStr = $decimalStr = $percentStr%.',
       'Answer: $correct.',
@@ -612,6 +1083,152 @@ GeneratedQuestion convertFractionDecimalPercent(Random rand) {
 }
 
 enum _Form { fraction, decimal, percent }
+
+/// Walk-through for the six conversions, each by way of hundredths.
+List<WalkthroughStep> _convertSteps({
+  required _Form from,
+  required _Form to,
+  required int percent,
+  required Fraction fraction,
+  required String shown,
+}) {
+  final top = fraction.numerator;
+  final bottom = fraction.denominator;
+  // What takes the lowest-terms bottom to 100, and back again.
+  final times = 100 ~/ bottom;
+  final decimalStr = Decimal(percent, 2).toCanonical();
+  final target = switch (to) {
+    _Form.fraction => 'a fraction',
+    _Form.decimal => 'a decimal',
+    _Form.percent => 'a percent',
+  };
+  final problem = WorkLine('$shown as $target');
+  WorkBoardSpec board(List<WorkLine> done, String ask) =>
+      _board([problem, ...done], ask);
+
+  WalkthroughStep toDecimal(List<WorkLine> done) => WalkthroughStep(
+    prompt: 'Write $percent hundredths as a decimal.',
+    answer: decimalStr,
+    distractors: [
+      Decimal(percent, 1).toCanonical(),
+      '$percent',
+      Decimal(percent, 3).toCanonical(),
+    ],
+    answerFormat: AnswerFormat.decimal,
+    diagram: board(done, '$percent/100 = ?'),
+  );
+
+  WalkthroughStep hundredths() => WalkthroughStep(
+    prompt: 'How many hundredths is $shown?',
+    answer: '$percent',
+    distractors: stepDistractors([
+      if (percent % 10 == 0) percent ~/ 10 else percent * 10,
+      100 - percent,
+      percent + 10,
+    ], answer: percent),
+    diagram: board(const [], '$shown = ?/100'),
+  );
+
+  WalkthroughStep outOf() => WalkthroughStep(
+    prompt: '$percent% means $percent out of how many?',
+    answer: '100',
+    distractors: const ['10', '1000'],
+    diagram: board(const [], '$percent% = $percent/?'),
+  );
+
+  /// [first] has just settled that the value is `percent/100`.
+  List<WalkthroughStep> reduce(WalkthroughStep first, String settled) {
+    final over = _done(settled);
+    final by = _done('divide both by $times');
+    return [
+      first,
+      WalkthroughStep(
+        prompt: 'What is the biggest number that divides $percent and 100?',
+        answer: '$times',
+        distractors: stepDistractors([
+          if (times != 5) 5,
+          if (times != 10) 10,
+          if (times >= 20) times ~/ 10 else times * 2,
+        ], answer: times),
+        diagram: board([over], 'divide both by ?'),
+      ),
+      WalkthroughStep(
+        prompt: 'Divide the top, $percent, by $times.',
+        answer: '$top',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.numerator,
+        diagram: board([over, by], '$percent ÷ $times = ?'),
+      ),
+      WalkthroughStep(
+        prompt: 'Now divide the bottom, 100, by $times.',
+        answer: '$bottom',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.denominator,
+        diagram: board([
+          over,
+          _done('$percent ÷ $times = $top'),
+        ], '100 ÷ $times = ?'),
+      ),
+    ];
+  }
+
+  if (from == _Form.fraction) {
+    final scale = _done('$bottom × $times = 100');
+    final hundred = WalkthroughStep(
+      prompt: 'What do you multiply the bottom, $bottom, by to get 100?',
+      answer: '$times',
+      distractors: stepDistractors([
+        100 - bottom,
+        bottom,
+        times * 10,
+      ], answer: times),
+      diagram: board(const [], '$bottom × ? = 100'),
+    );
+    final scaled = WalkthroughStep(
+      prompt: to == _Form.percent
+          ? 'Do the same to the top. How many out of 100, as a percent?'
+          : 'Do the same to the top. How many hundredths is that?',
+      answer: '$percent',
+      distractors: stepDistractors([
+        top,
+        top + times,
+        percent + times,
+      ], answer: percent),
+      diagram: board([scale], '$top × $times = ?'),
+    );
+    return [
+      hundred,
+      scaled,
+      if (to == _Form.decimal)
+        toDecimal([scale, _done('$shown = $percent/100')]),
+    ];
+  }
+
+  if (from == _Form.decimal) {
+    if (to == _Form.fraction) {
+      return reduce(hundredths(), '$shown = $percent/100');
+    }
+    return [
+      hundredths(),
+      WalkthroughStep(
+        prompt: 'Percent means out of 100. What percent is $shown?',
+        answer: '$percent',
+        distractors: stepDistractors([
+          if (percent % 10 == 0) percent ~/ 10 else percent * 10,
+          100 - percent,
+          percent + 5,
+        ], answer: percent),
+        diagram: board([_done('$shown = $percent/100')], '$shown = ?%'),
+      ),
+    ];
+  }
+
+  if (to == _Form.fraction) return reduce(outOf(), '$shown = $percent/100');
+  return [
+    outOf(),
+    toDecimal([_done('$shown = $percent/100')]),
+  ];
+}
 
 // ─────────────────────────────────────────────────────────────────────────
 
