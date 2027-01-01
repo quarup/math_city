@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
 /// Ratio + proportion generators (Grades 6–7).
@@ -255,6 +256,45 @@ GeneratedQuestion equivalentRatios(Random rand) {
   final answer = blankOnLeft ? scaledA : scaledB;
   final correct = '$answer';
 
+  // Walk-through: find the number from the side that has both terms, then
+  // do the same to the other side.
+  final known = blankOnLeft ? b : a;
+  final grown = blankOnLeft ? scaledB : scaledA;
+  final other = blankOnLeft ? a : b;
+  final goal = WorkLine(
+    blankOnLeft ? '$a:$b = ?:$scaledB' : '$a:$b = $scaledA:?',
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: '$known grew into $grown. How many times as big is that?',
+      answer: '$k',
+      distractors: stepDistractors([grown - known, k + 1], answer: k),
+      practices: 'div_as_unknown_factor',
+      diagram: WorkBoardSpec(
+        lines: [
+          goal,
+          WorkLine('$known × ? = $grown', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Make $other grow the same way. What do you get?',
+      answer: '$answer',
+      distractors: stepDistractors([
+        other + (grown - known),
+        other + k,
+      ], answer: answer),
+      practices: 'mult_facts_within_100',
+      diagram: WorkBoardSpec(
+        lines: [
+          goal,
+          WorkLine('$known × $k = $grown', mark: DiagramMark.worked),
+          WorkLine('$other × $k = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
+
   final candidates = <String>[
     // Misconception: added the multiplier instead of multiplying.
     '${answer + 1}',
@@ -269,12 +309,133 @@ GeneratedQuestion equivalentRatios(Random rand) {
     prompt: prompt,
     correctAnswer: correct,
     distractors: _wholeDistractors(answer, candidates, rand),
+    steps: steps,
     explanation: [
       '$a:$b scaled up by $k gives $scaledA:$scaledB.',
       'Both terms multiply by the same number.',
       'Answer: $correct.',
     ],
   );
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Walk-through helpers for the rate word problems
+// ─────────────────────────────────────────────────────────────────────────
+
+/// The first step of a rate word problem: pick the sum, with the numbers it
+/// comes from lit up in the story.
+WalkthroughStep _chooseSumStep({
+  required String prompt,
+  required String story,
+  required List<String> lit,
+  required String answer,
+  required List<String> others,
+}) => WalkthroughStep(
+  prompt: prompt,
+  answer: answer,
+  distractors: others,
+  entry: StepEntry.choices,
+  answerFormat: AnswerFormat.string,
+  diagram: WorkBoardSpec(story: story, storyHighlights: lit),
+);
+
+/// One sum of a rate word problem: the story, what is already worked out,
+/// and the sum being asked for.
+WalkthroughStep _rateSumStep({
+  required String prompt,
+  required String story,
+  required String ask,
+  required int answer,
+  required List<int> slips,
+  List<String> done = const [],
+  String? goal,
+  String? practices,
+}) => WalkthroughStep(
+  prompt: prompt,
+  answer: '$answer',
+  distractors: stepDistractors(slips, answer: answer),
+  practices: practices,
+  diagram: WorkBoardSpec(
+    story: story,
+    lines: [
+      if (goal != null) WorkLine(goal),
+      for (final line in done) WorkLine(line, mark: DiagramMark.worked),
+      WorkLine(ask, mark: DiagramMark.asking),
+    ],
+  ),
+);
+
+/// Shares [total] [unit] over [groups] [group]s. A share past the times
+/// tables is handed out in two rounds: the tens first, then what is left.
+List<WalkthroughStep> _shareSteps({
+  required String story,
+  required int total,
+  required int groups,
+  required String unit,
+  required String group,
+}) {
+  final each = total ~/ groups;
+  final goal = '$total ÷ $groups = ?';
+  if (each <= 12 || each % 10 == 0) {
+    return [
+      _rateSumStep(
+        prompt: 'How many $unit for each $group?',
+        story: story,
+        ask: goal,
+        answer: each,
+        slips: [each + 1, each - 1, total - groups],
+        practices: total <= 100 ? 'div_facts_within_100' : null,
+      ),
+    ];
+  }
+  final tens = each - each % 10;
+  final ones = each % 10;
+  final used = tens * groups;
+  final left = total - used;
+  final handedOut = '$groups × $tens = $used';
+  final remaining = '$total − $used = $left';
+  final more = '$left ÷ $groups = $ones';
+  return [
+    _rateSumStep(
+      prompt:
+          'Try $tens $unit for each $group. '
+          'How many $unit is that for $groups ${group}s?',
+      story: story,
+      goal: goal,
+      ask: '$groups × $tens = ?',
+      answer: used,
+      slips: [tens + groups, used + tens, used - tens],
+      practices: groups <= 9 ? 'mult_1digit_by_multiple_of_10' : null,
+    ),
+    _rateSumStep(
+      prompt: 'How many $unit are still left over?',
+      story: story,
+      goal: goal,
+      done: [handedOut],
+      ask: '$total − $used = ?',
+      answer: left,
+      slips: [left + 10, total - tens, left + groups],
+    ),
+    _rateSumStep(
+      prompt: 'Share those too. How many more for each $group?',
+      story: story,
+      goal: goal,
+      done: [handedOut, remaining],
+      ask: '$left ÷ $groups = ?',
+      answer: ones,
+      slips: [ones + 1, ones - 1, left - groups],
+      practices: left <= 100 ? 'div_facts_within_100' : null,
+    ),
+    _rateSumStep(
+      prompt: 'Put both rounds together. How many $unit for each $group?',
+      story: story,
+      goal: goal,
+      done: [handedOut, remaining, more],
+      ask: '$tens + $ones = ?',
+      answer: each,
+      slips: [tens, each + 10, used + ones],
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -311,11 +472,32 @@ GeneratedQuestion unitRate(Random rand) {
     '${total - divisor}',
   ];
 
+  final prompt =
+      '$total ${ctx.$1} in $divisor ${ctx.$2}. '
+      'What is the unit rate (${ctx.$3})?';
+  // "plates" → "plate": every group noun here pluralizes with an s.
+  final group = ctx.$2.substring(0, ctx.$2.length - 1);
+  final steps = [
+    _chooseSumStep(
+      prompt: 'Which sum finds the ${ctx.$1} for just 1 $group?',
+      story: prompt,
+      lit: ['$total ${ctx.$1}', '$divisor ${ctx.$2}'],
+      answer: '$total ÷ $divisor',
+      others: ['$total × $divisor', '$total − $divisor'],
+    ),
+    ..._shareSteps(
+      story: prompt,
+      total: total,
+      groups: divisor,
+      unit: ctx.$1,
+      group: group,
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'unit_rate',
-    prompt:
-        '$total ${ctx.$1} in $divisor ${ctx.$2}. '
-        'What is the unit rate (${ctx.$3})?',
+    prompt: prompt,
+    steps: steps,
     correctAnswer: correct,
     distractors: _wholeDistractors(rate, candidates, rand),
     explanation: [
@@ -356,11 +538,32 @@ GeneratedQuestion unitPricing(Random rand) {
   // "per notebook", not "per notebooks" — the item nouns all pluralise
   // with a trailing s.
   final single = item.substring(0, item.length - 1);
+  final prompt =
+      '$count $item cost $total coins. What is the unit price '
+      '(coins per $single)?';
+  final steps = [
+    _chooseSumStep(
+      prompt: 'Which sum finds the coins for just 1 $single?',
+      story: prompt,
+      lit: ['$count $item', '$total coins'],
+      answer: '$total ÷ $count',
+      others: ['$total × $count', '$total − $count'],
+    ),
+    _rateSumStep(
+      prompt:
+          'Share the coins equally over the $item. '
+          'How many coins for each one?',
+      story: prompt,
+      ask: '$total ÷ $count = ?',
+      answer: price,
+      slips: [price + 1, price - 1, total - count],
+      practices: 'div_facts_within_100',
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'unit_pricing',
-    prompt:
-        '$count $item cost $total coins. What is the unit price '
-        '(coins per $single)?',
+    prompt: prompt,
+    steps: steps,
     correctAnswer: correct,
     distractors: _wholeDistractors(price, candidates, rand),
     explanation: [
@@ -402,12 +605,72 @@ GeneratedQuestion convertUnitsUsingRatio(Random rand) {
     '${c.$3}',
   ];
 
+  final prompt =
+      '1 ${c.$1} = ${c.$3} ${c.$2}. '
+      'How many ${c.$2} are in $cappedQuantity ${c.$1}'
+      '${cappedQuantity == 1 ? "" : "s"}?';
+
+  final factor = c.$3;
+  final many = '$cappedQuantity ${c.$1}s';
+  final steps = [
+    _chooseSumStep(
+      prompt: 'Every ${c.$1} is $factor ${c.$2}. Which sum finds $many?',
+      story: prompt,
+      lit: ['$factor ${c.$2}', many],
+      answer: '$factor × $cappedQuantity',
+      others: [
+        '$factor + $cappedQuantity',
+        '$factor ÷ $cappedQuantity',
+      ],
+    ),
+    // 24 is the one factor too awkward to multiply in one go.
+    if (factor == 24) ...[
+      _rateSumStep(
+        prompt: 'Start with 20 of the 24 ${c.$2}. How many is that in $many?',
+        story: prompt,
+        ask: '20 × $cappedQuantity = ?',
+        answer: 20 * cappedQuantity,
+        slips: [20 + cappedQuantity, 2 * cappedQuantity],
+        practices: 'mult_1digit_by_multiple_of_10',
+      ),
+      _rateSumStep(
+        prompt: 'Now the other 4 ${c.$2} of each ${c.$1}. How many is that?',
+        story: prompt,
+        done: ['20 × $cappedQuantity = ${20 * cappedQuantity}'],
+        ask: '4 × $cappedQuantity = ?',
+        answer: 4 * cappedQuantity,
+        slips: [4 + cappedQuantity, 4 * cappedQuantity + 4],
+        practices: 'mult_facts_within_100',
+      ),
+      _rateSumStep(
+        prompt: 'Put both parts together. How many ${c.$2} in all?',
+        story: prompt,
+        done: [
+          '20 × $cappedQuantity = ${20 * cappedQuantity}',
+          '4 × $cappedQuantity = ${4 * cappedQuantity}',
+        ],
+        ask: '${20 * cappedQuantity} + ${4 * cappedQuantity} = ?',
+        answer: answer,
+        slips: [answer - 10, answer + 10, 20 * cappedQuantity + 4],
+      ),
+    ] else
+      _rateSumStep(
+        prompt: '$many, with $factor ${c.$2} in each. How many ${c.$2}?',
+        story: prompt,
+        ask: '$factor × $cappedQuantity = ?',
+        answer: answer,
+        slips: [
+          answer + factor,
+          answer - factor,
+          factor + cappedQuantity,
+        ],
+      ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'convert_units_using_ratio',
-    prompt:
-        '1 ${c.$1} = ${c.$3} ${c.$2}. '
-        'How many ${c.$2} are in $cappedQuantity ${c.$1}'
-        '${cappedQuantity == 1 ? "" : "s"}?',
+    prompt: prompt,
+    steps: steps,
     correctAnswer: correct,
     distractors: _wholeDistractors(answer, candidates, rand),
     explanation: [
@@ -588,8 +851,34 @@ GeneratedQuestion constantOfProportionality(Random rand) {
     '${y + x}',
   ];
 
+  final given = WorkLine('y = $y when x = $x');
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Put the two numbers into the rule. Which line is true?',
+      answer: '$y = k × $x',
+      distractors: ['$x = k × $y', '$y = k + $x'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [const WorkLine('y = k × x'), given]),
+    ),
+    WalkthroughStep(
+      prompt: 'What number times $x gives $y?',
+      answer: '$k',
+      distractors: stepDistractors([y - x, x, k + 1], answer: k),
+      practices: 'div_as_unknown_factor',
+      diagram: WorkBoardSpec(
+        lines: [
+          given,
+          WorkLine('$y = k × $x', mark: DiagramMark.worked),
+          const WorkLine('k = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'constant_of_proportionality',
+    steps: steps,
     prompt: 'y = kx. If y = $y when x = $x, what is k?',
     correctAnswer: correct,
     distractors: _wholeDistractors(k, candidates, rand),
@@ -618,8 +907,52 @@ GeneratedQuestion proportionalEquation(Random rand) {
     'y = ${k}x + 1', // linear with intercept
   ];
 
+  // Walk-through: put the pair into y = kx, find k, write it back in.
+  final given = WorkLine('x = $x, y = $y');
+  final filled = WorkLine('$y = k × $x', mark: DiagramMark.worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Put your x and y into the rule. Which line is true?',
+      answer: '$y = k × $x',
+      distractors: ['$x = k × $y', '$y = k + $x'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [given, const WorkLine('y = k × x')]),
+    ),
+    WalkthroughStep(
+      prompt: 'What number is k?',
+      answer: '$k',
+      distractors: stepDistractors([y - x, x, k + 1], answer: k),
+      // The question is answered by choosing, so no number pad here.
+      entry: StepEntry.choices,
+      practices: 'div_as_unknown_factor',
+      diagram: WorkBoardSpec(
+        lines: [
+          given,
+          filled,
+          const WorkLine('k = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now use your k. Which equation works for every x and y?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          given,
+          const WorkLine('y = k × x'),
+          WorkLine('k = $k', mark: DiagramMark.worked),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'proportional_equation',
+    steps: steps,
     prompt: 'y is proportional to x. When x = $x, y = $y. Which equation fits?',
     correctAnswer: correct,
     distractors: distractors,
@@ -675,8 +1008,98 @@ GeneratedQuestion constantSpeed(Random rand) {
     '${rate + time}',
   ]..remove(correct);
 
+  final pace = '$rate $speedUnit';
+  final List<WalkthroughStep> steps;
+  switch (whichBlank) {
+    case 0:
+      final tens = rate - rate % 10;
+      steps = [
+        _chooseSumStep(
+          prompt: 'It goes $rate km every hour. Which sum finds $time hours?',
+          story: prompt,
+          lit: [pace, '$time hours'],
+          answer: '$rate × $time',
+          others: ['$rate + $time', '$rate ÷ $time'],
+        ),
+        // 15, 25, 35, 45: the tens and the five, one at a time.
+        if (rate % 10 == 5) ...[
+          _rateSumStep(
+            prompt:
+                'Count $tens km of each hour first. How far in $time hours?',
+            story: prompt,
+            ask: '$tens × $time = ?',
+            answer: tens * time,
+            slips: [tens + time, tens * (time - 1), tens * (time + 1)],
+            practices: 'mult_1digit_by_multiple_of_10',
+          ),
+          _rateSumStep(
+            prompt: 'Now the other 5 km of each hour. How far is that?',
+            story: prompt,
+            done: ['$tens × $time = ${tens * time}'],
+            ask: '5 × $time = ?',
+            answer: 5 * time,
+            slips: [5 + time, 5 * time + 5, 5 * time - 5],
+            practices: 'mult_facts_within_100',
+          ),
+          _rateSumStep(
+            prompt: 'Put both parts together. How many km does it go?',
+            story: prompt,
+            done: [
+              '$tens × $time = ${tens * time}',
+              '5 × $time = ${5 * time}',
+            ],
+            ask: '${tens * time} + ${5 * time} = ?',
+            answer: distance,
+            slips: [distance - 10, distance + 10, tens * time + 5],
+          ),
+        ] else
+          _rateSumStep(
+            prompt: 'How many km does it go in all?',
+            story: prompt,
+            ask: '$rate × $time = ?',
+            answer: distance,
+            slips: [distance + rate, distance - rate, rate + time],
+          ),
+      ];
+    case 1:
+      steps = [
+        _chooseSumStep(
+          prompt: 'It goes $rate km every hour. Which sum finds the hours?',
+          story: prompt,
+          lit: ['$distance $unit', pace],
+          answer: '$distance ÷ $rate',
+          others: ['$distance × $rate', '$distance − $rate'],
+        ),
+        _rateSumStep(
+          prompt: 'How many hours of $rate km each make $distance km?',
+          story: prompt,
+          ask: '$rate × ? = $distance',
+          answer: time,
+          slips: [time + 1, time - 1, time + 2],
+        ),
+      ];
+    default:
+      steps = [
+        _chooseSumStep(
+          prompt: 'Which sum finds how far it goes in 1 hour?',
+          story: prompt,
+          lit: ['$distance $unit', '$time hours'],
+          answer: '$distance ÷ $time',
+          others: ['$distance × $time', '$distance − $time'],
+        ),
+        ..._shareSteps(
+          story: prompt,
+          total: distance,
+          groups: time,
+          unit: 'km',
+          group: 'hour',
+        ),
+      ];
+  }
+
   return GeneratedQuestion(
     conceptId: 'constant_speed',
+    steps: steps,
     prompt: prompt,
     correctAnswer: correct,
     distractors: _wholeDistractors(correctInt, candidates, rand),
