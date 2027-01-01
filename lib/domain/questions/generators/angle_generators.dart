@@ -172,6 +172,57 @@ GeneratedQuestion fractionOnNumberLine(Random rand) {
     // naming the simpler fraction has read the line right. fractionDistractors
     // keeps every choice a distinct value, so no distractor grades correct.
     // (Default answerShape.any does the value comparison.)
+    //
+    // Walk-through: the two counts are typed straight into the fraction,
+    // bottom first, as for `fraction_a_over_b`.
+    steps: [
+      WalkthroughStep(
+        prompt: 'How many equal parts from 0 to 1?',
+        answer: '$d',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.denominator,
+        diagram: NumberLineSpec(
+          min: 0,
+          max: 1,
+          divisions: d,
+          markedPoints: [value],
+          spans: const [
+            NumberLineSpan(
+              from: 0,
+              to: 1,
+              mark: DiagramMark.asking,
+              label: '? parts',
+            ),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'How many of those parts from 0 to the dot?',
+        answer: '$n',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.numerator,
+        diagram: NumberLineSpec(
+          min: 0,
+          max: 1,
+          divisions: d,
+          markedPoints: [value],
+          spans: [
+            NumberLineSpan(
+              from: 0,
+              to: value,
+              mark: DiagramMark.asking,
+              label: '?',
+            ),
+            NumberLineSpan(
+              from: 0,
+              to: 1,
+              mark: DiagramMark.worked,
+              label: '$d parts',
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 }
 

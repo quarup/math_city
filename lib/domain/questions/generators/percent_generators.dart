@@ -66,6 +66,73 @@ GeneratedQuestion percentIntro(Random rand) {
     '${n ~/ 10}',
   ];
 
+  // Walk-through: count the whole grid, the full rows, the squares left
+  // over, then name the total "out of 100" as a percent.
+  final fullRows = n ~/ 10;
+  final tens = fullRows * 10;
+  final rest = n % 10;
+  const none = DiagramMark.none;
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  PercentGridSpec grid({
+    DiagramMark total = worked,
+    DiagramMark rows = none,
+    DiagramMark last = none,
+  }) => PercentGridSpec(
+    shadedCount: n,
+    totalMark: total,
+    fullRowsMark: rows,
+    lastRowMark: last,
+  );
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: 'How many small squares are in the whole grid?',
+      answer: '100',
+      // Counted one row, or added the two sides.
+      distractors: const ['10', '20', '50'],
+      diagram: grid(total: asking),
+    ),
+    if (fullRows > 0)
+      WalkthroughStep(
+        prompt: fullRows == 1
+            ? 'How many squares are in the full row?'
+            : 'How many squares are in the $fullRows full rows?',
+        answer: '$tens',
+        distractors: _percentStepChoices(tens, [
+          fullRows,
+          tens + 10,
+          tens - 10,
+          100 - tens,
+        ]),
+        diagram: grid(rows: asking),
+      ),
+    if (rest > 0)
+      WalkthroughStep(
+        prompt: fullRows == 0
+            ? 'How many squares are shaded?'
+            : 'How many squares are shaded in the next row?',
+        answer: '$rest',
+        entry: StepEntry.keypad,
+        diagram: grid(rows: worked, last: asking),
+      ),
+    WalkthroughStep(
+      prompt: fullRows > 0 && rest > 0
+          ? '$tens and $rest more are shaded, out of 100. '
+                'What percent is shaded?'
+          : '$n out of 100 squares are shaded. What percent is shaded?',
+      answer: correct,
+      distractors: _percentStepChoices(n, [
+        100 - n, // the unshaded part
+        if (fullRows > 0) fullRows, // out of 10
+        if (rest > 0 && fullRows > 0) rest,
+        n + 10,
+        n - 10,
+        n * 10,
+      ]),
+      diagram: grid(rows: worked, last: worked),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'percent_intro',
     prompt: 'What percent is shaded?',
@@ -77,7 +144,18 @@ GeneratedQuestion percentIntro(Random rand) {
       '$n of them are shaded.',
       '"Percent" means "out of 100" — so $n out of 100 is $n%.',
     ],
+    steps: steps,
   );
+}
+
+/// Up to three wrong choices for a `percent_intro` step: the [slips] that
+/// are positive, not the [answer] and not repeats.
+List<String> _percentStepChoices(int answer, List<int> slips) {
+  final out = <int>[];
+  for (final s in slips) {
+    if (s > 0 && s != answer && !out.contains(s)) out.add(s);
+  }
+  return [for (final s in out.take(3)) '$s'];
 }
 
 // ─────────────────────────────────────────────────────────────────────────

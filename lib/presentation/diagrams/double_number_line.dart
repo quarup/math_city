@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [DoubleNumberLineSpec] as two horizontal number lines
 /// stacked vertically with corresponding tick positions. Top and
@@ -95,12 +98,77 @@ class _DoubleNumberLinePainter extends CustomPainter {
         Offset(x, topY - 14),
         labelStyle,
       );
+      final blank = i == spec.bottomBlankIndex;
+      final blankInk = blank ? markInk(spec.bottomBlankMark) : null;
+      if (blankInk != null) {
+        // The value a step asks for: a `?` in an orange box.
+        final box = RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: Offset(x, botY + 15),
+            width: 24,
+            height: 20,
+          ),
+          const Radius.circular(5),
+        );
+        canvas
+          ..drawRRect(box, Paint()..color = kStepAskingSoft)
+          ..drawRRect(
+            box,
+            Paint()
+              ..color = markStroke(spec.bottomBlankMark)!
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2,
+          );
+      }
       _drawText(
         canvas,
-        i == spec.bottomBlankIndex ? '?' : '${spec.bottomValues[i]}',
+        blank ? '?' : '${spec.bottomValues[i]}',
         Offset(x, botY + 14),
-        labelStyle,
+        blankInk == null
+            ? labelStyle
+            : labelStyle.copyWith(
+                color: blankInk,
+                fontWeight: FontWeight.w800,
+              ),
       );
+    }
+
+    // Walk-through: the step from each bottom value to the next, as an
+    // arc over the gap with what is added written on it.
+    final hopColor = markStroke(spec.bottomHopMark);
+    if (hopColor != null) {
+      final hopPaint = Paint()
+        ..color = hopColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5;
+      final half = (xAt(1) - xAt(0)) / 2;
+      final rise = math.min<double>(half, 14);
+      for (var i = 0; i < n - 1; i++) {
+        final cx = xAt(i) + half;
+        canvas.drawArc(
+          Rect.fromCenter(
+            center: Offset(cx, botY - 6),
+            width: half * 2 - 6,
+            height: rise * 2,
+          ),
+          math.pi,
+          math.pi,
+          false,
+          hopPaint,
+        );
+        final label = spec.bottomHopLabel;
+        if (label != null) {
+          _drawText(
+            canvas,
+            label,
+            Offset(cx, botY - 6 - rise - 10),
+            labelStyle.copyWith(
+              color: markInk(spec.bottomHopMark),
+              fontWeight: FontWeight.w800,
+            ),
+          );
+        }
+      }
     }
 
     if (spec.topLabel != null) {

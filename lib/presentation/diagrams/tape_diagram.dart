@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 import 'package:math_city/presentation/widgets/speech.dart';
 
 /// Renders a [TapeDiagramSpec] as two horizontal bars stacked
@@ -37,7 +38,12 @@ class TapeDiagram extends StatelessWidget {
         if (spec.topLabel != null)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: SpokenLabel(spec.topLabel!, style: labelStyle),
+            child: _label(
+              spec.topLabel!,
+              spec.topNote,
+              spec.topMark,
+              labelStyle,
+            ),
           ),
         SizedBox(
           width: width,
@@ -48,6 +54,7 @@ class TapeDiagram extends StatelessWidget {
               unitSize: unitSize,
               edge: edge,
               fill: topFill,
+              mark: spec.topMark,
             ),
           ),
         ),
@@ -61,14 +68,41 @@ class TapeDiagram extends StatelessWidget {
               unitSize: unitSize,
               edge: edge,
               fill: bottomFill,
+              mark: spec.bottomMark,
             ),
           ),
         ),
         if (spec.bottomLabel != null)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: SpokenLabel(spec.bottomLabel!, style: labelStyle),
+            child: _label(
+              spec.bottomLabel!,
+              spec.bottomNote,
+              spec.bottomMark,
+              labelStyle,
+            ),
           ),
+      ],
+    );
+  }
+
+  /// A bar's label, followed during a walk-through by what a step asks
+  /// about or found there ("books: 9"), in the mark's color.
+  Widget _label(String label, String? note, DiagramMark mark, TextStyle style) {
+    if (note == null) return SpokenLabel(label, style: style);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SpokenLabel('$label:', style: style),
+        const SizedBox(width: 6),
+        Text(
+          note,
+          style: style.copyWith(
+            color: markInk(mark),
+            fontSize: (style.fontSize ?? 12) + 3,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
       ],
     );
   }
@@ -80,8 +114,10 @@ class _TapeRowPainter extends CustomPainter {
     required this.unitSize,
     required this.edge,
     required this.fill,
+    this.mark = DiagramMark.none,
   });
 
+  final DiagramMark mark;
   final int units;
   final double unitSize;
   final Color edge;
@@ -102,11 +138,22 @@ class _TapeRowPainter extends CustomPainter {
       final x = i * unitSize;
       canvas.drawLine(Offset(x, 0), Offset(x, size.height), stroke);
     }
+    final markColor = markStroke(mark);
+    if (markColor != null) {
+      canvas.drawRect(
+        rect.deflate(1.5),
+        Paint()
+          ..color = markColor
+          ..strokeWidth = 3
+          ..style = PaintingStyle.stroke,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(_TapeRowPainter old) =>
       old.units != units ||
+      old.mark != mark ||
       old.unitSize != unitSize ||
       old.edge != edge ||
       old.fill != fill;

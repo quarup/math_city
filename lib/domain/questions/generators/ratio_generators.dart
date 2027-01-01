@@ -117,6 +117,48 @@ GeneratedQuestion ratioIntro(Random rand) {
     '$b:${a + b}',
   ]);
 
+  // Walk-through: count each bar, then put the counts in the asked order.
+  String? note(DiagramMark mark, int count) => switch (mark) {
+    DiagramMark.none => null,
+    DiagramMark.asking => '?',
+    DiagramMark.worked => '$count',
+  };
+  TapeDiagramSpec tape(DiagramMark top, DiagramMark bottom) => TapeDiagramSpec(
+    topUnits: a,
+    bottomUnits: b,
+    topLabel: pair.$1,
+    bottomLabel: pair.$2,
+    topMark: top,
+    bottomMark: bottom,
+    topNote: note(top, a),
+    bottomNote: note(bottom, b),
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: 'How many boxes are in the ${pair.$1} bar?',
+      answer: '$a',
+      entry: StepEntry.keypad,
+      diagram: tape(DiagramMark.asking, DiagramMark.none),
+    ),
+    WalkthroughStep(
+      prompt: 'How many boxes are in the ${pair.$2} bar?',
+      answer: '$b',
+      entry: StepEntry.keypad,
+      diagram: tape(DiagramMark.worked, DiagramMark.asking),
+    ),
+    WalkthroughStep(
+      prompt:
+          'Say ${pair.$1} first, then ${pair.$2}. '
+          'What is the ratio of ${pair.$1} to ${pair.$2}?',
+      answer: correct,
+      // Swapped; compared with the total.
+      distractors: ['$b:$a', '$a:${a + b}', '${a + b}:$b'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: tape(DiagramMark.worked, DiagramMark.worked),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'ratio_intro',
     prompt:
@@ -135,6 +177,7 @@ GeneratedQuestion ratioIntro(Random rand) {
       'Ratio = $a to $b, written $a:$b.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

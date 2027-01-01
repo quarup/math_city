@@ -186,7 +186,112 @@ GeneratedQuestion numberLineAddSub(Random rand) {
       misconception: isAdd ? a - b : a + b,
     ),
     explanation: ['$a $op $b = $correct'],
+    steps: _hopSteps(a, b, isAdd: isAdd),
   );
+}
+
+/// The hops a teacher would make for `a ± b` on a number line: the tens
+/// in one go (two hops of 10 for a bare 20), then the ones, broken at the
+/// ten they cross (38 + 7 is 2 to reach 40, then 5).
+List<int> _hopParts(int a, int b, {required bool isAdd}) {
+  final tens = b - b % 10;
+  final ones = b % 10;
+  if (ones == 0) return tens == 20 ? [10, 10] : [tens];
+  final at = isAdd ? a + tens : a - tens;
+  final toTen = isAdd ? (10 - at % 10) % 10 : at % 10;
+  return [
+    if (tens > 0) tens,
+    if (toTen > 0 && toTen < ones) ...[toTen, ones - toTen] else ones,
+  ];
+}
+
+/// Walk-through of `number_line_add_sub`: read the start off the line,
+/// then make the hops of [_hopParts] one at a time. Every landing stays on
+/// the line in green.
+List<WalkthroughStep> _hopSteps(
+  int a,
+  int b, {
+  required bool isAdd,
+}) {
+  final parts = _hopParts(a, b, isAdd: isAdd);
+  final stops = [a];
+  for (final p in parts) {
+    stops.add(isAdd ? stops.last + p : stops.last - p);
+  }
+  final sign = isAdd ? '+' : '−';
+  final way = isAdd ? 'forward' : 'back';
+  // The steps zoom in on the tens the hops pass through: on the
+  // question's own line (0 to 70, a tick per number) the ticks are too
+  // close to count.
+  final first = isAdd ? stops.first : stops.last;
+  final last = isAdd ? stops.last : stops.first;
+  final lo = first ~/ 10 * 10;
+  final hi = (last ~/ 10 + 1) * 10;
+
+  // The line with the first [done] hops made and hop [done] being asked.
+  NumberLineSpec line(int done) => NumberLineSpec(
+    min: lo,
+    max: hi,
+    divisions: hi - lo,
+    markedPoints: [a],
+    hops: [
+      for (var i = 0; i <= done && i < parts.length; i++)
+        NumberLineHop(
+          from: stops[i],
+          to: stops[i + 1],
+          label: '$sign${parts[i]}',
+          mark: i < done ? DiagramMark.worked : DiagramMark.asking,
+        ),
+    ],
+    ticks: [
+      for (var i = 0; i <= done; i++)
+        NumberLineTick(
+          value: stops[i],
+          mark: DiagramMark.worked,
+          label: '${stops[i]}',
+        ),
+      // No `?` under the landing tick: it would hide the axis label
+      // the kid counts from.
+      NumberLineTick(value: stops[done + 1], mark: DiagramMark.asking),
+    ],
+  );
+
+  return [
+    WalkthroughStep(
+      prompt: 'You start at the dot. What number is the dot on?',
+      answer: '$a',
+      entry: StepEntry.keypad,
+      diagram: NumberLineSpec(
+        min: lo,
+        max: hi,
+        divisions: hi - lo,
+        markedPoints: [a],
+        ticks: [NumberLineTick(value: a, mark: DiagramMark.asking)],
+      ),
+    ),
+    for (final (i, p) in parts.indexed)
+      WalkthroughStep(
+        prompt: switch ((i, parts.length)) {
+          (0, 1) =>
+            'To ${isAdd ? 'add' : 'subtract'} $b, hop $way $p '
+                'from ${stops[i]}. Where do you land?',
+          (0, _) =>
+            'To ${isAdd ? 'add' : 'subtract'} $b, hop $way $p first. '
+                'Where do you land?',
+          _ when i == parts.length - 1 =>
+            'Now hop $way the last $p. Where do you land?',
+          _ => 'Now hop $way $p more. Where do you land?',
+        },
+        answer: '${stops[i + 1]}',
+        distractors: stepDistractors([
+          // Hopped the wrong way.
+          if (2 * stops[i] - stops[i + 1] >= 0) 2 * stops[i] - stops[i + 1],
+          stops[i + 1] + 1,
+          stops[i + 1] - 1,
+        ], answer: stops[i + 1]),
+        diagram: line(i),
+      ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -222,7 +327,252 @@ GeneratedQuestion decimalOnNumberLine(Random rand) {
     ]),
     explanation: ['The marked tick is at $tick/$divisions = $correct.'],
     answerFormat: AnswerFormat.decimal,
+    steps: divisions == 10
+        ? _tenthsSteps(tick, value, correct)
+        : _twentiethsSteps(tick, value, correct),
   );
+}
+
+const _countAll = NumberLineSpan(
+  from: 0,
+  to: 1,
+  mark: DiagramMark.asking,
+  label: '? parts',
+);
+
+/// Walk-through of `decimal_on_number_line` on a line cut into 10: count
+/// the parts, name one part (0.1), count the parts up to the dot.
+List<WalkthroughStep> _tenthsSteps(int tick, double value, String correct) {
+  NumberLineSpec line({
+    List<NumberLineSpan> spans = const [],
+    List<NumberLineTick> ticks = const [],
+  }) => NumberLineSpec(
+    min: 0,
+    max: 1,
+    divisions: 10,
+    markedPoints: [value],
+    spans: spans,
+    ticks: ticks,
+  );
+  const all = NumberLineSpan(
+    from: 0,
+    to: 1,
+    mark: DiagramMark.worked,
+    label: '10 parts',
+  );
+  const first = NumberLineTick(
+    value: 0.1,
+    mark: DiagramMark.worked,
+    label: '0.1',
+  );
+  return [
+    WalkthroughStep(
+      prompt: 'How many equal parts from 0 to 1?',
+      answer: '10',
+      entry: StepEntry.keypad,
+      diagram: line(spans: const [_countAll]),
+    ),
+    WalkthroughStep(
+      prompt: tick == 1
+          ? '10 parts make 1. What decimal is the first tick, at the dot?'
+          : '10 parts make 1. What decimal is the first tick?',
+      answer: '0.1',
+      distractors: const ['0.01', '1', '10'],
+      answerFormat: AnswerFormat.decimal,
+      diagram: line(
+        spans: const [all],
+        ticks: const [
+          NumberLineTick(value: 0.1, mark: DiagramMark.asking, label: '?'),
+        ],
+      ),
+    ),
+    if (tick > 1) ...[
+      WalkthroughStep(
+        prompt: 'How many parts from 0 to the dot?',
+        answer: '$tick',
+        entry: StepEntry.keypad,
+        diagram: line(
+          spans: [
+            NumberLineSpan(
+              from: 0,
+              to: value,
+              mark: DiagramMark.asking,
+              label: '? parts',
+            ),
+            all,
+          ],
+          ticks: const [first],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: '$tick parts of 0.1 each. What decimal is at the dot?',
+        answer: correct,
+        // Hundredths; the count itself; one part off.
+        distractors: [
+          '0.0$tick',
+          '$tick',
+          if (tick < 9) '0.${tick + 1}' else '0.${tick - 1}',
+        ],
+        answerFormat: AnswerFormat.decimal,
+        diagram: line(
+          spans: [
+            NumberLineSpan(
+              from: 0,
+              to: value,
+              mark: DiagramMark.worked,
+              label: '$tick parts',
+            ),
+            all,
+          ],
+          ticks: [
+            NumberLineTick(
+              value: value,
+              mark: DiagramMark.asking,
+              label: '?',
+            ),
+            first,
+          ],
+        ),
+      ),
+    ],
+  ];
+}
+
+/// Walk-through of `decimal_on_number_line` on a line cut into 20: count
+/// the parts, see that two make a tenth, count tenths up to the dot, and
+/// add the half tenth when the dot sits between two of them.
+List<WalkthroughStep> _twentiethsSteps(int tick, double value, String correct) {
+  final tenths = tick ~/ 2;
+  final odd = tick.isOdd;
+  NumberLineSpec line({
+    List<NumberLineSpan> spans = const [],
+    List<NumberLineTick> ticks = const [],
+  }) => NumberLineSpec(
+    min: 0,
+    max: 1,
+    divisions: 20,
+    markedPoints: [value],
+    spans: spans,
+    ticks: ticks,
+  );
+  const all = NumberLineSpan(
+    from: 0,
+    to: 1,
+    mark: DiagramMark.worked,
+    label: '20 parts',
+  );
+  const firstTenth = NumberLineTick(value: 0.1, label: '0.1');
+  final dot = NumberLineTick(
+    value: value,
+    mark: DiagramMark.asking,
+    label: '?',
+  );
+  return [
+    WalkthroughStep(
+      prompt: 'How many small parts from 0 to 1?',
+      answer: '20',
+      entry: StepEntry.keypad,
+      diagram: line(spans: const [_countAll]),
+    ),
+    WalkthroughStep(
+      prompt: 'The tick at 0.1 is one tenth. How many small parts is that?',
+      answer: '2',
+      entry: StepEntry.keypad,
+      diagram: line(
+        spans: const [
+          NumberLineSpan(
+            from: 0,
+            to: 0.1,
+            mark: DiagramMark.asking,
+            label: '?',
+          ),
+          all,
+        ],
+        ticks: const [firstTenth],
+      ),
+    ),
+    if (tick == 1)
+      WalkthroughStep(
+        prompt: 'The dot is halfway to 0.1. What decimal is half of 0.1?',
+        answer: correct,
+        distractors: const ['0.5', '0.01', '0.2'],
+        answerFormat: AnswerFormat.decimal,
+        diagram: line(
+          spans: const [
+            NumberLineSpan(
+              from: 0,
+              to: 0.1,
+              mark: DiagramMark.worked,
+              label: '2 parts',
+            ),
+            all,
+          ],
+          ticks: [dot, firstTenth],
+        ),
+      )
+    else ...[
+      WalkthroughStep(
+        prompt: odd
+            ? '2 parts make a tenth. How many whole tenths fit before the dot?'
+            : '2 parts make a tenth. How many tenths from 0 to the dot?',
+        answer: '$tenths',
+        entry: StepEntry.keypad,
+        diagram: line(
+          spans: [
+            NumberLineSpan(
+              from: 0,
+              to: tenths / 10,
+              mark: DiagramMark.asking,
+              label: '? tenths',
+            ),
+            all,
+          ],
+          ticks: [
+            firstTenth,
+            for (var t = 1; t <= tenths; t++)
+              NumberLineTick(value: t / 10, mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: odd
+            ? 'The dot is half a tenth (0.05) past 0.$tenths. '
+                  'What decimal is it?'
+            : '$tenths tenths. What decimal is at the dot?',
+        answer: correct,
+        distractors: odd
+            // Stopped at the tenth; went on to the next; read the small
+            // parts as hundredths.
+            ? [
+                '0.$tenths',
+                if (tenths < 9) '0.${tenths + 1}' else '1.0',
+                (tick / 100).toStringAsFixed(2),
+              ]
+            : ['0.0$tenths', (tick / 100).toStringAsFixed(2), '$tenths'],
+        answerFormat: AnswerFormat.decimal,
+        diagram: line(
+          spans: [
+            NumberLineSpan(
+              from: 0,
+              to: tenths / 10,
+              mark: DiagramMark.worked,
+              label: tenths == 1 ? '1 tenth' : '$tenths tenths',
+            ),
+            all,
+          ],
+          ticks: [
+            dot,
+            if (odd)
+              NumberLineTick(
+                value: tenths / 10,
+                mark: DiagramMark.worked,
+                label: '0.$tenths',
+              ),
+          ],
+        ),
+      ),
+    ],
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -253,6 +603,99 @@ GeneratedQuestion integersOnNumberLine(Random rand) {
   final side = below ? 'left of' : 'right of';
   final tickWord = ticks == 1 ? 'tick' : 'ticks';
   final product = '$ticks × $step = ${ticks * step}';
+
+  // Walk-through: what a tick is worth, how many ticks to the dot, how
+  // far that is, and (left of 0) the sign.
+  final dist = ticks * step;
+  NumberLineSpec line({
+    List<NumberLineSpan> spans = const [],
+    bool askDot = false,
+    bool stepFound = true,
+  }) => NumberLineSpec(
+    min: lo,
+    max: hi,
+    divisions: divisions,
+    markedPoints: [value],
+    labelledValues: [0, step],
+    spans: spans,
+    ticks: [
+      if (askDot)
+        NumberLineTick(value: value, mark: DiagramMark.asking, label: '?'),
+      if (stepFound)
+        NumberLineTick(value: step, mark: DiagramMark.worked, label: '$step'),
+    ],
+  );
+  NumberLineSpan toDot(DiagramMark mark, String label) =>
+      NumberLineSpan(from: 0, to: value, mark: mark, label: label);
+  final walkSteps = [
+    WalkthroughStep(
+      prompt: 'One tick goes from 0 to the next label. How much is a tick?',
+      answer: '$step',
+      entry: StepEntry.keypad,
+      diagram: line(
+        stepFound: false,
+        spans: [
+          NumberLineSpan(
+            from: 0,
+            to: step,
+            mark: DiagramMark.asking,
+            label: '?',
+          ),
+        ],
+      ),
+    ),
+    if (ticks == 1)
+      WalkthroughStep(
+        prompt:
+            'The dot is one tick of $step to the left of 0. '
+            'What integer is it?',
+        answer: correct,
+        distractors: _distinctStrings(correct, [
+          fmt(step),
+          fmt(-1),
+          fmt(-2 * step),
+        ]),
+        diagram: line(askDot: true),
+      )
+    else ...[
+      WalkthroughStep(
+        prompt: 'How many ticks from 0 to the dot?',
+        answer: '$ticks',
+        entry: StepEntry.keypad,
+        diagram: line(spans: [toDot(DiagramMark.asking, '? ticks')]),
+      ),
+      WalkthroughStep(
+        prompt: below
+            ? '$ticks ticks of $step each. How far from 0 is the dot?'
+            : '$ticks ticks of $step each. What integer is at the dot?',
+        answer: '$dist',
+        // Counted ticks as ones; one tick off.
+        distractors: stepDistractors(
+          [ticks, dist + step, dist - step],
+          answer: dist,
+        ),
+        diagram: line(
+          askDot: !below,
+          spans: [toDot(DiagramMark.worked, '$ticks ticks')],
+        ),
+      ),
+      if (below)
+        WalkthroughStep(
+          prompt: 'The dot is $dist to the left of 0. What integer is it?',
+          answer: correct,
+          distractors: _distinctStrings(correct, [
+            fmt(dist), // dropped the sign
+            fmt(-ticks),
+            fmt(value - step),
+          ]),
+          diagram: line(
+            askDot: true,
+            spans: [toDot(DiagramMark.worked, '$dist')],
+          ),
+        ),
+    ],
+  ];
+
   return GeneratedQuestion(
     conceptId: 'integers_on_number_line',
     prompt: 'What integer is marked on the number line?',
@@ -274,6 +717,7 @@ GeneratedQuestion integersOnNumberLine(Random rand) {
       'From 0 to $step is one tick, so each tick is worth $step.',
       'The point is $ticks $tickWord $side 0: $product, so it is at $correct.',
     ],
+    steps: walkSteps,
   );
 }
 

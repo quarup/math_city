@@ -92,10 +92,48 @@ class NumberLineHop {
     required this.from,
     required this.to,
     this.label,
+    this.mark = DiagramMark.none,
   });
 
   final num from;
   final num to;
+  final String? label;
+
+  /// Walk-through state: the hop a step asks about, or one already made.
+  final DiagramMark mark;
+}
+
+/// A bracket drawn above a stretch of a number line during a walk-through,
+/// with a short [label] over it ("? parts", "10 parts"). Brackets stack
+/// upward in list order, the first one nearest the line.
+class NumberLineSpan {
+  const NumberLineSpan({
+    required this.from,
+    required this.to,
+    required this.mark,
+    this.label,
+  });
+
+  final num from;
+  final num to;
+  final DiagramMark mark;
+  final String? label;
+}
+
+/// One tick of a number line picked out during a walk-through: the tick is
+/// drawn in the [mark] color and [label] is written under it (`?` for the
+/// value a step asks for, the value once it is worked out). With
+/// [DiagramMark.none] the label is a plain given. A label that would
+/// overprint wins over the axis's own labels.
+class NumberLineTick {
+  const NumberLineTick({
+    required this.value,
+    this.mark = DiagramMark.none,
+    this.label,
+  });
+
+  final num value;
+  final DiagramMark mark;
   final String? label;
 }
 
@@ -109,6 +147,8 @@ class NumberLineSpec extends DiagramSpec {
     this.markedPoints = const [],
     this.hops = const [],
     this.labelledValues,
+    this.spans = const [],
+    this.ticks = const [],
   }) : assert(divisions > 0, 'divisions must be > 0');
 
   final num min;
@@ -121,6 +161,12 @@ class NumberLineSpec extends DiagramSpec {
   /// to count ticks from them. Null labels whole-number ticks, thinned to
   /// fit.
   final List<num>? labelledValues;
+
+  /// Walk-through brackets above the line. Empty outside a walk-through.
+  final List<NumberLineSpan> spans;
+
+  /// Walk-through ticks with a colored label. Empty outside a walk-through.
+  final List<NumberLineTick> ticks;
 }
 
 /// A `rows × cols` grid where the top `shadedRows` rows and the left
@@ -260,13 +306,29 @@ class AreaGridRegion {
 /// order (left-to-right, top-to-bottom). Visualises "N out of 100",
 /// the canonical way to introduce a percent.
 class PercentGridSpec extends DiagramSpec {
-  const PercentGridSpec({required this.shadedCount})
-    : assert(
-        shadedCount >= 0 && shadedCount <= 100,
-        'shadedCount must be 0..100',
-      );
+  const PercentGridSpec({
+    required this.shadedCount,
+    this.totalMark = DiagramMark.none,
+    this.fullRowsMark = DiagramMark.none,
+    this.lastRowMark = DiagramMark.none,
+  }) : assert(
+         shadedCount >= 0 && shadedCount <= 100,
+         'shadedCount must be 0..100',
+       );
 
   final int shadedCount;
+
+  /// Walk-through state of the whole grid: outlined, with "? squares" or
+  /// "100 squares" written under it.
+  final DiagramMark totalMark;
+
+  /// Walk-through state of the fully shaded rows: outlined, with `?` or
+  /// their number of squares written beside them.
+  final DiagramMark fullRowsMark;
+
+  /// Walk-through state of the shaded squares in the part-shaded row:
+  /// outlined, with `?` or their count written beside the row.
+  final DiagramMark lastRowMark;
 }
 
 /// A round analog clock face showing [hour] (1–12) and [minute] (0–59).
@@ -1220,6 +1282,10 @@ class TapeDiagramSpec extends DiagramSpec {
     required this.bottomUnits,
     this.topLabel,
     this.bottomLabel,
+    this.topMark = DiagramMark.none,
+    this.bottomMark = DiagramMark.none,
+    this.topNote,
+    this.bottomNote,
   }) : assert(topUnits >= 1, 'topUnits must be >= 1'),
        assert(bottomUnits >= 1, 'bottomUnits must be >= 1');
 
@@ -1227,6 +1293,16 @@ class TapeDiagramSpec extends DiagramSpec {
   final int bottomUnits;
   final String? topLabel;
   final String? bottomLabel;
+
+  /// Walk-through state of each bar: outlined in the mark's color, with
+  /// its note written after the bar's label.
+  final DiagramMark topMark;
+  final DiagramMark bottomMark;
+
+  /// What a walk-through writes after a bar's label: the count asked for
+  /// or found (`?`, `9`), or the scaling (`2 × ? = 10`, `5 × 4 = ?`).
+  final String? topNote;
+  final String? bottomNote;
 }
 
 /// Two parallel number lines stacked vertically with corresponding
@@ -1244,6 +1320,9 @@ class DoubleNumberLineSpec extends DiagramSpec {
     this.topLabel,
     this.bottomLabel,
     this.bottomBlankIndex,
+    this.bottomHopMark = DiagramMark.none,
+    this.bottomHopLabel,
+    this.bottomBlankMark = DiagramMark.none,
   });
 
   /// Tick values along the top line (left-to-right, including 0 at
@@ -1260,6 +1339,15 @@ class DoubleNumberLineSpec extends DiagramSpec {
   /// its value — the tick being asked about. Keeps the asked pair ON the
   /// diagram (so the structure is readable) without printing the answer.
   final int? bottomBlankIndex;
+
+  /// Walk-through state of the step from one bottom value to the next:
+  /// an arc over each gap of the bottom line, with [bottomHopLabel]
+  /// (`+?`, `+5`) on it.
+  final DiagramMark bottomHopMark;
+  final String? bottomHopLabel;
+
+  /// Walk-through state of the `?` at [bottomBlankIndex].
+  final DiagramMark bottomBlankMark;
 }
 
 /// Base-ten place-value blocks: a count of hundreds (10×10 flat),

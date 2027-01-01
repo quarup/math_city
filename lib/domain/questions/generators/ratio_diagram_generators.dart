@@ -37,6 +37,56 @@ GeneratedQuestion ratioTable(Random rand) {
   final k = rand.nextInt(4) + 2; // 2..5
   final ctx = _ratioContexts[rand.nextInt(_ratioContexts.length)];
   final answer = b * k;
+
+  // Walk-through: how many times the top bar was scaled, then the same
+  // for the bottom bar. The sums are written next to the bars' labels.
+  TapeDiagramSpec tape({
+    required DiagramMark top,
+    required String topNote,
+    DiagramMark bottom = DiagramMark.none,
+    String? bottomNote,
+  }) => TapeDiagramSpec(
+    topUnits: a,
+    bottomUnits: b,
+    topLabel: ctx.$1,
+    bottomLabel: ctx.$2,
+    topMark: top,
+    bottomMark: bottom,
+    topNote: topNote,
+    bottomNote: bottomNote,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'The top bar is $a ${ctx.$1}. You use ${a * k}. '
+          'How many times as many is that?',
+      answer: '$k',
+      // Subtracted instead; took the bar's own number.
+      distractors: stepDistractors([a * k - a, a, k + 1], answer: k),
+      diagram: tape(
+        top: DiagramMark.asking,
+        topNote: '$a × ? = ${a * k}',
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          'So you need $k times as many ${ctx.$2} as the bottom bar. '
+          'How many is that?',
+      answer: '$answer',
+      // Not scaled; added the difference instead of multiplying.
+      distractors: stepDistractors(
+        [b, a * k + (b - a), b + k],
+        answer: answer,
+      ),
+      diagram: tape(
+        top: DiagramMark.worked,
+        topNote: '$a × $k = ${a * k}',
+        bottom: DiagramMark.asking,
+        bottomNote: '$b × $k = ?',
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'ratio_table',
     prompt:
@@ -60,6 +110,7 @@ GeneratedQuestion ratioTable(Random rand) {
       'The ratio is $a:$b, so each $a ${ctx.$1} pairs with $b ${ctx.$2}.',
       '${a * k} = $a × $k, so ${ctx.$2} = $b × $k = $answer.',
     ],
+    steps: steps,
   );
 }
 
@@ -84,6 +135,44 @@ GeneratedQuestion doubleNumberLine(Random rand) {
   final ctx = _ratioContexts[rand.nextInt(_ratioContexts.length)];
   const k = 4;
   final answer = b * k;
+
+  // Walk-through: find what the bottom line goes up by, then go one more
+  // step past the last number printed on it.
+  DoubleNumberLineSpec lines({
+    required DiagramMark hop,
+    DiagramMark blank = DiagramMark.none,
+  }) => DoubleNumberLineSpec(
+    topValues: [0, a, 2 * a, 3 * a, 4 * a],
+    bottomValues: [0, b, 2 * b, 3 * b, 4 * b],
+    topLabel: ctx.$1,
+    bottomLabel: ctx.$2,
+    bottomBlankIndex: 4,
+    bottomHopMark: hop,
+    bottomHopLabel: hop == DiagramMark.worked ? '+$b' : '+?',
+    bottomBlankMark: blank,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: 'How much does the bottom line go up by at each tick?',
+      answer: '$b',
+      // Read the top line; read the last number.
+      distractors: stepDistractors([a, 3 * b, b + 1], answer: b),
+      diagram: lines(hop: DiagramMark.asking),
+    ),
+    WalkthroughStep(
+      prompt:
+          'Go up once more from ${3 * b}. '
+          'How many ${ctx.$2} go with ${a * k} ${ctx.$1}?',
+      answer: '$answer',
+      // Stopped at the last number; followed the top line.
+      distractors: stepDistractors(
+        [3 * b, a * k, 3 * b + a],
+        answer: answer,
+      ),
+      diagram: lines(hop: DiagramMark.worked, blank: DiagramMark.asking),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'double_number_line',
     prompt:
@@ -109,5 +198,6 @@ GeneratedQuestion doubleNumberLine(Random rand) {
       'Each step adds $a ${ctx.$1} on top and $b ${ctx.$2} on the bottom.',
       'After 4 steps: ${a * k} ${ctx.$1} and $answer ${ctx.$2}.',
     ],
+    steps: steps,
   );
 }
