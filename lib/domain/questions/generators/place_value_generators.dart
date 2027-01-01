@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
 /// Place-value & rounding generators.
@@ -101,6 +102,103 @@ List<String> _digitDistractors(
 // Place-value generators
 // ─────────────────────────────────────────────────────────────────────────
 
+/// Wrong digits for a walk-through step whose answer is the digit at [place]
+/// of [n]: its neighbors first, then the number's other digits.
+List<String> _stepDigitDistractors(int n, int place) {
+  final answer = _digitAt(n, place);
+  return stepDistractors([
+    _digitAt(n, place + 1),
+    if (place > 0) _digitAt(n, place - 1),
+    for (var p = 0; _pow10(p) <= n; p++) _digitAt(n, p),
+    (answer + 1) % 10,
+    (answer + 9) % 10,
+    (answer + 2) % 10,
+  ], answer: answer);
+}
+
+/// Walk-through for "which digit is in the … place?": walk the places from
+/// the right (or from the commas, in a big number) up to the one asked for.
+List<WalkthroughStep> _placeValueSteps(int n, String formatted, int place) {
+  final number = WorkLine(formatted);
+  if (place == 0) {
+    return [
+      WalkthroughStep(
+        prompt: 'Which end of a number is the ones place?',
+        answer: 'the right end',
+        distractors: const ['the left end', 'the middle'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            number,
+            const WorkLine('ones place = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'So which digit is in the ones place?',
+        answer: '${_digitAt(n, 0)}',
+        distractors: _stepDigitDistractors(n, 0),
+        diagram: WorkBoardSpec(
+          lines: [
+            number,
+            const WorkLine(
+              'ones place = right end',
+              mark: DiagramMark.worked,
+            ),
+            const WorkLine('ones digit = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  // The places to visit, each with what to ask there.
+  final visits = <(int, String)>[
+    if (place < 3) ...[
+      (0, 'Start at the right end. Which digit is in the ones place?'),
+      (1, 'One step left of ones is tens. Which digit is there?'),
+      if (place == 2)
+        (2, 'One step left of tens is hundreds. Which digit is there?'),
+    ] else if (place == 3) ...[
+      (
+        2,
+        'After the last comma come hundreds, tens, ones. '
+            'Which digit is the hundreds?',
+      ),
+      (3, 'One step left of hundreds is thousands. Which digit is there?'),
+    ] else ...[
+      (3, 'Thousands sit just left of the last comma. Which digit is there?'),
+      if (place < 6)
+        (4, 'One step left is ten thousands. Which digit is there?'),
+      if (place == 5)
+        (5, 'One more step left is hundred thousands. Which digit is there?'),
+      if (place == 6)
+        (6, 'Millions sit just left of the first comma. Which digit is there?'),
+    ],
+  ];
+
+  return [
+    for (final (i, (at, prompt)) in visits.indexed)
+      WalkthroughStep(
+        prompt: prompt,
+        answer: '${_digitAt(n, at)}',
+        distractors: _stepDigitDistractors(n, at),
+        diagram: WorkBoardSpec(
+          lines: [
+            number,
+            for (final (done, _) in visits.take(i))
+              WorkLine(
+                '${_placeNames[done]}: ${_digitAt(n, done)}',
+                mark: DiagramMark.worked,
+              ),
+            WorkLine('${_placeNames[at]}: ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+  ];
+}
+
 GeneratedQuestion _placeValueGen({
   required Random rand,
   required String conceptId,
@@ -125,6 +223,7 @@ GeneratedQuestion _placeValueGen({
     explanation: [
       'In $formatted, the $placeName place has $correct.',
     ],
+    steps: _placeValueSteps(n, formatted, place),
   );
 }
 
@@ -178,6 +277,81 @@ int _roundToPlace(int n, int place) {
   return remainder * 2 >= factor ? base + factor : base;
 }
 
+/// Walk-through for rounding: read the deciding digit, say which way it
+/// sends the number, then name the multiple on that side.
+List<WalkthroughStep> _roundingSteps({
+  required int n,
+  required int place,
+  required String placeLabel,
+  required int correct,
+}) {
+  String show(int v) => v >= 1000 ? formatWithCommas(v) : '$v';
+  final factor = _pow10(place);
+  final below = n - n % factor; // what rounding down would give
+  final up = correct > n;
+  final digit = _digitAt(n, place - 1);
+  final digitName = _placeNames[place - 1];
+  final number = WorkLine(show(n));
+  final found = WorkLine('$digitName digit: $digit', mark: DiagramMark.worked);
+  // A comma can't be typed on the pad, so those are picked from choices.
+  final big = correct >= 1000;
+  return [
+    WalkthroughStep(
+      prompt:
+          'To round to the nearest $placeLabel, check the $digitName digit. '
+          'What is it?',
+      answer: '$digit',
+      distractors: _stepDigitDistractors(n, place - 1),
+      diagram: WorkBoardSpec(
+        lines: [
+          number,
+          WorkLine('$digitName digit: ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: n >= 1000
+          ? 'place_value_multidigit'
+          : n >= 100
+          ? 'place_value_3digit'
+          : 'place_value_2digit',
+    ),
+    WalkthroughStep(
+      prompt: '5 or more rounds up. Less than 5 rounds down. Which way now?',
+      answer: up ? 'up' : 'down',
+      distractors: [if (up) 'down' else 'up'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          number,
+          found,
+          const WorkLine('round ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          'Count by ${placeLabel}s. Which number comes just '
+          '${up ? 'after' : 'before'} ${show(n)}?',
+      answer: big ? show(correct) : '$correct',
+      distractors: [
+        // The neighbor on the other side first, then one step too far.
+        show(up ? below : correct + factor),
+        show(up ? correct + factor : correct - factor),
+        show(correct + factor * 2),
+      ],
+      entry: big ? StepEntry.choices : StepEntry.auto,
+      diagram: WorkBoardSpec(
+        lines: [
+          number,
+          found,
+          WorkLine(up ? 'round up' : 'round down', mark: DiagramMark.worked),
+          WorkLine('${show(n)} rounds to ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
+}
+
 GeneratedQuestion _roundingGen({
   required Random rand,
   required String conceptId,
@@ -220,6 +394,12 @@ GeneratedQuestion _roundingGen({
       digitRule,
       '$formatted is closer to $correctStr than to $misconceptionStr.',
     ],
+    steps: _roundingSteps(
+      n: n,
+      place: place,
+      placeLabel: placeLabel,
+      correct: correct,
+    ),
   );
 }
 
@@ -333,6 +513,54 @@ GeneratedQuestion expandedForm3digit(Random rand) {
     '${hundreds * 100} + $ones',
   ];
 
+  // Walk-through: what each digit is worth, then the parts added up.
+  final parts = [
+    (hundreds, 'hundreds', hundreds * 100),
+    (tens, 'tens', tens * 10),
+    (ones, 'ones', ones),
+  ];
+  String counted(int digit, String place) =>
+      '$digit ${digit == 1 ? place.substring(0, place.length - 1) : place}';
+  List<WorkLine> worth(int count) => [
+    WorkLine('$n'),
+    for (final (digit, place, value) in parts.take(count))
+      WorkLine('${counted(digit, place)} = $value', mark: DiagramMark.worked),
+  ];
+  final steps = [
+    for (final (i, (digit, place, value)) in parts.indexed)
+      WalkthroughStep(
+        prompt: 'The $digit is in the $place place. How much is it worth?',
+        answer: '$value',
+        distractors: stepDistractors([
+          digit,
+          digit * 10,
+          digit * 100,
+          digit * 1000,
+        ], answer: value),
+        // The question is text, so its block never shows the pad.
+        entry: StepEntry.choices,
+        diagram: WorkBoardSpec(
+          lines: [
+            ...worth(i),
+            WorkLine('${counted(digit, place)} = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'Which one adds up the three parts?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...worth(3),
+          WorkLine('$n = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'expanded_form_3digit',
     prompt: 'Write $n in expanded form.',
@@ -342,6 +570,7 @@ GeneratedQuestion expandedForm3digit(Random rand) {
       '$n has $hundreds hundreds, $tens tens, and $ones ones.',
       '= ${hundreds * 100} + ${tens * 10} + $ones.',
     ],
+    steps: steps,
     answerFormat: AnswerFormat.string,
   );
 }
