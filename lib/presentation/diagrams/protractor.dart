@@ -91,6 +91,13 @@ class _ProtractorPainter extends CustomPainter {
       return Offset(vertex.dx + r * math.cos(th), vertex.dy + r * math.sin(th));
     }
 
+    // Where the printed number for `deg` goes. 0 and 180 sit just above
+    // the straight edge: on it, the flat ray struck the 0 through.
+    Offset numberAt(int deg) {
+      final at = pointAt(deg, radius - 22);
+      return deg == 0 || deg == 180 ? at.translate(0, -9) : at;
+    }
+
     // Minor ticks every 5° (angles are generated in 5° steps, so the ray
     // always lands on a tick), longer ticks every 10°, labels every 20° —
     // 10°-labels overprint into a smear around the top of the arc at this
@@ -113,7 +120,7 @@ class _ProtractorPainter extends CustomPainter {
       canvas.drawLine(outer, inner, counted ? countPaint : tickPaint);
       if (d % 20 == 0) {
         final mark = spec.scaleMarks[d] ?? DiagramMark.none;
-        final at = pointAt(d, radius - 22);
+        final at = numberAt(d);
         // Marked numbers are drawn last, over the rays.
         if (mark == DiagramMark.none) {
           _drawLabel(canvas, '$d', at, labelStyle);
@@ -145,20 +152,18 @@ class _ProtractorPainter extends CustomPainter {
       ..drawCircle(vertex, 3, Paint()..color = rayColor);
 
     // Walk-through: the scale numbers a step marks, on top of the rays (0
-    // sits right on the flat ray).
+    // used to sit right on the flat ray).
     for (final MapEntry(key: d, value: mark) in spec.scaleMarks.entries) {
       if (mark == DiagramMark.none || d % 20 != 0 || d < 0 || d > 180) continue;
-      _drawMarkedLabel(canvas, '$d', pointAt(d, radius - 22), mark);
+      _drawMarkedLabel(canvas, '$d', numberAt(d), mark);
     }
 
-    // Walk-through: a marked ray is thick, and when it points straight at
-    // a printed number it would strike that number out, so the number is
-    // drawn again on top of it.
-    if (spec.rayMark != DiagramMark.none &&
-        spec.angleDeg % 20 == 0 &&
+    // A ray that points straight at a printed number strikes that number
+    // out, so the number is drawn again on top of the ray.
+    if (spec.angleDeg % 20 == 0 &&
         (spec.scaleMarks[spec.angleDeg] ?? DiagramMark.none) ==
             DiagramMark.none) {
-      final at = pointAt(spec.angleDeg, radius - 22);
+      final at = numberAt(spec.angleDeg);
       canvas.drawCircle(at, 10, Paint()..color = surfaceColor);
       _drawLabel(canvas, '${spec.angleDeg}', at, labelStyle);
     }

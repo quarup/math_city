@@ -136,9 +136,40 @@ class _AnglePainter extends CustomPainter {
                 ..strokeWidth = 3.5
                 ..style = PaintingStyle.stroke),
       );
-      // Label position outside the arc.
-      final labelR = arcRadius + 18;
+      // Label position outside the arc. In a narrow wedge that spot is
+      // tighter than the text, and a ray strikes the label through, so
+      // the label moves out along the bisector to where it fits between
+      // the rays, or past their tips when it fits nowhere.
       final labelTheta = canvasRad(midDeg.round());
+      var labelR = arcRadius + 18;
+      var pushed = false;
+      if (to == null && wedge.label.isNotEmpty && span < 90) {
+        final half = _labelHalfSize(wedge.label, wedge.mark);
+        var need = 0.0;
+        for (final rayDeg in [aDeg, aDeg + span]) {
+          final t = canvasRad(rayDeg);
+          final reach =
+              half.width * math.sin(t).abs() +
+              half.height * math.cos(t).abs() +
+              3;
+          need = math.max(need, reach / math.sin(span * math.pi / 360));
+        }
+        if (need > labelR) {
+          pushed = true;
+          final along =
+              half.width * math.cos(labelTheta).abs() +
+              half.height * math.sin(labelTheta).abs();
+          final pastTips = radius + along + 4;
+          labelR = math.min(need, pastTips);
+          // Keep off the arc that spans several wedges.
+          final spanR = radius * _spanArcFactor;
+          final hasSpanArc = spec.wedgeLabels.any((w) => w.toRayIndex != null);
+          if (hasSpanArc && (labelR - spanR).abs() < along + 3) {
+            labelR = spanR + along + 4;
+            if (labelR < need) labelR = pastTips;
+          }
+        }
+      }
       _drawLabel(
         canvas,
         wedge.label,
@@ -148,6 +179,7 @@ class _AnglePainter extends CustomPainter {
         ),
         size,
         wedge.mark,
+        pushed: pushed,
       );
     }
   }
@@ -155,16 +187,12 @@ class _AnglePainter extends CustomPainter {
   /// Radius of an arc over several wedges, as a share of the ray length.
   static const _spanArcFactor = 0.8;
 
-  void _drawLabel(
-    Canvas canvas,
-    String text,
-    Offset center,
-    Size size,
-    DiagramMark mark,
-  ) {
-    if (text.isEmpty) return;
+  static const _chipPadX = 5.0;
+  static const _chipPadY = 1.0;
+
+  TextPainter _labelPainter(String text, DiagramMark mark) {
     final ink = markInk(mark);
-    final tp = TextPainter(
+    return TextPainter(
       text: TextSpan(
         text: text,
         style: ink == null
@@ -173,16 +201,54 @@ class _AnglePainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
+  }
+
+  /// Half the width and height a label takes up, chip included.
+  Size _labelHalfSize(String text, DiagramMark mark) {
+    final tp = _labelPainter(text, mark);
+    final chip = mark != DiagramMark.none;
+    return Size(
+      tp.width / 2 + (chip ? _chipPadX : 0),
+      tp.height / 2 + (chip ? _chipPadY : 0),
+    );
+  }
+
+  void _drawLabel(
+    Canvas canvas,
+    String text,
+    Offset center,
+    Size size,
+    DiagramMark mark, {
+    bool pushed = false,
+  }) {
+    if (text.isEmpty) return;
+    final ink = markInk(mark);
+    final tp = _labelPainter(text, mark);
     var topLeft = Offset(center.dx - tp.width / 2, center.dy - tp.height / 2);
-    if (ink != null) {
-      // A marked label sits on a chip so it reads over a ray, and is kept
-      // inside the picture.
-      const padX = 5.0;
-      const padY = 1.0;
+    // A marked label is kept inside the picture. One moved out past the
+    // ray tips is not held back sideways: that would put it on the tips.
+    if (ink != null && !pushed) {
       topLeft = Offset(
-        topLeft.dx.clamp(padX, math.max(padX, size.width - tp.width - padX)),
-        topLeft.dy.clamp(padY, math.max(padY, size.height - tp.height - padY)),
+        topLeft.dx.clamp(
+          _chipPadX,
+          math.max(_chipPadX, size.width - tp.width - _chipPadX),
+        ),
+        topLeft.dy,
       );
+    }
+    if (ink != null || pushed) {
+      topLeft = Offset(
+        topLeft.dx,
+        topLeft.dy.clamp(
+          _chipPadY,
+          math.max(_chipPadY, size.height - tp.height - _chipPadY),
+        ),
+      );
+    }
+    if (ink != null) {
+      // A marked label sits on a chip so it reads over a ray.
+      const padX = _chipPadX;
+      const padY = _chipPadY;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromLTWH(
