@@ -46,9 +46,7 @@ GeneratedQuestion measureWithRulerCm(Random rand) {
         ),
       ),
       WalkthroughStep(
-        prompt:
-            'The bar starts at 0 and ends at the orange line. '
-            'How many cm long is it?',
+        prompt: 'The bar ends at the orange line. How many cm long is it?',
         answer: '$length',
         distractors: stepDistractors(
           [length + 1, length - 1],

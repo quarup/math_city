@@ -650,9 +650,7 @@ GeneratedQuestion timeToMinute(Random rand) {
     ),
     if (minute == 0)
       WalkthroughStep(
-        prompt:
-            'The long minute hand points at 12. How many minutes past the '
-            'hour is that?',
+        prompt: 'The long hand is at 12. How many minutes have passed?',
         answer: '0',
         distractors: stepDistractors([12, 30, 5], answer: 0),
         entry: StepEntry.choices,
@@ -674,10 +672,7 @@ GeneratedQuestion timeToMinute(Random rand) {
       )
     else ...[
       WalkthroughStep(
-        prompt: extra == 0
-            ? 'The long minute hand points at $numeral. Count by 5s from 12. '
-                  'How many minutes?'
-            : 'Count by 5s from 12 to the $numeral. How many minutes is that?',
+        prompt: 'Count by 5s from 12 to the $numeral. How many minutes?',
         answer: '$fives',
         distractors: stepDistractors(
           [numeral, fives + 5, fives - 5],
@@ -689,8 +684,8 @@ GeneratedQuestion timeToMinute(Random rand) {
       if (extra > 0)
         WalkthroughStep(
           prompt:
-              'From $fives, count on 1 for each small mark up to the minute '
-              'hand. How many minutes?',
+              'Count on from $fives: one more for each small mark. '
+              'How many minutes?',
           answer: '$minute',
           distractors: stepDistractors(
             [fives, fives + 5, extra],
@@ -818,9 +813,9 @@ GeneratedQuestion elapsedTime(Random rand) {
       ),
     if (sumMin < 60) ...[
       WalkthroughStep(
-        prompt:
-            'It is $mid. The minute hand is at $startMin minutes. '
-            'Where is it $deltaMin minutes later?',
+        prompt: startMin == 0
+            ? 'Count on $deltaMin minutes from the 12. How many minutes?'
+            : 'Count on $deltaMin minutes from $startMin. How many minutes?',
         answer: '$sumMin',
         distractors: stepDistractors(
           [deltaMin, sumMin + 5, sumMin - 5, sumMin + 10],

@@ -116,9 +116,7 @@ GeneratedQuestion measureLengthUnits(Random rand) {
         ),
       ),
       WalkthroughStep(
-        prompt:
-            'Count the blocks in the bar, starting from 0. '
-            'How many blocks long is the $obj?',
+        prompt: 'Count the orange blocks. How many blocks long is the $obj?',
         answer: '$marked',
         distractors: stepDistractors(
           [marked + 1, marked - 1],

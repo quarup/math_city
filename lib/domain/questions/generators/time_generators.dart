@@ -49,9 +49,9 @@ List<WalkthroughStep> _readClockSteps(int hour, int minute) {
     WalkthroughStep(
       // Two lines at most: above the number pad a third line is cut off.
       prompt: minute == 0
-          ? 'The minute hand is at 12. How many minutes have passed?'
+          ? 'The long hand is at 12. How many minutes have passed?'
           : minute == 30
-          ? 'The minute hand is halfway around. How many minutes?'
+          ? 'The long hand is halfway around. How many minutes?'
           : 'Count by 5s from 12 to the $numeral. How many minutes?',
       answer: '$minute',
       distractors: stepDistractors(
