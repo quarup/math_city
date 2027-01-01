@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/fraction.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
@@ -588,6 +589,14 @@ GeneratedQuestion lineplotFractionWord(Random rand) {
         ),
       ],
     );
+    // The product is worked out in two parts: the whole part of the
+    // length, then its fraction part.
+    final whole = askedInternal ~/ d.denom;
+    final fracInternal = askedInternal % d.denom;
+    final wholeTotal = count * whole;
+    final fracShown = _formatInternal(fracInternal, d.denom);
+    final fracTotal = _formatInternal(count * fracInternal, d.denom);
+    final wholeNote = DotPlotNote('$count × $whole = $wholeTotal');
     return GeneratedQuestion(
       conceptId: 'line_plot_fraction_word',
       prompt:
@@ -602,7 +611,8 @@ GeneratedQuestion lineplotFractionWord(Random rand) {
         'Total = $count × $askedDisplay = $correct ${d.theme.measureUnit}.',
       ],
       answerFormat: AnswerFormat.mixedNumber,
-      // Walk-through: count the stack, choose the operation, do it.
+      // Walk-through: count the stack, choose the operation, then multiply
+      // the whole part and the fraction part and add them.
       steps: [
         WalkthroughStep(
           prompt:
@@ -638,11 +648,47 @@ GeneratedQuestion lineplotFractionWord(Random rand) {
           diagram: counted,
         ),
         WalkthroughStep(
-          prompt: 'What is $count\u00A0×\u00A0$shown?',
+          prompt:
+              'Multiply the whole part first. '
+              'What is $count\u00A0×\u00A0$whole?',
+          answer: '$wholeTotal',
+          distractors: stepDistractors([
+            count + whole,
+            wholeTotal + count,
+            wholeTotal - 1,
+          ], answer: wholeTotal),
+          diagram: counted,
+        ),
+        WalkthroughStep(
+          prompt:
+              'Now the fraction part. '
+              'What is $count\u00A0×\u00A0$fracShown?',
+          answer: fracTotal,
+          distractors: _distinctStringDistractors(fracTotal, [
+            // Forgot to multiply.
+            fracShown,
+            // One dot too many.
+            _formatInternal((count + 1) * fracInternal, d.denom),
+            // Multiplied the bottom instead of the top.
+            Fraction(fracInternal, d.denom * count).toMixed(),
+          ]),
+          answerFormat: AnswerFormat.mixedNumber,
+          diagram: counted.marked(
+            columns: counted.columnMarks,
+            notes: [wholeNote],
+          ),
+        ),
+        WalkthroughStep(
+          prompt:
+              'Add the two parts. What is '
+              '$wholeTotal\u00A0+\u00A0${_noWrap(fracTotal)}?',
           answer: correct,
           distractors: distractors,
           answerFormat: AnswerFormat.mixedNumber,
-          diagram: counted,
+          diagram: counted.marked(
+            columns: counted.columnMarks,
+            notes: [wholeNote, DotPlotNote('$count × $fracShown = $fracTotal')],
+          ),
         ),
       ],
     );

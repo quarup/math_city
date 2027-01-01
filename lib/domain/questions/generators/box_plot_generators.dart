@@ -245,7 +245,11 @@ GeneratedQuestion boxPlotReading(Random rand) {
     final lo = summary.valueAt(low);
     final hi = summary.valueAt(high);
     return [
-      read(lowPrompt, low, [s.median, hi, if (low == BoxPlotPart.q1) s.min]),
+      read(lowPrompt, low, [
+        s.median,
+        hi,
+        if (low == BoxPlotPart.q1) s.min else s.q1,
+      ]),
       read(
         highPrompt,
         high,
