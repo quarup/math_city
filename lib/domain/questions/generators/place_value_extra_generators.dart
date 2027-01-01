@@ -315,15 +315,80 @@ GeneratedQuestion readWrite3digit(Random rand) {
     '${h * 1000 + n % 100}', // injected zero ("four thousand twenty-three")
     '${h}0$t$o', // mis-heard the hundred as thousand
   ];
+  final distractors = _distinctStrings(correct, candidates);
   return GeneratedQuestion(
     conceptId: 'read_write_3digit',
     prompt: 'Which number is “$words”?',
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, candidates),
+    distractors: distractors,
+    steps: _readWrite3digitSteps(n, words, distractors),
     explanation: ['$h hundreds, $t tens, $o ones → $correct.'],
     // "Which number…" presupposes the choice list — force MC.
     multipleChoiceOnly: true,
   );
+}
+
+/// One place at a time off the number name, then the digits together.
+List<WalkthroughStep> _readWrite3digitSteps(
+  int n,
+  String words,
+  List<String> distractors,
+) {
+  final h = n ~/ 100;
+  final t = (n ~/ 10) % 10;
+  final o = n % 10;
+  final hundreds = '${_onesWords[h]} hundred';
+  final rest = numberToWords(n % 100);
+  // "four hundred four": a highlight finds the first "four", so take the
+  // word before it along.
+  final tail = rest == _onesWords[h] ? 'hundred $rest' : rest;
+  final found = [
+    WorkLine('hundreds: $h', mark: DiagramMark.worked),
+    WorkLine('tens: $t', mark: DiagramMark.worked),
+    WorkLine('ones: $o', mark: DiagramMark.worked),
+  ];
+  WalkthroughStep digit(
+    int place,
+    String prompt,
+    String label,
+    int answer,
+    String highlight,
+    List<int> slips,
+  ) => WalkthroughStep(
+    prompt: prompt,
+    answer: '$answer',
+    distractors: stepDistractors(slips, answer: answer),
+    entry: StepEntry.choices,
+    diagram: WorkBoardSpec(
+      story: words,
+      storyHighlights: [highlight],
+      lines: [
+        ...found.take(place),
+        WorkLine('$label: ?', mark: DiagramMark.asking),
+      ],
+    ),
+  );
+  return [
+    digit(0, 'How many hundreds does the name say?', 'hundreds', h, hundreds, [
+      t,
+      o,
+    ]),
+    digit(1, 'How many tens are after the hundreds?', 'tens', t, tail, [o, h]),
+    digit(2, 'How many ones are left over?', 'ones', o, tail, [t, h]),
+    WalkthroughStep(
+      prompt: 'Put the digits side by side. Which number is it?',
+      answer: '$n',
+      distractors: distractors,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        story: words,
+        lines: [
+          ...found,
+          const WorkLine('?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -349,6 +414,12 @@ GeneratedQuestion compare3digit(Random rand) {
     // in the prompt could be eliminated without comparing (and confused
     // more than they distracted). Matches compare_2digit.
     distractors: ['$wrong'],
+    steps: _compareByPlaceSteps(
+      a: a,
+      b: b,
+      isGreater: isGreater,
+      shown: (v) => '$v',
+    ),
     explanation: [
       _comparePlaceValueHint(min(a, b), max(a, b)),
       'The ${isGreater ? "greater" : "smaller"} one is $correct.',
@@ -372,6 +443,87 @@ String _comparePlaceValueHint(int lo, int hi) {
   }
   return 'Hundreds and tens match, so compare ones: '
       '${lo % 10} < ${hi % 10}, so $lo < $hi.';
+}
+
+/// Walk-through for two different numbers of the same length: the first
+/// place from the left where they differ, the digits there, the number.
+List<WalkthroughStep> _compareByPlaceSteps({
+  required int a,
+  required int b,
+  required bool isGreater,
+  required String Function(int) shown,
+}) {
+  const places = [
+    'ones',
+    'tens',
+    'hundreds',
+    'thousands',
+    'ten-thousands',
+    'hundred-thousands',
+  ];
+  final length = '$a'.length;
+  var place = length - 1;
+  while ((a ~/ _pow10(place)) % 10 == (b ~/ _pow10(place)) % 10) {
+    place--;
+  }
+  final da = (a ~/ _pow10(place)) % 10;
+  final db = (b ~/ _pow10(place)) % 10;
+  final word = isGreater ? 'greater' : 'smaller';
+  final digit = isGreater ? max(da, db) : min(da, db);
+  final answer = isGreater ? max(a, b) : min(a, b);
+  final other = isGreater ? min(a, b) : max(a, b);
+  final numbers = [WorkLine(shown(a)), WorkLine(shown(b))];
+  final name = places[place];
+  // The places nearest the right one, highest first.
+  final nearby = [for (var p = 0; p < length; p++) p]
+    ..remove(place)
+    ..sort((x, y) {
+      final byDistance = (x - place).abs().compareTo((y - place).abs());
+      return byDistance != 0 ? byDistance : y.compareTo(x);
+    });
+  return [
+    WalkthroughStep(
+      prompt:
+          'Start at the left. In which place are the digits first '
+          'different?',
+      // "the tens" alone would sit in the two-column grid and break.
+      answer: '$name place',
+      distractors: [
+        for (final p in nearby.take(length == 3 ? 2 : 3)) '${places[p]} place',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: numbers),
+    ),
+    WalkthroughStep(
+      prompt: 'Look at the $name. Which digit is $word?',
+      answer: '$digit',
+      distractors: ['${da + db - digit}'],
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...numbers,
+          WorkLine('$name: $da or $db', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'So which number is $word?',
+      answer: shown(answer),
+      distractors: [shown(other)],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...numbers,
+          WorkLine(
+            '$name: $digit is $word than ${da + db - digit}',
+            mark: DiagramMark.worked,
+          ),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -402,11 +554,13 @@ GeneratedQuestion readWriteMultidigit(Random rand) {
   ];
   final thousands = n ~/ 1000;
   final rest = n % 1000;
+  final distractors = _distinctStrings(correct, candidates);
   return GeneratedQuestion(
     conceptId: 'read_write_multidigit',
     prompt: 'Which number is “$words”?',
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, candidates),
+    distractors: distractors,
+    steps: _readWriteMultidigitSteps(n, words, distractors),
     explanation: [
       '"${numberToWords(thousands)} thousand" is ${thousands * 1000}.',
       'The rest of the name says $rest.',
@@ -415,6 +569,115 @@ GeneratedQuestion readWriteMultidigit(Random rand) {
     // "Which number…" presupposes the choice list — force MC.
     multipleChoiceOnly: true,
   );
+}
+
+/// The name cut at "thousand": each side as a number (the right side padded
+/// to three digits when it is short), then the two together.
+List<WalkthroughStep> _readWriteMultidigitSteps(
+  int n,
+  String words,
+  List<String> distractors,
+) {
+  final thousands = n ~/ 1000;
+  final rest = n % 1000;
+  final before = '${numberToWords(thousands)} thousand';
+  final restWords = numberToWords(rest);
+  // A highlight finds the first match: when the words after "thousand"
+  // also stand before it, take "thousand" along.
+  final after = words.indexOf(restWords) < before.length
+      ? 'thousand $restWords'
+      : restWords;
+  final padded = '$rest'.padLeft(3, '0');
+  final thousandsLine = WorkLine(
+    'thousands: $thousands',
+    mark: DiagramMark.worked,
+  );
+  final restLine = WorkLine('after: $rest', mark: DiagramMark.worked);
+  final paddedLine = WorkLine(
+    'last three digits: $padded',
+    mark: DiagramMark.worked,
+  );
+  // "three thousand forty-five" written as 345 is the slip a short right
+  // side invites.
+  final answers = <String>{
+    if (rest < 100) '$thousands$rest',
+    ...distractors,
+  }.take(3).toList();
+  return [
+    WalkthroughStep(
+      prompt: 'What number do the words before “thousand” say?',
+      answer: '$thousands',
+      distractors: stepDistractors([
+        thousands * 10,
+        thousands * 1000,
+        if (thousands >= 10) thousands ~/ 10,
+      ], answer: thousands),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        story: words,
+        storyHighlights: [before],
+        lines: const [WorkLine('thousands: ?', mark: DiagramMark.asking)],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'What number do the words after “thousand” say?',
+      answer: '$rest',
+      distractors: stepDistractors([
+        rest * 10,
+        if (rest >= 100) rest - rest % 100 + rest % 10 * 10 + rest ~/ 10 % 10,
+        if (rest >= 10) rest ~/ 10,
+      ], answer: rest),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        story: words,
+        storyHighlights: [after],
+        lines: [
+          thousandsLine,
+          const WorkLine('after: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    if (rest < 100)
+      WalkthroughStep(
+        prompt:
+            'After the thousands come 3 digits. How do you write $rest '
+            'there?',
+        answer: padded,
+        distractors: <String>{
+          '$rest'.padRight(3, '0'),
+          '$rest',
+          '00$rest',
+          '${rest}00',
+        }.where((d) => int.parse(d) != rest || d == '$rest').take(3).toList(),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          story: words,
+          lines: [
+            thousandsLine,
+            restLine,
+            const WorkLine(
+              'last three digits: ?',
+              mark: DiagramMark.asking,
+            ),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'Write the thousands, then the three digits. Which number is it?',
+      answer: '$n',
+      distractors: answers,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        story: words,
+        lines: [
+          thousandsLine,
+          if (rest < 100) paddedLine else restLine,
+          const WorkLine('?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 String _swapLastTwo(int n) {
@@ -461,6 +724,12 @@ GeneratedQuestion compareMultidigit(Random rand) {
     // the prompt's own formatting.
     correctAnswer: _withCommas(correct),
     distractors: [_withCommas(wrong)],
+    steps: _compareByPlaceSteps(
+      a: a,
+      b: b,
+      isGreater: isGreater,
+      shown: _withCommas,
+    ),
     explanation: [
       'Compare digit by digit from the left.',
       '${_withCommas(correct)} is ${isGreater ? "greater" : "smaller"}.',
@@ -509,6 +778,32 @@ GeneratedQuestion placeValueRelationship10x(Random rand) {
       rand,
       misconception: n, // gave the same digit
     ),
+    steps: [
+      WalkthroughStep(
+        prompt: 'How many ${pair.$2} make 1 ${pair.$3}?',
+        answer: '10',
+        distractors: const ['1', '100', '1000'],
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('1 ${pair.$3} = ? ${pair.$2}', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Every ${pair.$3} is 10 ${pair.$2}. How many ${pair.$2} in $n '
+            '${pair.$1}?',
+        answer: '$correct',
+        distractors: stepDistractors([n, n + 10, n * 100], answer: correct),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('1 ${pair.$3} = 10 ${pair.$2}', mark: DiagramMark.worked),
+            WorkLine('$n ${pair.$1} = ? ${pair.$2}', mark: DiagramMark.asking),
+          ],
+        ),
+        practices: 'mult_facts_10',
+      ),
+    ],
     explanation: [
       '1 ${pair.$3} = 10 ${pair.$2}.',
       'So $n ${pair.$1} = $n × 10 = $correct ${pair.$2}.',

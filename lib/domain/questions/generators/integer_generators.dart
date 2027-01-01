@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
 /// Signed-integer arithmetic generators.
@@ -46,6 +47,7 @@ GeneratedQuestion _binaryOpQuestion({
   required int b,
   required int correct,
   required Random rand,
+  required List<WalkthroughStep> steps,
 }) {
   final line =
       '${_signedNoParens(a)} $op ${_signed(b)} = '
@@ -66,7 +68,323 @@ GeneratedQuestion _binaryOpQuestion({
     correctAnswer: _signedNoParens(correct),
     distractors: _signedDistractors(correct, rand),
     explanation: [rule, line],
+    steps: steps,
   );
+}
+
+/// [stepDistractors] for a signed answer, written with the "−" sign.
+List<String> _signedStepDistractors(int correct, List<int> slips) => [
+  for (final d in stepDistractors(slips, answer: correct))
+    d.replaceFirst('-', _minus),
+];
+
+/// A step that asks for a signed number, with [lines] on the board.
+WalkthroughStep _signedStep(
+  String prompt,
+  int answer,
+  List<int> slips,
+  List<WorkLine> lines, {
+  String? practices,
+}) => WalkthroughStep(
+  prompt: prompt,
+  answer: _signedNoParens(answer),
+  distractors: _signedStepDistractors(answer, slips),
+  diagram: WorkBoardSpec(lines: lines),
+  practices: practices,
+);
+
+/// A step answered by picking one of a few words or expressions.
+WalkthroughStep _pickStep(
+  String prompt,
+  String answer,
+  List<String> others,
+  List<WorkLine> lines,
+) => WalkthroughStep(
+  prompt: prompt,
+  answer: answer,
+  distractors: others,
+  entry: StepEntry.choices,
+  answerFormat: AnswerFormat.string,
+  diagram: WorkBoardSpec(lines: lines),
+);
+
+/// The steps that work out [a] + [b], neither of them 0, under the lines
+/// already on the board. Same signs: add the sizes, give back the sign.
+/// Different signs: which is farther from 0, take the sizes apart, give it
+/// that number's sign.
+List<WalkthroughStep> _signedSumSteps(int a, int b, List<WorkLine> given) {
+  final sum = a + b;
+  final sizeA = a.abs();
+  final sizeB = b.abs();
+  final sumText = '${_signedNoParens(a)} + ${_signed(b)}';
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+
+  if ((a > 0) == (b > 0)) {
+    final total = sizeA + sizeB;
+    final sizes = WorkLine('$sizeA + $sizeB = $total', mark: worked);
+    final practices = total <= 20 ? 'add_within_20' : null;
+    if (a > 0) {
+      return [
+        _signedStep(
+          'Both are positive, so just add. What is $sumText?',
+          sum,
+          [
+            sizeA - sizeB,
+            -sum,
+          ],
+          [...given, const WorkLine('= ?', mark: asking)],
+          practices: practices,
+        ),
+      ];
+    }
+    return [
+      _signedStep(
+        'Leave the signs off for now. Add the two numbers.',
+        total,
+        [
+          (sizeA - sizeB).abs(),
+          total + 10,
+          total - 1,
+        ],
+        [...given, WorkLine('$sizeA + $sizeB = ?', mark: asking)],
+        practices: practices,
+      ),
+      _signedStep(
+        'Both are negative, so the answer is too. What is it?',
+        sum,
+        [
+          total,
+          a - b,
+          sum + 1,
+        ],
+        [...given, sizes, const WorkLine('answer = ?', mark: asking)],
+      ),
+    ];
+  }
+
+  final aText = _signedNoParens(a);
+  final bText = _signedNoParens(b);
+  const same = 'they are the same';
+  final farther = sizeA == sizeB
+      ? same
+      : sizeA > sizeB
+      ? aText
+      : bText;
+  final pick = _pickStep(
+    'Which number is farther from 0: $aText or $bText?',
+    farther,
+    [aText, bText, same].where((c) => c != farther).toList(),
+    [...given, const WorkLine('farther from 0: ?', mark: asking)],
+  );
+  if (sizeA == sizeB) {
+    return [
+      pick,
+      _signedStep(
+        'Opposites cancel each other out. What is $sumText?',
+        0,
+        [
+          sizeA + sizeB,
+          -(sizeA + sizeB),
+          sizeA,
+        ],
+        [
+          ...given,
+          WorkLine('both are $sizeA from 0', mark: worked),
+          const WorkLine('answer = ?', mark: asking),
+        ],
+      ),
+    ];
+  }
+  final big = max(sizeA, sizeB);
+  final small = min(sizeA, sizeB);
+  final left = big - small;
+  final fartherLine = WorkLine('farther from 0: $farther', mark: worked);
+  return [
+    pick,
+    _signedStep(
+      'The signs differ, so they cancel. How much of the $big is left?',
+      left,
+      [big + small, left + 1, left - 1],
+      [
+        ...given,
+        fartherLine,
+        WorkLine('$big − $small = ?', mark: asking),
+      ],
+      practices: 'sub_within_20',
+    ),
+    _signedStep(
+      'The answer takes the sign of $farther. What is it?',
+      sum,
+      [-sum, a - b, b - a],
+      [
+        ...given,
+        fartherLine,
+        WorkLine('$big − $small = $left', mark: worked),
+        const WorkLine('answer = ?', mark: asking),
+      ],
+    ),
+  ];
+}
+
+/// Walk-through for [a] + [b].
+List<WalkthroughStep> _integersAddSteps(int a, int b) {
+  final text = '${_signedNoParens(a)} + ${_signed(b)}';
+  final problem = [WorkLine(text)];
+  if (a != 0 && b != 0) return _signedSumSteps(a, b, problem);
+  final other = a == 0 ? b : a;
+  return [
+    _signedStep(
+      'Adding 0: by how much does ${_signedNoParens(other)} change?',
+      0,
+      [other.abs(), 1],
+      [...problem, const WorkLine('change = ?', mark: DiagramMark.asking)],
+    ),
+    _signedStep(
+      'So what is $text?',
+      a + b,
+      [-(a + b), 0],
+      [
+        ...problem,
+        const WorkLine('change = 0', mark: DiagramMark.worked),
+        const WorkLine('answer = ?', mark: DiagramMark.asking),
+      ],
+    ),
+  ];
+}
+
+/// Walk-through for [a] − [b]: turn it into adding the opposite, then add.
+List<WalkthroughStep> _integersSubtractSteps(int a, int b) {
+  final aText = _signedNoParens(a);
+  final text = '$aText $_minus ${_signed(b)}';
+  final problem = WorkLine(text);
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  if (b == 0) {
+    return [
+      _signedStep(
+        'Taking away 0: by how much does $aText change?',
+        0,
+        [
+          a.abs(),
+          1,
+        ],
+        [problem, const WorkLine('change = ?', mark: asking)],
+      ),
+      _signedStep(
+        'So what is $text?',
+        a,
+        [-a, 0],
+        [
+          problem,
+          const WorkLine('change = 0', mark: worked),
+          const WorkLine('answer = ?', mark: asking),
+        ],
+      ),
+    ];
+  }
+  final opposite = -b;
+  final rewritten = '$aText + ${_signed(opposite)}';
+  final oppositeLine = WorkLine(
+    'opposite of ${_signedNoParens(b)} is ${_signedNoParens(opposite)}',
+    mark: worked,
+  );
+  final rewrittenLine = WorkLine('= $rewritten', mark: worked);
+  return [
+    _signedStep(
+      'Taking away a number is adding its opposite. Opposite of '
+      '${_signedNoParens(b)}?',
+      opposite,
+      [b, 0],
+      [
+        problem,
+        WorkLine('opposite of ${_signedNoParens(b)} = ?', mark: asking),
+      ],
+    ),
+    _pickStep(
+      'Which sum means the same as the problem?',
+      rewritten,
+      <String>{
+        '$aText + ${_signed(b)}',
+        '${_signedNoParens(-a)} + ${_signed(opposite)}',
+        '${_signedNoParens(b)} + ${_signed(a)}',
+      }.where((c) => c != rewritten).take(3).toList(),
+      [problem, oppositeLine, const WorkLine('= ?', mark: asking)],
+    ),
+    if (a == 0)
+      _signedStep(
+        'Adding to 0. What is $rewritten?',
+        opposite,
+        [b, 0],
+        [
+          problem,
+          rewrittenLine,
+          const WorkLine('= ?', mark: asking),
+        ],
+      )
+    else
+      ..._signedSumSteps(a, opposite, [problem, rewrittenLine]),
+  ];
+}
+
+/// Walk-through for a signed × or ÷: the sign first, then the fact.
+List<WalkthroughStep> _integersTimesSteps(String op, int a, int b, int result) {
+  final aText = _signedNoParens(a);
+  final bText = _signedNoParens(b);
+  final text = '$aText $op ${_signed(b)}';
+  final problem = WorkLine(text);
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final signs = (a < 0) == (b < 0) ? 'the same' : 'different';
+  final sign = result < 0 ? 'negative' : 'positive';
+  final sizes = '${a.abs()} $op ${b.abs()}';
+  final size = result.abs();
+  return [
+    _pickStep(
+      'Look at $aText and $bText. Are their signs the same or different?',
+      // Longer than the grid's nine letters: a word beside its speaker
+      // button breaks mid-word there.
+      '$signs signs',
+      [if (signs == 'different') 'the same signs' else 'different signs'],
+      [problem, const WorkLine('signs: ?', mark: asking)],
+    ),
+    _pickStep(
+      'With $signs signs, is the answer positive or negative?',
+      '$sign answer',
+      [if (sign == 'negative') 'positive answer' else 'negative answer'],
+      [
+        problem,
+        WorkLine('signs: $signs', mark: worked),
+        const WorkLine('answer is: ?', mark: asking),
+      ],
+    ),
+    _signedStep(
+      'Now leave the signs off and work out the number.',
+      size,
+      [
+        if (op == '×') a.abs() + b.abs() else a.abs() - b.abs(),
+        size + 1,
+        size - 1,
+      ],
+      [
+        problem,
+        WorkLine('answer is $sign', mark: worked),
+        WorkLine('$sizes = ?', mark: asking),
+      ],
+      practices: op == '×' ? 'mult_facts_within_100' : 'div_facts_within_100',
+    ),
+    _signedStep(
+      'Put the sign on. What is the answer?',
+      result,
+      [-result],
+      [
+        problem,
+        WorkLine('answer is $sign', mark: worked),
+        WorkLine('$sizes = $size', mark: worked),
+        const WorkLine('answer = ?', mark: asking),
+      ],
+    ),
+  ];
 }
 
 /// `−20 ≤ a, b ≤ 20`; addition. At least one operand is negative (we
@@ -85,6 +403,7 @@ GeneratedQuestion integersAdd(Random rand) {
     b: b,
     correct: a + b,
     rand: rand,
+    steps: _integersAddSteps(a, b),
   );
 }
 
@@ -104,6 +423,7 @@ GeneratedQuestion integersSubtract(Random rand) {
     b: b,
     correct: a - b,
     rand: rand,
+    steps: _integersSubtractSteps(a, b),
   );
 }
 
@@ -134,6 +454,7 @@ GeneratedQuestion integersMultiplyDivide(Random rand) {
       b: b,
       correct: aSigned * b,
       rand: rand,
+      steps: _integersTimesSteps('×', aSigned, b, aSigned * b),
     );
   }
   // Division — generate as divisor × quotient so result is exact.
@@ -149,6 +470,7 @@ GeneratedQuestion integersMultiplyDivide(Random rand) {
     b: dSigned,
     correct: quotient,
     rand: rand,
+    steps: _integersTimesSteps('÷', dividend, dSigned, quotient),
   );
 }
 
@@ -181,11 +503,38 @@ GeneratedQuestion absoluteValue(Random rand) {
     prompt: 'What is |$shown|?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: _absoluteValueSteps(value),
     explanation: [
       'Absolute value = distance from 0 — always ≥ 0.',
       '|$shown| = $magnitude.',
     ],
   );
+}
+
+/// Which side of 0, then how far: the distance is the absolute value.
+List<WalkthroughStep> _absoluteValueSteps(int value) {
+  final shown = _signedNoParens(value);
+  final size = value.abs();
+  final side = value < 0 ? 'left' : 'right';
+  final problem = WorkLine('|$shown|');
+  return [
+    _pickStep(
+      'On a number line, which side of 0 is $shown?',
+      side,
+      [if (value < 0) 'right' else 'left'],
+      [problem, const WorkLine('side of 0: ?', mark: DiagramMark.asking)],
+    ),
+    _signedStep(
+      '|$shown| means distance from 0. How many steps from 0 to $shown?',
+      size,
+      [-size, size + 1, size - 1],
+      [
+        problem,
+        WorkLine('$side of 0', mark: DiagramMark.worked),
+        const WorkLine('distance = ?', mark: DiagramMark.asking),
+      ],
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -221,9 +570,75 @@ GeneratedQuestion oppositesAndZero(Random rand) {
     prompt: 'What is the opposite of $shown?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: _oppositeSteps(value),
     explanation: [
       'Opposite means same magnitude, flipped sign.',
       'Opposite of $shown is $correct.',
     ],
   );
+}
+
+/// Which side of 0, how far, then the number that far on the other side.
+/// 0 has no sides: it is its own opposite.
+List<WalkthroughStep> _oppositeSteps(int value) {
+  final shown = _signedNoParens(value);
+  final size = value.abs();
+  final problem = WorkLine('opposite of $shown');
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  if (value == 0) {
+    return [
+      _signedStep(
+        'How many steps is it from 0 to 0?',
+        0,
+        [1, 10],
+        [
+          problem,
+          const WorkLine('distance = ?', mark: asking),
+        ],
+      ),
+      _signedStep(
+        'The opposite is just as far from 0. What is it?',
+        0,
+        [
+          1,
+          -1,
+        ],
+        [
+          problem,
+          const WorkLine('distance = 0', mark: worked),
+          const WorkLine('opposite = ?', mark: asking),
+        ],
+      ),
+    ];
+  }
+  final side = value < 0 ? 'left' : 'right';
+  final otherSide = value < 0 ? 'right' : 'left';
+  final sideLine = WorkLine('$shown is $side of 0', mark: worked);
+  return [
+    _pickStep(
+      'On a number line, which side of 0 is $shown?',
+      side,
+      [otherSide],
+      [problem, const WorkLine('side of 0: ?', mark: asking)],
+    ),
+    _signedStep(
+      'How many steps is $shown from 0?',
+      size,
+      [-size, size + 1, size - 1],
+      [problem, sideLine, const WorkLine('distance = ?', mark: asking)],
+      practices: 'absolute_value',
+    ),
+    _signedStep(
+      'Go just as far on the other side of 0. Which number is there?',
+      -value,
+      [value, -value + 1, -value - 1],
+      [
+        problem,
+        sideLine,
+        WorkLine('distance = $size', mark: worked),
+        WorkLine('$otherSide of 0: ?', mark: asking),
+      ],
+    ),
+  ];
 }
