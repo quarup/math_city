@@ -66,7 +66,7 @@ List<WalkthroughStep> _missingAddendSteps({
       diagram: WorkBoardSpec(lines: [WorkLine(equation)]),
     ),
     WalkthroughStep(
-      prompt: 'Count up from $a to $sum. How many is that?',
+      prompt: 'Start at $a. How many more to get to $sum?',
       answer: '${sum - a}',
       distractors: stepDistractors([sum - a + 1, sum + a], answer: sum - a),
       diagram: WorkBoardSpec(
@@ -612,7 +612,7 @@ List<WalkthroughStep> _fractionalPrismSteps({
       ),
     ),
     WalkthroughStep(
-      prompt: 'Start with the two whole numbers. What do they make?',
+      prompt: 'Multiply the two whole numbers first. What do you get?',
       answer: '$area',
       distractors: stepDistractors(
         [w + h, area + w, area - h],
