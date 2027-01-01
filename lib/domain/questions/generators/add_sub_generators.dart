@@ -106,11 +106,13 @@ GeneratedQuestion subWithBorrow(Random rand) {
   final a = aTens * 10 + aOnes;
   final b = bTens * 10 + bOnes;
   final correct = a - b;
+  final distractors = integerDistractors(correct, rand);
   return GeneratedQuestion(
     conceptId: 'sub_2digit_borrow',
     prompt: '$a $_minus $b = ?',
     correctAnswer: correct.toString(),
-    distractors: integerDistractors(correct, rand),
+    distractors: distractors,
+    steps: _borrowSteps(a, b),
     explanation: [
       'Borrow 1 from the tens of $a (so ones become ${aOnes + 10}).',
       'Ones: ${aOnes + 10} $_minus $bOnes = ${aOnes + 10 - bOnes}',
@@ -123,6 +125,99 @@ GeneratedQuestion subWithBorrow(Random rand) {
       result: correct,
     ),
   );
+}
+
+/// Walk-through: borrow a ten, take away the ones, then the tens, then put
+/// the two digits together.
+List<WalkthroughStep> _borrowSteps(int a, int b) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final aOnes = a % 10;
+  final bOnes = b % 10;
+  final tensLeft = a ~/ 10 - 1;
+  final bTens = b ~/ 10;
+  final ones = aOnes + 10 - bOnes;
+  final tens = tensLeft - bTens;
+  final correct = a - b;
+  final problem = WorkLine('$a $_minus $b');
+  final newOnes = aOnes + 10;
+  final tensLine = WorkLine('tens left: $tensLeft', mark: worked);
+  final onesDone = WorkLine(
+    'ones: $newOnes $_minus $bOnes = $ones',
+    mark: worked,
+  );
+  return [
+    WalkthroughStep(
+      prompt:
+          'You can’t take $bOnes from $aOnes, so trade 1 ten. '
+          'How many tens are left in $a?',
+      answer: '$tensLeft',
+      distractors: stepDistractors([a ~/ 10, tensLeft - 1], answer: tensLeft),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('tens left: ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'That ten joins the $aOnes ones. How many ones now?',
+      answer: '$newOnes',
+      distractors: stepDistractors([aOnes + 1, 10], answer: newOnes),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          tensLine,
+          WorkLine('ones: $aOnes + 10 = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now take away the ones.',
+      answer: '$ones',
+      distractors: stepDistractors([bOnes - aOnes, ones + 1], answer: ones),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          tensLine,
+          WorkLine('ones: $newOnes $_minus $bOnes = ?', mark: asking),
+        ],
+      ),
+      practices: 'sub_within_20',
+    ),
+    WalkthroughStep(
+      prompt: 'Now take away the tens.',
+      answer: '$tens',
+      distractors: stepDistractors([a ~/ 10 - bTens, tensLeft], answer: tens),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          onesDone,
+          WorkLine('tens: $tensLeft $_minus $bTens = ?', mark: asking),
+        ],
+      ),
+      practices: 'sub_within_10',
+    ),
+    WalkthroughStep(
+      prompt:
+          '$tens ${tens == 1 ? 'ten' : 'tens'} and $ones '
+          '${ones == 1 ? 'one' : 'ones'}. What number is that?',
+      answer: '$correct',
+      distractors: stepDistractors([
+        correct + 10,
+        ones * 10 + tens,
+        tens + ones,
+      ], answer: correct),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          onesDone,
+          WorkLine('tens: $tensLeft $_minus $bTens = $tens', mark: worked),
+          WorkLine('$a $_minus $b = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 /// Multi-digit (3-5 digit) addition.

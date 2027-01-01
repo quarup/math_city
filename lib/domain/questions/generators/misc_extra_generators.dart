@@ -82,19 +82,77 @@ GeneratedQuestion lengthDiffUnits(Random rand) {
     b = rand.nextInt(80) + 10;
   } while (a <= b || a - b < 2); // gap ≥ 2 so off-by-one distractors stay clean
   final correct = a - b;
+  final prompt =
+      'A $longer is $a $unit long. A $shorter is $b $unit long. '
+      'How much longer is the $longer than the $shorter?';
+  final distractors = integerDistractorsWith(
+    correct,
+    rand,
+    misconception: a + b, // added instead of subtracted
+  );
   return GeneratedQuestion(
     conceptId: 'length_diff_units',
-    prompt:
-        'A $longer is $a $unit long. A $shorter is $b $unit long. '
-        'How much longer is the $longer than the $shorter?',
+    prompt: prompt,
     correctAnswer: '$correct',
-    distractors: integerDistractorsWith(
-      correct,
-      rand,
-      misconception: a + b, // added instead of subtracted
-    ),
+    distractors: distractors,
     explanation: ['$a − $b = $correct $unit'],
+    steps: _lengthDiffSteps(prompt, a, b, unit),
   );
+}
+
+/// Walk-through: choose the sum that finds a difference, then take the
+/// tens away before the ones.
+List<WalkthroughStep> _lengthDiffSteps(
+  String story,
+  int a,
+  int b,
+  String unit,
+) {
+  WalkthroughStep take(
+    String prompt,
+    int from,
+    int by,
+    List<WorkLine> done,
+  ) => WalkthroughStep(
+    prompt: prompt,
+    answer: '${from - by}',
+    distractors: stepDistractors([
+      from + by,
+      from - by + 10,
+      from - by - 1,
+    ], answer: from - by),
+    diagram: WorkBoardSpec(
+      story: story,
+      lines: [
+        ...done,
+        WorkLine('$from − $by = ?', mark: DiagramMark.asking),
+      ],
+    ),
+    practices: from <= 20 ? 'sub_within_20' : 'sub_within_100',
+  );
+
+  final ones = b % 10;
+  final tens = b - ones;
+  return [
+    WalkthroughStep(
+      prompt: '“How much longer” asks for the gap. Which finds it?',
+      answer: '$a − $b',
+      distractors: ['$a + $b', '$a × $b'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['$a $unit', '$b $unit'],
+      ),
+    ),
+    if (ones > 0) ...[
+      take('$b is $tens and $ones. First take away the $tens.', a, tens, []),
+      take('Now take away the other $ones.', a - tens, ones, [
+        WorkLine('$a − $tens = ${a - tens}', mark: DiagramMark.worked),
+      ]),
+    ] else
+      take('Take $b $unit off $a $unit. How many $unit are left?', a, b, []),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -458,22 +516,114 @@ GeneratedQuestion unitRateWithFractions(Random rand) {
   const unit = 'kilometres';
   // The time fraction is always proper (< 1 hour), so singular "hour" —
   // "in 1/2 hours" read like a typo.
+  final ran = distanceStr == '1' ? 'kilometre' : unit;
+  final prompt =
+      'Sam ran $distanceStr $ran in $timeStr hour. '
+      'How many $unit per hour did Sam run?';
+  final distractors = integerDistractorsWith(
+    rate,
+    rand,
+    // Misconception: multiplied instead of divided.
+    misconception: distance.numerator * time.numerator,
+  );
   return GeneratedQuestion(
     conceptId: 'unit_rate_with_fractions',
-    prompt:
-        'Sam ran $distanceStr $unit in $timeStr hour. '
-        'How many $unit per hour did Sam run?',
+    prompt: prompt,
     correctAnswer: correct,
-    distractors: integerDistractorsWith(
-      rate,
-      rand,
-      // Misconception: multiplied instead of divided.
-      misconception: distance.numerator * time.numerator,
-    ),
+    distractors: distractors,
+    steps: _unitRateSteps(prompt, distance, time.reduce(), rate),
     explanation: [
       'rate = distance ÷ time = $distanceStr ÷ $timeStr = $rate.',
     ],
   );
+}
+
+/// Up to three of [candidates] that differ in value from [piece] and from
+/// each other.
+List<String> _pieceSlips(Fraction piece, List<Fraction> candidates) {
+  final out = <Fraction>[];
+  for (final c in candidates) {
+    if (out.length == 3) break;
+    if (c.equalsByValue(piece) || out.any(c.equalsByValue)) continue;
+    out.add(c);
+  }
+  return [for (final f in out) f.toCanonical()];
+}
+
+/// Walk-through: count the pieces of an hour, find how far Sam runs in one
+/// piece, then in all of them.
+List<WalkthroughStep> _unitRateSteps(
+  String story,
+  Fraction distance,
+  Fraction time,
+  int rate,
+) {
+  final p = time.numerator;
+  final q = time.denominator;
+  final piece = Fraction(rate, q).reduce();
+  final distanceStr = _renderFraction(distance);
+  final pieceStr = _renderFraction(piece);
+  final timeStr = '$p/$q';
+  final highlight = ['$timeStr hour'];
+  final count = WorkLine('1 hour = $q × 1/$q hour', mark: DiagramMark.worked);
+  // A mixed number is split up more easily as a top over a bottom.
+  final improper = distanceStr.contains(' ')
+      ? '$distanceStr = ${distance.toCanonical()}'
+      : null;
+  return [
+    WalkthroughStep(
+      prompt: 'How many 1/$q hours make 1 whole hour?',
+      answer: '$q',
+      distractors: stepDistractors([p, q * 2, 60], answer: q),
+      diagram: WorkBoardSpec(story: story, storyHighlights: highlight),
+    ),
+    if (p > 1)
+      WalkthroughStep(
+        prompt:
+            'Sam’s $timeStr hour is $p of those. How far in just 1/$q hour?',
+        answer: piece.toCanonical(),
+        distractors: _pieceSlips(piece, [
+          distance,
+          (distance * Fraction(p, 1)),
+          Fraction(rate, 1),
+          piece + Fraction(1, q),
+        ]),
+        answerFormat: AnswerFormat.fraction,
+        diagram: WorkBoardSpec(
+          story: story,
+          storyHighlights: [
+            '$distanceStr ${distanceStr == '1' ? 'kilometre' : 'kilometres'}',
+          ],
+          lines: [
+            count,
+            if (improper != null) WorkLine(improper),
+            WorkLine(
+              '${improper != null ? distance.toCanonical() : distanceStr}'
+              ' ÷ $p = ?',
+              mark: DiagramMark.asking,
+            ),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'Sam runs $pieceStr km in each 1/$q hour. How far in 1 hour?',
+      answer: '$rate',
+      distractors: stepDistractors([
+        rate + q,
+        distance.numerator * p,
+        rate + 1,
+      ], answer: rate),
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [
+          count,
+          if (p > 1)
+            WorkLine('1/$q hour: $pieceStr km', mark: DiagramMark.worked),
+          WorkLine('$q × $pieceStr = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 String _renderFraction(Fraction f) {

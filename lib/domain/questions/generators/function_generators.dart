@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
 /// Function-family generators — slope, line construction, function
@@ -608,11 +609,35 @@ GeneratedQuestion compareFunctionsRepresentations(Random rand) {
     "It can't be determined",
   ];
 
+  // Walk-through: each function's rate of change in turn, then compare.
+  final story = 'Function f: $fDesc.\nFunction g: $gDesc.';
+  final fRate = WorkLine(
+    'f: y goes up $mF for each 1',
+    mark: DiagramMark.worked,
+  );
+  final gRate = WorkLine(
+    'g: y goes up $mG for each 1',
+    mark: DiagramMark.worked,
+  );
+  final steps = [
+    ..._rateSteps('f', mF, bF, repF, story, fDesc, const []),
+    ..._rateSteps('g', mG, bG, repG, story, gDesc, [fRate]),
+    WalkthroughStep(
+      prompt: 'Which has the greater rate of change?',
+      answer: correct,
+      distractors: ['Function $other', 'They have the same rate of change'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(story: story, lines: [fRate, gRate]),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'compare_functions_representations',
     prompt:
         'Function f: $fDesc. Function g: $gDesc. '
         'Which has the greater rate of change?',
+    steps: steps,
     correctAnswer: correct,
     distractors: distractors,
     explanation: [
@@ -622,6 +647,81 @@ GeneratedQuestion compareFunctionsRepresentations(Random rand) {
     ],
     answerFormat: AnswerFormat.string,
   );
+}
+
+/// Walk-through steps that find one function's rate of change from the way
+/// it is written. [done] is what the board already holds.
+List<WalkthroughStep> _rateSteps(
+  String name,
+  int m,
+  int b,
+  String rep,
+  String story,
+  String desc,
+  List<WorkLine> done,
+) {
+  WalkthroughStep step(
+    String prompt,
+    int answer,
+    List<int> slips,
+    String asking, {
+    List<WorkLine> more = const [],
+  }) => WalkthroughStep(
+    prompt: prompt,
+    answer: '$answer',
+    distractors: stepDistractors(slips, answer: answer),
+    // Choices: on a question answered in words the number pad grows that
+    // question's extra keys.
+    entry: StepEntry.choices,
+    diagram: WorkBoardSpec(
+      story: story,
+      storyHighlights: [desc],
+      lines: [
+        ...done,
+        ...more,
+        WorkLine(asking, mark: DiagramMark.asking),
+      ],
+    ),
+  );
+
+  return switch (rep) {
+    'equation' => [
+      step(
+        'Function $name: when x goes up by 1, how much does y go up?',
+        m,
+        [b, m + b],
+        '$name: y goes up ? for each 1',
+      ),
+    ],
+    'table' => [
+      step(
+        'Function $name: from x = 0 to x = 1, how much does y go up?',
+        m,
+        [b, m + b],
+        '$name: y goes up ? for each 1',
+      ),
+    ],
+    _ => [
+      step(
+        'Function $name: from x = 1 to x = 3, how much does y go up?',
+        2 * m,
+        [3 * m + b, m + b, m],
+        '$name: ${3 * m + b} − ${m + b} = ?',
+      ),
+      step(
+        'That was 2 steps of x. How much does y go up in 1 step?',
+        m,
+        [2 * m, 4 * m],
+        '$name: y goes up ? for each 1',
+        more: [
+          WorkLine(
+            '$name: ${3 * m + b} − ${m + b} = ${2 * m}',
+            mark: DiagramMark.worked,
+          ),
+        ],
+      ),
+    ],
+  };
 }
 
 String _describeLinearFunction(int m, int b, String rep) {

@@ -130,6 +130,7 @@ GeneratedQuestion scaleDrawing(Random rand) {
   // Inverse: real length that is a multiple of s (so the drawing
   // length comes out a whole number).
   final forward = rand.nextInt(2) == 0;
+  final short = inKm ? 'km' : 'm';
   if (forward) {
     final d = rand.nextInt(9) + 2; // 2..10
     final answer = d * s;
@@ -148,12 +149,47 @@ GeneratedQuestion scaleDrawing(Random rand) {
       if (distractors.length >= 3) break;
       if (seen.add(c)) distractors.add(c);
     }
+    final prompt =
+        'On a scale drawing, 1 $small represents $s $bigs. The drawing of '
+        'a $thing is $d $smalls long. How long is the actual $thing, '
+        'in $bigs?';
+    final scaleLine = WorkLine('1 cm = $s $short');
     return GeneratedQuestion(
       conceptId: 'scale_drawing',
-      prompt:
-          'On a scale drawing, 1 $small represents $s $bigs. The drawing of '
-          'a $thing is $d $smalls long. How long is the actual $thing, '
-          'in $bigs?',
+      prompt: prompt,
+      steps: [
+        WalkthroughStep(
+          prompt: 'Every cm stands for $s $short. Which finds $d cm?',
+          answer: '$d × $s',
+          distractors: ['$d + $s', '$s − $d', '$s ÷ $d'],
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.string,
+          diagram: WorkBoardSpec(
+            story: prompt,
+            storyHighlights: [
+              '1 $small represents $s $bigs',
+              '$d $smalls',
+            ],
+            lines: [scaleLine],
+          ),
+        ),
+        WalkthroughStep(
+          prompt: 'So how many $short long is the real $thing?',
+          answer: '$answer',
+          distractors: stepDistractors([
+            (d - 1) * s,
+            (d + 1) * s,
+            d + s,
+          ], answer: answer),
+          diagram: WorkBoardSpec(
+            story: prompt,
+            lines: [
+              scaleLine,
+              WorkLine('$d × $s = ?', mark: DiagramMark.asking),
+            ],
+          ),
+        ),
+      ],
       correctAnswer: '$answer',
       distractors: distractors,
       explanation: [
@@ -163,12 +199,14 @@ GeneratedQuestion scaleDrawing(Random rand) {
   } else {
     final d = rand.nextInt(9) + 2; // 2..10
     final real = d * s;
+    final prompt =
+        'A $thing is $real $bigs long. On a scale drawing where 1 $small '
+        'represents $s $bigs, how many $smalls long is the drawing of '
+        'the $thing?';
+    final scaleLine = WorkLine('1 cm = $s $short');
     return GeneratedQuestion(
       conceptId: 'scale_drawing',
-      prompt:
-          'A $thing is $real $bigs long. On a scale drawing where 1 $small '
-          'represents $s $bigs, how many $smalls long is the drawing of '
-          'the $thing?',
+      prompt: prompt,
       correctAnswer: '$d',
       distractors: integerDistractorsWith(
         d,
@@ -176,6 +214,37 @@ GeneratedQuestion scaleDrawing(Random rand) {
         // Misconception: multiplied instead of divided.
         misconception: real * s,
       ),
+      steps: [
+        WalkthroughStep(
+          prompt: 'Each cm covers $s $short. Which finds how many cm you need?',
+          answer: '$real ÷ $s',
+          distractors: ['$real × $s', '$real − $s', '$real + $s'],
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.string,
+          diagram: WorkBoardSpec(
+            story: prompt,
+            storyHighlights: [
+              '$real $bigs',
+              '1 $small represents $s $bigs',
+            ],
+            lines: [scaleLine],
+          ),
+        ),
+        WalkthroughStep(
+          prompt: 'How many ${s}s does it take to make $real?',
+          answer: '$d',
+          distractors: stepDistractors([d + 1, d - 1, d * 10], answer: d),
+          diagram: WorkBoardSpec(
+            story: prompt,
+            lines: [
+              scaleLine,
+              WorkLine('? cm = $real $short'),
+              WorkLine('$real ÷ $s = ?', mark: DiagramMark.asking),
+            ],
+          ),
+          practices: s <= 10 && d <= 10 ? 'div_facts_within_100' : null,
+        ),
+      ],
       explanation: [
         '$real $bigs ÷ $s $bigs per $small = $d $smalls.',
       ],
@@ -372,23 +441,105 @@ GeneratedQuestion areaPolygonDecompose(Random rand) {
   final triH = rand.nextInt(5) + 2; // 2..6
   final triArea = base * triH ~/ 2;
   final total = rectArea + triArea;
+  final prompt =
+      'A polygon is split into a rectangle $w units by $h units and a '
+      'triangle with base $base units and height $triH units. What is '
+      'the total area of the polygon, in square units?';
+  final distractors = integerDistractorsWith(
+    total,
+    rand,
+    // Misconception: forgot the ÷2 on the triangle.
+    misconception: rectArea + base * triH,
+  );
   return GeneratedQuestion(
     conceptId: 'area_polygon_decompose',
-    prompt:
-        'A polygon is split into a rectangle $w units by $h units and a '
-        'triangle with base $base units and height $triH units. What is '
-        'the total area of the polygon, in square units?',
+    prompt: prompt,
     correctAnswer: '$total',
-    distractors: integerDistractorsWith(
-      total,
-      rand,
-      // Misconception: forgot the ÷2 on the triangle.
-      misconception: rectArea + base * triH,
-    ),
+    distractors: distractors,
+    steps: _decomposeAreaSteps(prompt, w, h, base, triH),
     explanation: [
       'Rectangle: $w × $h = $rectArea square units.',
       'Triangle: $base × $triH ÷ 2 = $triArea square units.',
       'Total: $rectArea + $triArea = $total square units.',
     ],
   );
+}
+
+/// Walk-through: the rectangle, the triangle (a box, then half of it),
+/// then the two together.
+List<WalkthroughStep> _decomposeAreaSteps(
+  String story,
+  int w,
+  int h,
+  int base,
+  int triH,
+) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final rect = w * h;
+  final box = base * triH;
+  final tri = box ~/ 2;
+  final total = rect + tri;
+  final rectPiece = 'rectangle $w units by $h units';
+  final triPiece = 'base $base units and height $triH units';
+  final rectDone = WorkLine('rectangle: $w × $h = $rect', mark: worked);
+  return [
+    WalkthroughStep(
+      prompt: 'Start with the rectangle. What is its area?',
+      answer: '$rect',
+      distractors: stepDistractors([w + h, 2 * (w + h)], answer: rect),
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: [rectPiece],
+        lines: [WorkLine('rectangle: $w × $h = ?', mark: asking)],
+      ),
+      practices: 'area_rectangle_formula',
+    ),
+    WalkthroughStep(
+      prompt: 'Now the triangle. First, its base times its height?',
+      answer: '$box',
+      distractors: stepDistractors([base + triH, box + base], answer: box),
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: [triPiece],
+        lines: [
+          rectDone,
+          WorkLine('$base × $triH = ?', mark: asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    WalkthroughStep(
+      prompt: 'A triangle is half of that box. What is its area?',
+      answer: '$tri',
+      distractors: stepDistractors([box, box * 2, box - 2], answer: tri),
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: [triPiece],
+        lines: [
+          rectDone,
+          WorkLine('$base × $triH = $box', mark: worked),
+          WorkLine('triangle: $box ÷ 2 = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Put the two pieces together. What is the total area?',
+      answer: '$total',
+      distractors: stepDistractors([
+        rect + box,
+        rect,
+        total + 10,
+      ], answer: total),
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [
+          rectDone,
+          WorkLine('triangle: $tri', mark: worked),
+          WorkLine('$rect + $tri = ?', mark: asking),
+        ],
+      ),
+      practices: total <= 20 ? 'add_within_20' : 'add_within_100',
+    ),
+  ];
 }

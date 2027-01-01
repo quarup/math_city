@@ -62,17 +62,100 @@ GeneratedQuestion addSubWordProblemsWithin100(Random rand) {
     context: context,
   );
 
+  final distractors = integerDistractorsWith(
+    correct,
+    rand,
+    misconception: misconception,
+  );
+
   return GeneratedQuestion(
     conceptId: 'add_word_problems_within_100',
     prompt: prompt,
     correctAnswer: correct.toString(),
-    distractors: integerDistractorsWith(
-      correct,
-      rand,
-      misconception: misconception,
-    ),
+    distractors: distractors,
     explanation: explanation,
+    steps: _addSubWordSteps(
+      story: prompt,
+      action: context.action
+          .replaceAll('{Name}', name)
+          .replaceAll('{b}', '$b')
+          .replaceAll('{items}', items),
+      items: items,
+      adds: context.op == WordProblemOp.add,
+      a: a,
+      b: b,
+    ),
   );
+}
+
+/// Walk-through: choose what to do, then do it, tens before ones when the
+/// second number has both.
+List<WalkthroughStep> _addSubWordSteps({
+  required String story,
+  required String action,
+  required String items,
+  required bool adds,
+  required int a,
+  required int b,
+}) {
+  final sign = adds ? '+' : '−';
+  final verb = adds ? 'add' : 'take away';
+  WalkthroughStep work(
+    String prompt,
+    int from,
+    int by,
+    List<WorkLine> done,
+  ) {
+    final result = adds ? from + by : from - by;
+    final top = adds ? result : from;
+    return WalkthroughStep(
+      prompt: prompt,
+      answer: '$result',
+      distractors: stepDistractors([
+        if (adds) from - by else from + by,
+        result + 10,
+        result - 1,
+      ], answer: result),
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [
+          ...done,
+          WorkLine('$from $sign $by = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: adds
+          ? (top <= 20 ? 'add_within_20' : 'add_within_100')
+          : (top <= 20 ? 'sub_within_20' : 'sub_within_100'),
+    );
+  }
+
+  final ones = b % 10;
+  final tens = b - ones;
+  final middle = adds ? a + tens : a - tens;
+  return [
+    WalkthroughStep(
+      prompt: 'Read the orange part. What do you do with $a and $b?',
+      answer: '$a $sign $b',
+      distractors: ['$a ${adds ? '−' : '+'} $b', '$a × $b'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(story: story, storyHighlights: [action]),
+    ),
+    if (tens > 0 && ones > 0) ...[
+      work('$b is $tens and $ones. First $verb the $tens.', a, tens, const []),
+      work('Now $verb the other $ones.', middle, ones, [
+        WorkLine('$a $sign $tens = $middle', mark: DiagramMark.worked),
+      ]),
+    ] else
+      work(
+        adds
+            ? '$b more. How many $items now?'
+            : '$b fewer. How many $items now?',
+        a,
+        b,
+        const [],
+      ),
+  ];
 }
 
 /// Two-step +/− word problem. Picks two contexts from `addSubContextsV1`,
@@ -257,6 +340,49 @@ GeneratedQuestion multCompareWord(Random rand) {
       .replaceAll('{n}', '$n')
       .replaceAll('{items}', items);
 
+  // Walk-through: who has more, which sum that means, then the sum. The
+  // comparison is always the story's first sentence.
+  final comparison = prompt.substring(0, prompt.indexOf('. ') + 1);
+  final bigger = max(k, n);
+  final smaller = min(k, n);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Read the orange part. Who has more $items?',
+      answer: name1,
+      distractors: [name2, 'They have the same'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(story: prompt, storyHighlights: [comparison]),
+    ),
+    WalkthroughStep(
+      prompt: 'How do you find how many $items $name1 has?',
+      answer: '$k × $n',
+      distractors: k == 2 && n == 2
+          ? ['$k − $n', '$k ÷ $n']
+          : ['$k + $n', '$bigger − $smaller'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: prompt,
+        storyHighlights: [comparison, '$n $items'],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '$k groups of $n. How many $items is that?',
+      answer: '$correct',
+      distractors: stepDistractors([
+        k + n,
+        correct + n,
+        correct - n,
+      ], answer: correct),
+      diagram: WorkBoardSpec(
+        story: prompt,
+        lines: [WorkLine('$k × $n = ?', mark: DiagramMark.asking)],
+      ),
+      practices: n <= 10 ? 'mult_facts_within_100' : null,
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'mult_compare_word',
     prompt: prompt,
@@ -266,6 +392,7 @@ GeneratedQuestion multCompareWord(Random rand) {
       rand,
       misconception: k + n, // added instead of multiplied
     ),
+    steps: steps,
     explanation: [
       '$name2 has $n $items.',
       '$name1 has $k times as many, so multiply.',
