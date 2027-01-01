@@ -17,6 +17,7 @@ class FractionBarSpec extends DiagramSpec {
     this.subdivideAll,
     this.bars = 1,
     this.readShading = false,
+    this.count,
   }) : assert(denominator > 0, 'denominator must be > 0'),
        assert(numerator >= 0, 'numerator must be >= 0'),
        assert(
@@ -53,6 +54,20 @@ class FractionBarSpec extends DiagramSpec {
   /// shaded?"), so the bar draws high-contrast — near-black on light gray —
   /// instead of the theme colors.
   final bool readShading;
+
+  /// Walk-through highlight: which parts the kid is counting. The counted
+  /// parts are outlined and numbered 1, 2, 3… underneath; with
+  /// [FractionBarCount.shaded] the rest are dimmed. Null: no highlight.
+  final FractionBarCount? count;
+}
+
+/// Which parts of a [FractionBarSpec] a walk-through step is counting.
+enum FractionBarCount {
+  /// Every part ("how many equal parts?").
+  all,
+
+  /// Only the shaded parts ("how many are shaded?").
+  shaded,
 }
 
 /// A single arc-shaped hop on a number line, optionally labelled.
@@ -182,6 +197,7 @@ class CoordinatePlanePoint {
     required this.x,
     required this.y,
     this.label,
+    this.mark = DiagramMark.none,
   });
 
   final int x;
@@ -189,6 +205,53 @@ class CoordinatePlanePoint {
 
   /// Short label (typically a single letter A/B/C/D) drawn next to the
   /// point. `null` means draw the dot with no label.
+  final String? label;
+
+  /// Walk-through state. [DiagramMark.asking] rings the point and drops
+  /// dashed guides to both axes; [DiagramMark.worked] draws its label in
+  /// green (put the coordinates the kid found in the label: `A (2, 3)`).
+  final DiagramMark mark;
+}
+
+/// Walk-through state of one part of a diagram. Shared by every widget's
+/// highlight fields so the colors mean the same thing everywhere: orange
+/// is "this is what the step is asking about", green is "you worked this
+/// out".
+enum DiagramMark {
+  /// Drawn as usual.
+  none,
+
+  /// The part the current step asks about: orange, with a `?` where a
+  /// value goes.
+  asking,
+
+  /// Something an earlier step worked out: green, with its value.
+  worked,
+}
+
+/// A labelled horizontal or vertical stretch between two grid points on a
+/// coordinate plane: the rise and the run of a slope, a side length. Only
+/// drawn in walk-throughs.
+class CoordinatePlaneSegment {
+  const CoordinatePlaneSegment({
+    required this.x1,
+    required this.y1,
+    required this.x2,
+    required this.y2,
+    required this.mark,
+    this.label,
+  });
+
+  final int x1;
+  final int y1;
+  final int x2;
+  final int y2;
+
+  /// [DiagramMark.asking] (orange) or [DiagramMark.worked] (green).
+  final DiagramMark mark;
+
+  /// The value beside the segment: `?` while asked, the number once
+  /// worked. Null draws the segment alone.
   final String? label;
 }
 
@@ -1064,6 +1127,9 @@ class ColumnArithmeticSpec extends DiagramSpec {
     required this.op,
     required this.result,
     this.carries = const [],
+    this.highlightPlace,
+    this.workedResult = const {},
+    this.entryCells = const [],
   }) : assert(operands.length >= 2, 'need at least 2 operands'),
        assert(
          result == null || result >= 0,
@@ -1084,6 +1150,38 @@ class ColumnArithmeticSpec extends DiagramSpec {
   /// render nothing. For addition these are carry-ins to the column;
   /// for subtraction the widget renders them as small "borrow" marks.
   final List<int> carries;
+
+  /// Walk-through: the column being worked on (0 = ones), washed in the
+  /// highlight color from the carry row down to the result.
+  final int? highlightPlace;
+
+  /// Walk-through: result digits the kid has already written, by place
+  /// (0 = ones), drawn in green under the rule while [result] is still
+  /// null. The carries they wrote go in [carries] as usual.
+  final Map<int, int> workedResult;
+
+  /// Walk-through: boxes the current step is typed into, in typing order
+  /// (for the ones column of a sum with a carry: the carry above the
+  /// tens, then the digit under the ones — "13" as you would say it). The
+  /// step's answer has one character per cell.
+  final List<ColumnCell> entryCells;
+}
+
+/// A row of a [ColumnArithmeticSpec] that can hold an entry box.
+enum ColumnRow {
+  /// The small digits above the operands.
+  carry,
+
+  /// Under the rule.
+  result,
+}
+
+/// One box on column arithmetic: [row] and place value (0 = ones).
+class ColumnCell {
+  const ColumnCell(this.row, this.place);
+
+  final ColumnRow row;
+  final int place;
 }
 
 /// One point on a [ScatterPlotSpec]. Parallel to [CoordinatePlanePoint]
@@ -1231,6 +1329,7 @@ class CoordinatePlaneSpec extends DiagramSpec {
     this.points = const [],
     this.lines = const [],
     this.polygons = const [],
+    this.segments = const [],
   }) : assert(maxX > minX, 'maxX must be > minX'),
        assert(maxY > minY, 'maxY must be > minY');
 
@@ -1247,4 +1346,7 @@ class CoordinatePlaneSpec extends DiagramSpec {
   /// Optional list of closed polygons. Drawn beneath points and lines
   /// so labelled vertices remain visible.
   final List<CoordinatePlanePolygon> polygons;
+
+  /// Walk-through only: marked stretches (rise, run) drawn over the lines.
+  final List<CoordinatePlaneSegment> segments;
 }

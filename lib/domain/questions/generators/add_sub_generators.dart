@@ -71,24 +71,28 @@ GeneratedQuestion addWithCarry(Random rand) {
   final a = aTens * 10 + aOnes;
   final b = bTens * 10 + bOnes;
   final correct = a + b;
-  return GeneratedQuestion(
-    conceptId: 'add_2digit_carry',
-    prompt: '$a + $b = ?',
-    correctAnswer: correct.toString(),
-    distractors: integerDistractors(correct, rand),
-    explanation: [
-      // ignore: no_adjacent_strings_in_list — single line wrapped for length
-      'Ones: $aOnes + $bOnes = ${aOnes + bOnes} '
-          '(write ${(aOnes + bOnes) % 10}, carry 1)',
-      'Tens: $aTens + $bTens + 1 = ${aTens + bTens + 1}',
-      'Total: $correct',
-    ],
-    explanationDiagram: ColumnArithmeticSpec(
-      operands: [a, b],
-      op: ColumnArithmeticOp.add,
-      result: correct,
-      // carries[0] = carry from the ones place into the tens.
-      carries: const [1],
+  // Set out in columns like its walk-through, which is written on the sum
+  // itself; [columnForm] attaches the column-by-column steps.
+  return columnForm(
+    GeneratedQuestion(
+      conceptId: 'add_2digit_carry',
+      prompt: '$a + $b = ?',
+      correctAnswer: correct.toString(),
+      distractors: integerDistractors(correct, rand),
+      explanation: [
+        // ignore: no_adjacent_strings_in_list — single line wrapped for length
+        'Ones: $aOnes + $bOnes = ${aOnes + bOnes} '
+            '(write ${(aOnes + bOnes) % 10}, carry 1)',
+        'Tens: $aTens + $bTens + 1 = ${aTens + bTens + 1}',
+        'Total: $correct',
+      ],
+      explanationDiagram: ColumnArithmeticSpec(
+        operands: [a, b],
+        op: ColumnArithmeticOp.add,
+        result: correct,
+        // carries[0] = carry from the ones place into the tens.
+        carries: const [1],
+      ),
     ),
   );
 }

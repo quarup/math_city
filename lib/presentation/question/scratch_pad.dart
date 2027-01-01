@@ -236,15 +236,16 @@ class _ScratchPaperState extends State<ScratchPaper> {
                     ),
                   )
                 else if (figure != null)
-                  // The diagram sits at the top, capped at 45 % of the paper
-                  // so there is always room to work under it.
+                  // The diagram sits at the top, capped at 70 % of the paper:
+                  // it is what the question is about, and the pen writes
+                  // over it as well as under it.
                   Positioned(
                     top: 8,
                     left: 8,
                     right: 8,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxHeight: c.maxHeight * 0.45,
+                        maxHeight: c.maxHeight * 0.7,
                       ),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,

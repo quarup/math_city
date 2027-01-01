@@ -25,10 +25,34 @@ class NumberPadWidget extends StatefulWidget {
     required this.onSubmit,
     this.extraChars = const [],
     this.fill = false,
+    this.onKey,
     super.key,
   });
 
+  /// Keys only, no answer field: each press is handed to [onKey] and the
+  /// pad keeps no input of its own. For a walk-through step, where what is
+  /// typed lands somewhere else (boxes on the sum, the two-box fraction)
+  /// and the screen decides when it is complete.
+  const NumberPadWidget.keys({
+    required void Function(String key) this.onKey,
+    this.extraChars = const [],
+    this.fill = false,
+    super.key,
+  }) : onSubmit = _ignore;
+
+  static void _ignore(String _) {}
+
+  /// The key that deletes, as [onKey] reports it.
+  static const String backKey = 'back';
+
+  /// The check key, as [onKey] reports it.
+  static const String submitKey = 'submit';
+
   final void Function(String value) onSubmit;
+
+  /// When set the pad is keys only: a digit or extra character as itself,
+  /// [backKey], or [submitKey].
+  final void Function(String key)? onKey;
   final List<String> extraChars;
   final bool fill;
 
@@ -44,7 +68,10 @@ class _NumberPadWidgetState extends State<NumberPadWidget> {
   // fractions like `100/123` and `12:55` times fit in 7.)
   static const _maxLength = 8;
 
+  bool get _keysOnly => widget.onKey != null;
+
   void _append(String c) {
+    if (_keysOnly) return widget.onKey!(c);
     if (_input.length >= _maxLength) return;
     // Mixed-number separator: only one space allowed, and only after a digit.
     // Stops the silent double-press footgun and the "leading space" mistake.
@@ -53,11 +80,13 @@ class _NumberPadWidgetState extends State<NumberPadWidget> {
   }
 
   void _backspace() {
+    if (_keysOnly) return widget.onKey!(NumberPadWidget.backKey);
     if (_input.isEmpty) return;
     setState(() => _input = _input.substring(0, _input.length - 1));
   }
 
   void _submit() {
+    if (_keysOnly) return widget.onKey!(NumberPadWidget.submitKey);
     if (_input.isEmpty) return;
     widget.onSubmit(_input);
   }
@@ -69,8 +98,10 @@ class _NumberPadWidgetState extends State<NumberPadWidget> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _InputDisplay(input: _input, theme: theme),
-        const SizedBox(height: 12),
+        if (!_keysOnly) ...[
+          _InputDisplay(input: _input, theme: theme),
+          const SizedBox(height: 12),
+        ],
         if (widget.extraChars.isNotEmpty) ...[
           _ExtraCharsRow(chars: widget.extraChars, onTap: _append),
           const SizedBox(height: 4),
@@ -101,15 +132,15 @@ class _NumberPadWidgetState extends State<NumberPadWidget> {
           constraints.maxWidth,
           columns * (kMaxFillKeyWidth + 2 * _fillKeyPadding),
         );
+        final displayHeight = _keysOnly
+            ? 0.0
+            : _fillDisplayHeight + _fillDisplayGap;
         final padHeight = min(
           constraints.maxHeight,
-          _fillDisplayHeight +
-              _fillDisplayGap +
-              _fillRows * (kMaxFillKeyHeight + 2 * _fillKeyPadding),
+          displayHeight + _fillRows * (kMaxFillKeyHeight + 2 * _fillKeyPadding),
         );
         final keyHeight =
-            (padHeight - _fillDisplayHeight - _fillDisplayGap) / _fillRows -
-            2 * _fillKeyPadding;
+            (padHeight - displayHeight) / _fillRows - 2 * _fillKeyPadding;
         // A phone's keys are 54 dp tall under a 24 sp digit; bigger keys
         // get a bigger digit in that proportion, never a smaller one.
         final scale = max<double>(1, keyHeight / _phoneFillKeyHeight);
@@ -159,12 +190,14 @@ class _NumberPadWidgetState extends State<NumberPadWidget> {
             height: padHeight,
             child: Column(
               children: [
-                _InputDisplay(
-                  input: _input,
-                  theme: theme,
-                  height: _fillDisplayHeight,
-                ),
-                const SizedBox(height: _fillDisplayGap),
+                if (!_keysOnly) ...[
+                  _InputDisplay(
+                    input: _input,
+                    theme: theme,
+                    height: _fillDisplayHeight,
+                  ),
+                  const SizedBox(height: _fillDisplayGap),
+                ],
                 for (final (r, digits) in rows.indexed)
                   row([
                     for (final d in digits)

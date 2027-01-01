@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [CoordinatePlaneSpec] as a grid with labelled axes and a set
 /// of marked, optionally-lettered points. Used by `plot_*_quadrant`,
@@ -46,6 +47,7 @@ class CoordinatePlane extends StatelessWidget {
               gridColor: theme.colorScheme.outlineVariant,
               axisColor: theme.colorScheme.onSurface,
               pointColor: theme.colorScheme.primary,
+              haloColor: theme.colorScheme.surface,
               solidLineColor: theme.colorScheme.primary,
               dashedLineColor: theme.colorScheme.tertiary,
               labelStyle:
@@ -72,6 +74,7 @@ class _CoordinatePlanePainter extends CustomPainter {
     required this.gridColor,
     required this.axisColor,
     required this.pointColor,
+    required this.haloColor,
     required this.solidLineColor,
     required this.dashedLineColor,
     required this.labelStyle,
@@ -84,6 +87,7 @@ class _CoordinatePlanePainter extends CustomPainter {
   final Color gridColor;
   final Color axisColor;
   final Color pointColor;
+  final Color haloColor;
   final Color solidLineColor;
   final Color dashedLineColor;
   final TextStyle labelStyle;
@@ -204,22 +208,111 @@ class _CoordinatePlanePainter extends CustomPainter {
       }
     }
 
+    // Walk-through segments (rise, run): a thick stroke over the line,
+    // with its value (or `?`) beside it on a halo so it reads over the
+    // grid.
+    for (final seg in spec.segments) {
+      final a = _pixel(seg.x1, seg.y1);
+      final b = _pixel(seg.x2, seg.y2);
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..color = markStroke(seg.mark) ?? solidLineColor
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round,
+      );
+      final label = seg.label;
+      if (label == null) continue;
+      final mid = Offset((a.dx + b.dx) / 2, (a.dy + b.dy) / 2);
+      final vertical = seg.x1 == seg.x2;
+      _drawHaloText(
+        canvas,
+        label,
+        // Beside a vertical stretch, under a horizontal one.
+        vertical ? mid + const Offset(10, 0) : mid + const Offset(0, 14),
+        pointLabelStyle.copyWith(
+          fontSize: 16,
+          color: markInk(seg.mark) ?? pointColor,
+        ),
+        alignLeft: vertical,
+      );
+    }
+
     // Marked points. Draw the dot first; if the point has a label, render
     // it just above-right of the dot so it never overlaps the dot itself.
     final pointPaint = Paint()..color = pointColor;
     for (final p in spec.points) {
       final centre = _pixel(p.x, p.y);
-      canvas.drawCircle(centre, 5, pointPaint);
-      if (p.label != null) {
-        _drawTextStyled(
-          canvas,
-          p.label!,
-          centre + const Offset(8, -12),
-          pointLabelStyle,
-          alignLeft: true,
+      if (p.mark == DiagramMark.asking) {
+        // Dashed guides down to the x axis and across to the y axis (or
+        // the plot edge when 0 is off the grid), and a ring on the point.
+        final guide = Paint()
+          ..color = kStepAsking
+          ..strokeWidth = 2.5;
+        final ax = spec.minX <= 0 && 0 <= spec.maxX ? 0 : spec.minX;
+        final ay = spec.minY <= 0 && 0 <= spec.maxY ? 0 : spec.minY;
+        _drawDashed(canvas, centre, _pixel(p.x, ay), guide);
+        _drawDashed(canvas, centre, _pixel(ax, p.y), guide);
+        canvas.drawCircle(
+          centre,
+          12,
+          Paint()
+            ..color = kStepAsking
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3,
         );
       }
+      canvas.drawCircle(centre, 5, pointPaint);
+      if (p.label != null) {
+        final style = p.mark == DiagramMark.none
+            ? pointLabelStyle
+            : pointLabelStyle.copyWith(
+                fontSize: 15,
+                color: markInk(p.mark),
+              );
+        final anchor = centre + const Offset(8, -12);
+        if (p.mark == DiagramMark.none) {
+          _drawTextStyled(canvas, p.label!, anchor, style, alignLeft: true);
+        } else {
+          // A worked label carries the coordinates, so it is long: keep
+          // it inside the plot by flipping to the left of the point when
+          // it would run off the right edge.
+          final tp = TextPainter(
+            text: TextSpan(text: p.label, style: style),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          final fits = anchor.dx + tp.width <= size.width;
+          _drawHaloText(
+            canvas,
+            p.label!,
+            fits ? anchor : centre + Offset(-8 - tp.width, -12),
+            style,
+            alignLeft: true,
+          );
+        }
+      }
     }
+  }
+
+  /// Text with a surface-colored halo behind it, so it stays legible over
+  /// grid lines and the graphed line.
+  void _drawHaloText(
+    Canvas canvas,
+    String text,
+    Offset anchor,
+    TextStyle style, {
+    bool alignLeft = false,
+  }) {
+    final halo = style.copyWith(
+      foreground: Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeJoin = StrokeJoin.round
+        ..color = haloColor,
+    );
+    _drawTextStyled(canvas, text, anchor, halo, alignLeft: alignLeft);
+    _drawTextStyled(canvas, text, anchor, style, alignLeft: alignLeft);
   }
 
   void _drawLabel(Canvas canvas, String text, Offset centre) {

@@ -31,6 +31,7 @@ import 'package:math_city/presentation/diagrams/tape_diagram.dart';
 import 'package:math_city/presentation/diagrams/tree_diagram.dart';
 import 'package:math_city/presentation/diagrams/triangle_angles.dart';
 import 'package:math_city/presentation/diagrams/two_way_table.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 import 'package:math_city/presentation/widgets/speech.dart';
 
 /// Whether [spec]'s widget draws dotted, tappable [SpokenLabel]s — the
@@ -49,9 +50,13 @@ bool hasSpokenLabels(DiagramSpec spec) => switch (spec) {
 /// Flutter widget. Used by the question screen so generators in
 /// `lib/domain/questions/` never import Flutter.
 class DiagramRenderer extends StatelessWidget {
-  const DiagramRenderer({required this.spec, super.key});
+  const DiagramRenderer({required this.spec, this.stepInput, super.key});
 
   final DiagramSpec spec;
+
+  /// During an in-place walk-through step: what has been typed into the
+  /// diagram's entry boxes. Only diagrams with entry boxes read it.
+  final DiagramStepInput? stepInput;
 
   @override
   Widget build(BuildContext context) => switch (spec) {
@@ -75,7 +80,10 @@ class DiagramRenderer extends StatelessWidget {
     final ShapeSpec s => Shape(spec: s),
     final PolygonSpec s => Polygon(spec: s),
     final ScatterPlotSpec s => ScatterPlot(spec: s),
-    final ColumnArithmeticSpec s => ColumnArithmetic(spec: s),
+    final ColumnArithmeticSpec s => ColumnArithmetic(
+      spec: s,
+      stepInput: stepInput,
+    ),
     final BaseTenBlocksSpec s => BaseTenBlocks(spec: s),
     final TapeDiagramSpec s => TapeDiagram(spec: s),
     final DoubleNumberLineSpec s => DoubleNumberLine(spec: s),

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
+import 'package:math_city/domain/questions/walkthrough.dart';
 
 /// Function-family generators — slope, line construction, function
 /// recognition (Grade 8).
@@ -79,24 +80,75 @@ GeneratedQuestion slopeFromTwoPoints(Random rand) {
     _signed(m - 1),
   ];
 
+  final rise = y2 - y1;
+  CoordinatePlaneSpec plane({
+    DiagramMark a = DiagramMark.none,
+    DiagramMark b = DiagramMark.none,
+    DiagramMark riseMark = DiagramMark.none,
+    DiagramMark runMark = DiagramMark.none,
+  }) => CoordinatePlaneSpec(
+    minX: -8,
+    maxX: 8,
+    minY: -8,
+    maxY: 8,
+    points: [
+      CoordinatePlanePoint(
+        x: x1,
+        y: y1,
+        label: a == DiagramMark.worked ? 'A ${_coord(x1, y1)}' : 'A',
+        mark: a,
+      ),
+      CoordinatePlanePoint(
+        x: x2,
+        y: y2,
+        label: b == DiagramMark.worked ? 'B ${_coord(x2, y2)}' : 'B',
+        mark: b,
+      ),
+    ],
+    lines: [
+      CoordinatePlaneLine(x1: x1, y1: y1, x2: x2, y2: y2),
+    ],
+    segments: [
+      // The run along A's height, then the rise up (or down) to B.
+      if (runMark != DiagramMark.none)
+        CoordinatePlaneSegment(
+          x1: x1,
+          y1: y1,
+          x2: x2,
+          y2: y1,
+          mark: runMark,
+          label: runMark == DiagramMark.worked ? '$run' : '?',
+        ),
+      if (riseMark != DiagramMark.none)
+        CoordinatePlaneSegment(
+          x1: x2,
+          y1: y1,
+          x2: x2,
+          y2: y2,
+          mark: riseMark,
+          label: riseMark == DiagramMark.worked ? _signed(rise) : '?',
+        ),
+    ],
+  );
+
+  List<String> pointChoices(int x, int y) => _uniqueDistractors(
+    _coord(x, y),
+    [_coord(y, x), _coord(x + 1, y), _coord(x, y + 1), _coord(x - 1, y)],
+  );
+  List<String> numberChoices(int right, List<int> wrong) => _uniqueDistractors(
+    _signed(right),
+    [for (final w in wrong) _signed(w)],
+    [_signed(right + 2), _signed(right - 2), _signed(right + 3)],
+  );
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+
   return GeneratedQuestion(
     conceptId: 'slope_from_two_points',
     prompt:
         'What is the slope of the line through '
         '${_coord(x1, y1)} and ${_coord(x2, y2)}?',
-    diagram: CoordinatePlaneSpec(
-      minX: -8,
-      maxX: 8,
-      minY: -8,
-      maxY: 8,
-      points: [
-        CoordinatePlanePoint(x: x1, y: y1, label: 'A'),
-        CoordinatePlanePoint(x: x2, y: y2, label: 'B'),
-      ],
-      lines: [
-        CoordinatePlaneLine(x1: x1, y1: y1, x2: x2, y2: y2),
-      ],
-    ),
+    diagram: plane(),
     correctAnswer: correct,
     distractors: _uniqueDistractors(correct, candidates),
     explanation: [
@@ -106,6 +158,73 @@ GeneratedQuestion slopeFromTwoPoints(Random rand) {
       'Slope = ${_signed(y2 - y1)} ÷ ${_signed(run)} = ${_signed(m)}.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      WalkthroughStep(
+        prompt: 'Where is point A?',
+        answer: _coord(x1, y1),
+        distractors: pointChoices(x1, y1),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(a: asking),
+        practices: 'plot_four_quadrants',
+      ),
+      WalkthroughStep(
+        prompt: 'Where is point B?',
+        answer: _coord(x2, y2),
+        distractors: pointChoices(x2, y2),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(a: worked, b: asking),
+        practices: 'plot_four_quadrants',
+      ),
+      WalkthroughStep(
+        // Going down is a negative rise: the sign is the whole lesson of
+        // a falling line, so the step says which way and asks for it.
+        prompt: rise > 0
+            ? 'From A to B, how far up do you go?'
+            : 'From A to B you go down ${-rise}. What is the rise?',
+        answer: _signed(rise),
+        distractors: numberChoices(rise, [
+          if (rise < 0) -rise,
+          if (run != rise) run,
+          y2,
+          rise + 1,
+          rise - 1,
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(a: worked, b: worked, riseMark: asking),
+      ),
+      WalkthroughStep(
+        prompt: 'From A to B, how far across do you go?',
+        answer: '$run',
+        distractors: numberChoices(run, [
+          if (rise != run) rise,
+          if (x2 != run) x2,
+          run + 1,
+          run - 1,
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(a: worked, b: worked, riseMark: worked, runMark: asking),
+      ),
+      WalkthroughStep(
+        // No-break spaces: the division never wraps mid-way.
+        prompt:
+            'Slope is rise ÷ run. What is '
+            '${_signed(rise)}\u00A0÷\u00A0$run?',
+        answer: correct,
+        distractors: numberChoices(m, [
+          -m,
+          if (rise - run != m) rise - run,
+          m + 1,
+          m - 1,
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(a: worked, b: worked, riseMark: worked, runMark: worked),
+      ),
+    ],
   );
 }
 

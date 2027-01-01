@@ -85,6 +85,16 @@ class ConceptProficiencies extends Table {
   RealColumn get proficiency => real()();
   IntColumn get questionsAnswered => integer().withDefault(const Constant(0))();
   IntColumn get questionsCorrect => integer().withDefault(const Constant(0))();
+
+  /// Answers right on the first try, per input mode (plan.md Phase 15).
+  /// A miss with fewer than `kEstablishedFirstTryCorrect` of these in the
+  /// mode being played starts the walk-through at once; with more, the
+  /// player gets one more try first. Kept per mode because typing a
+  /// concept is a different skill from picking its answer, and the count
+  /// starts again when the keypad unlocks.
+  IntColumn get firstTryCorrectMc => integer().withDefault(const Constant(0))();
+  IntColumn get firstTryCorrectKeypad =>
+      integer().withDefault(const Constant(0))();
   DateTimeColumn get lastUpdatedAt => dateTime()();
 
   @override
@@ -326,7 +336,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -504,6 +514,28 @@ class AppDatabase extends _$AppDatabase {
         // blocks. Both nullable; additive.
         await m.addColumn(players, players.nextBuildingTypeId);
         await m.addColumn(constructionSites, constructionSites.landBlocks);
+      }
+      if (from < 22) {
+        // v22: guided walk-throughs (plan.md Phase 15). First-try correct
+        // answers per input mode, as two defaulted columns; additive,
+        // nothing is wiped. Until now every correct answer was a first
+        // try (there was no second one), so the lifetime count seeds
+        // them: all of it to multiple choice, and what came after the
+        // `kCorrectAnswersBeforeKeypad` that unlock the keypad to typing.
+        // An estimate, and only ever compared against a threshold of 3.
+        await m.addColumn(
+          conceptProficiencies,
+          conceptProficiencies.firstTryCorrectMc,
+        );
+        await m.addColumn(
+          conceptProficiencies,
+          conceptProficiencies.firstTryCorrectKeypad,
+        );
+        await customStatement(
+          'UPDATE concept_proficiencies SET '
+          'first_try_correct_mc = questions_correct, '
+          'first_try_correct_keypad = MAX(0, questions_correct - 5)',
+        );
       }
     },
   );
@@ -1213,13 +1245,28 @@ class AppDatabase extends _$AppDatabase {
     };
   }
 
-  /// Inserts or updates a proficiency record, incrementing answer counters.
-  /// Returns the new proficiency value persisted.
+  /// Inserts or updates a proficiency record.
+  ///
+  /// [correct] moves the answer counters: true or false counts one
+  /// answered question (and one correct); null counts nothing — the
+  /// proficiency is being set without an attempt to measure (a problem
+  /// solved after a walk-through that opened it, which only needs the row
+  /// to exist so the concept is no longer brand new).
+  ///
+  /// [firstTryKeypad]: set when this was right on the first try, to add to
+  /// that input mode's first-try count (true = keypad, false = multiple
+  /// choice).
+  ///
+  /// [touch] false leaves `lastUpdatedAt` alone on an existing row: a miss
+  /// on a walk-through *step* counts against the earlier concept it
+  /// practices, but that concept was not the one just played.
   Future<void> upsertProficiency(
     int playerId,
     String conceptId,
     double proficiency, {
-    required bool correct,
+    required bool? correct,
+    bool? firstTryKeypad,
+    bool touch = true,
   }) async {
     final existing =
         await (select(conceptProficiencies)..where(
@@ -1228,8 +1275,15 @@ class AppDatabase extends _$AppDatabase {
             ))
             .getSingleOrNull();
 
-    final answered = (existing?.questionsAnswered ?? 0) + 1;
-    final corrects = (existing?.questionsCorrect ?? 0) + (correct ? 1 : 0);
+    final answered =
+        (existing?.questionsAnswered ?? 0) + (correct == null ? 0 : 1);
+    final corrects =
+        (existing?.questionsCorrect ?? 0) + ((correct ?? false) ? 1 : 0);
+    final firstMc =
+        (existing?.firstTryCorrectMc ?? 0) + (firstTryKeypad == false ? 1 : 0);
+    final firstKeypad =
+        (existing?.firstTryCorrectKeypad ?? 0) +
+        ((firstTryKeypad ?? false) ? 1 : 0);
 
     await into(conceptProficiencies).insertOnConflictUpdate(
       ConceptProficienciesCompanion.insert(
@@ -1238,9 +1292,30 @@ class AppDatabase extends _$AppDatabase {
         proficiency: proficiency,
         questionsAnswered: Value(answered),
         questionsCorrect: Value(corrects),
-        lastUpdatedAt: DateTime.now(),
+        firstTryCorrectMc: Value(firstMc),
+        firstTryCorrectKeypad: Value(firstKeypad),
+        lastUpdatedAt: touch || existing == null
+            ? DateTime.now()
+            : existing.lastUpdatedAt,
       ),
     );
+  }
+
+  /// First-try correct answers the player has given on [conceptId] in one
+  /// input mode (0 for a concept never answered).
+  Future<int> firstTryCorrectCount(
+    int playerId,
+    String conceptId, {
+    required bool usesKeypad,
+  }) async {
+    final row =
+        await (select(conceptProficiencies)..where(
+              (t) =>
+                  t.playerId.equals(playerId) & t.conceptId.equals(conceptId),
+            ))
+            .getSingleOrNull();
+    if (row == null) return 0;
+    return usesKeypad ? row.firstTryCorrectKeypad : row.firstTryCorrectMc;
   }
 
   /// The concept the player answered most recently, or null if none yet.

@@ -13,12 +13,21 @@ import 'package:math_city/domain/proficiency/proficiency_band.dart';
 import 'package:math_city/domain/questions/answer_check.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/question_source.dart';
+import 'package:math_city/domain/questions/walkthrough.dart';
 import 'package:math_city/presentation/question/question_screen.dart';
 import 'package:math_city/state/introduced_concepts_provider.dart';
 
 /// Loopback port the harness listens on. Reach it from the host with
 /// `adb forward tcp:8081 tcp:8081`.
-const int kDebugHarnessPort = 8081;
+///
+/// An iOS simulator shares the Mac's loopback, so two simulator builds
+/// would fight over it: give the second one its own with
+/// `--dart-define=DEBUG_HARNESS_PORT=8091` (and `UX_SWEEP_PORT=8091` for
+/// `uxctl.py`).
+const int kDebugHarnessPort = int.fromEnvironment(
+  'DEBUG_HARNESS_PORT',
+  defaultValue: 8081,
+);
 
 /// A **kDebugMode-only** HTTP control port that lets an external driver
 /// (see `tools/ux_sweep/uxctl.py`) walk every implemented concept without
@@ -41,8 +50,15 @@ const int kDebugHarnessPort = 8081;
 /// - `POST /open` `{conceptId, band, seed, settleMs}` — resets the
 ///   navigator to the root route and pushes a question. Returns the full
 ///   question snapshot, including [GeneratedQuestion.correctAnswer].
+///   With `track` (`intro` | `newInMode` | `steady`) the question plays the
+///   walk-through rules as that kind of player would meet them (plan.md
+///   Phase 15) instead of going straight to the result screen.
 /// - `POST /answer` `{correct, settleMs}` — submits the right answer or a
-///   distractor through the real submit path. Returns the outcome.
+///   distractor through the real submit path. Returns the outcome, or on a
+///   track the phase the problem moved to (`retry`, `walkthrough`).
+/// - `POST /step` `{correct, settleMs}` — answers the walk-through step on
+///   screen, right or wrong. Returns the phase, step index and whether the
+///   ghost answer is showing.
 /// - `POST /back` — pops back to the root route.
 class DebugHarness {
   DebugHarness._();
@@ -134,6 +150,8 @@ class DebugHarness {
     required List<String> displayedChoices,
     required bool usesKeypad,
     required ValueChanged<String> submit,
+    required ValueChanged<String> submitStep,
+    required Map<String, Object?> Function() walkthroughState,
   }) {
     if (!_enabled) return;
     _question = _AttachedQuestion(
@@ -141,6 +159,8 @@ class DebugHarness {
       displayedChoices: List<String>.unmodifiable(displayedChoices),
       usesKeypad: usesKeypad,
       submit: submit,
+      submitStep: submitStep,
+      walkthroughState: walkthroughState,
     );
   }
 
@@ -174,6 +194,8 @@ class DebugHarness {
         _writeJson(request, await _open(body));
       case '/answer':
         _writeJson(request, await _answer(body));
+      case '/step':
+        _writeJson(request, await _stepAnswer(body));
       case '/back':
         navigatorKey.currentState?.popUntil((r) => r.isFirst);
         _question = null;
@@ -272,6 +294,16 @@ class DebugHarness {
         : ProficiencyBand.challenging;
     final seed = (body['seed'] as num?)?.toInt() ?? 0;
     final settleMs = (body['settleMs'] as num?)?.toInt() ?? 350;
+    final trackName = body['track'] as String?;
+    final track = trackName == null
+        ? null
+        : DebugTrack.values.asNameMap()[trackName];
+    if (trackName != null && track == null) {
+      return <String, Object?>{
+        'ok': false,
+        'error': 'unknown track "$trackName"',
+      };
+    }
 
     if (findConceptById(conceptId) == null) {
       return <String, Object?>{
@@ -305,6 +337,7 @@ class DebugHarness {
             band: band,
             debugMode: true,
             seed: seed,
+            debugTrack: track,
           ),
         ),
       ),
@@ -338,6 +371,23 @@ class DebugHarness {
       'diagram': q.diagram?.runtimeType.toString(),
       'explanation': q.explanation,
       'explanationDiagram': q.explanationDiagram?.runtimeType.toString(),
+      'track': trackName,
+      'steps': <Map<String, Object?>>[
+        for (final s in q.steps ?? const <WalkthroughStep>[])
+          <String, Object?>{
+            'prompt': s.prompt,
+            'answer': s.answer,
+            'distractors': s.distractors,
+            'entry': s
+                .resolvedEntry(questionUsesKeypad: attached.usesKeypad)
+                .name,
+            'slot': s.slot?.name,
+            'diagram': s.diagram?.runtimeType.toString(),
+            'practices': s.practices,
+          },
+      ],
+      'walkthroughDefects': walkthroughDefects(q),
+      'walkthrough': attached.walkthroughState(),
       'errors': _drainErrors(),
     };
   }
@@ -369,9 +419,13 @@ class DebugHarness {
 
     _result = null;
     _errors.clear();
+    final phaseBefore = attached.walkthroughState()['phase'];
     attached.submit(answer);
 
-    if (!await _waitFor(() => _result != null)) {
+    // On a track a miss stays on the question screen and moves the phase
+    // (second try, walk-through); everything else lands on the result.
+    bool phaseMoved() => attached.walkthroughState()['phase'] != phaseBefore;
+    if (!await _waitFor(() => _result != null || phaseMoved())) {
       return <String, Object?>{
         'ok': false,
         'error': 'result screen never rendered',
@@ -381,6 +435,17 @@ class DebugHarness {
     }
     await _settle(settleMs);
 
+    if (_result == null) {
+      return <String, Object?>{
+        'ok': true,
+        'submitted': answer,
+        'intendedCorrect': wantCorrect,
+        'outcome': null,
+        'gradedCorrect': false,
+        'walkthrough': attached.walkthroughState(),
+        'errors': _drainErrors(),
+      };
+    }
     final outcome = _result!.outcome;
     return <String, Object?>{
       'ok': true,
@@ -388,6 +453,48 @@ class DebugHarness {
       'intendedCorrect': wantCorrect,
       'outcome': outcome.name,
       'gradedCorrect': outcome != AnswerOutcome.wrong,
+      'errors': _drainErrors(),
+    };
+  }
+
+  // ---------------------------------------------------------------------
+  // /step
+  // ---------------------------------------------------------------------
+
+  Future<Map<String, Object?>> _stepAnswer(Map<String, Object?> body) async {
+    final wantCorrect = (body['correct'] as bool?) ?? true;
+    final settleMs = (body['settleMs'] as num?)?.toInt() ?? 250;
+    final attached = _question;
+    if (attached == null) {
+      return <String, Object?>{'ok': false, 'error': 'no question open'};
+    }
+    final state = attached.walkthroughState();
+    final index = state['stepIndex'] as int?;
+    final steps = attached.question.steps;
+    if (index == null || steps == null) {
+      return <String, Object?>{
+        'ok': false,
+        'error': 'no walk-through step on screen',
+        'walkthrough': state,
+      };
+    }
+    final step = steps[index];
+    // A wrong answer the step is sure to reject: a distractor when it has
+    // one, else digits of the same length that differ from the answer.
+    final wrong = step.distractors.isNotEmpty
+        ? step.distractors.first
+        : (step.answer.startsWith('1') ? '2' : '1') * step.answer.length;
+    final answer =
+        (body['answer'] as String?) ?? (wantCorrect ? step.answer : wrong);
+    _errors.clear();
+    attached.submitStep(answer);
+    await _settle(settleMs);
+    return <String, Object?>{
+      'ok': true,
+      'submitted': answer,
+      'intendedCorrect': wantCorrect,
+      'step': index,
+      'walkthrough': attached.walkthroughState(),
       'errors': _drainErrors(),
     };
   }
@@ -449,12 +556,21 @@ class _AttachedQuestion {
     required this.displayedChoices,
     required this.usesKeypad,
     required this.submit,
+    required this.submitStep,
+    required this.walkthroughState,
   });
 
   final GeneratedQuestion question;
   final List<String> displayedChoices;
   final bool usesKeypad;
   final ValueChanged<String> submit;
+
+  /// Answers the walk-through step on screen.
+  final ValueChanged<String> submitStep;
+
+  /// Live phase / step / ghost state of the question screen. Still
+  /// readable after the screen is replaced (it reads plain fields).
+  final Map<String, Object?> Function() walkthroughState;
 }
 
 class _AttachedResult {

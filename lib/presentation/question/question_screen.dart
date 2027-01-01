@@ -8,15 +8,20 @@ import 'package:math_city/domain/concepts/concept_registry.dart';
 import 'package:math_city/domain/economy/question_block.dart';
 import 'package:math_city/domain/proficiency/proficiency_band.dart';
 import 'package:math_city/domain/questions/answer_check.dart';
+import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/scratch_pad.dart';
 import 'package:math_city/domain/questions/spoken_text.dart';
+import 'package:math_city/domain/questions/walkthrough.dart';
+import 'package:math_city/domain/questions/walkthrough_rules.dart';
 import 'package:math_city/presentation/block/block_recap.dart';
 import 'package:math_city/presentation/diagrams/diagram_renderer.dart';
+import 'package:math_city/presentation/question/fraction_boxes.dart';
 import 'package:math_city/presentation/question/number_pad_widget.dart';
 import 'package:math_city/presentation/question/scratch_pad.dart';
 import 'package:math_city/presentation/result/result_screen.dart';
 import 'package:math_city/presentation/theme/app_palette.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 import 'package:math_city/presentation/widgets/coin_icon.dart';
 import 'package:math_city/presentation/widgets/on_side.dart';
 import 'package:math_city/presentation/widgets/site_progress_bar.dart';
@@ -29,14 +34,23 @@ import 'package:math_city/state/introduced_concepts_provider.dart';
 import 'package:math_city/state/proficiency_provider.dart';
 import 'package:math_city/state/tts_provider.dart';
 
-/// One question. In real play it's one step of a [QuestionBlock]: a correct
+/// One problem. In real play it's one slot of a [QuestionBlock]: a correct
 /// answer bumps the AppBar's site bar (`paid / price` of the construction
 /// site the coins pay into) and moves straight on to the next question (or
-/// the block summary) — no green screen; a wrong
-/// answer goes to the red explanation screen, which then continues the
-/// block. In debug mode (no block) it keeps the original single-question
+/// the block summary) — no green screen.
+///
+/// A wrong answer on a question that has steps does not leave this screen
+/// (plan.md Phase 15): depending on the player's track record it gets one
+/// more try, or a guided walk-through — small questions about the same
+/// problem, answered on its diagram — and then the same question back
+/// with no help. The rules are `afterMiss` and `effectsOf`; this screen
+/// walks them. Only a question without steps, or a miss after the help,
+/// goes to the red explanation screen, which then continues the block.
+///
+/// In debug mode (no block) it keeps the original single-question
 /// semantics — answer → [ResultScreen] → pop — which is what the UX-sweep
-/// harness drives.
+/// harness drives; with a [debugTrack] it plays the walk-through rules
+/// too, without saving anything.
 class QuestionScreen extends ConsumerStatefulWidget {
   const QuestionScreen({
     required this.conceptId,
@@ -45,8 +59,13 @@ class QuestionScreen extends ConsumerStatefulWidget {
     this.debugMode = false,
     this.seed,
     this.question,
+    this.debugTrack,
     super.key,
-  }) : assert(debugMode || block != null, 'real play always runs in a block');
+  }) : assert(debugMode || block != null, 'real play always runs in a block'),
+       assert(
+         debugTrack == null || debugMode,
+         'a debug track only makes sense in debug mode',
+       );
 
   final String conceptId;
 
@@ -74,8 +93,28 @@ class QuestionScreen extends ConsumerStatefulWidget {
   /// question after the first). Null: the screen draws its own.
   final GeneratedQuestion? question;
 
+  /// Debug mode only: play the walk-through rules as this kind of player
+  /// would meet them, instead of going straight to the result screen.
+  /// Null keeps the plain answer → result flow.
+  final DebugTrack? debugTrack;
+
   @override
   ConsumerState<QuestionScreen> createState() => _QuestionScreenState();
+}
+
+/// The player histories a debug question can pretend to have, matching the
+/// three trigger rules (plan.md Phase 15 *When it triggers*).
+enum DebugTrack {
+  /// A brand new concept: the walk-through opens before any attempt.
+  intro,
+
+  /// Little track record in this input mode: a miss starts the
+  /// walk-through at once.
+  newInMode,
+
+  /// Usually right: a miss gets one more try, the second miss the
+  /// walk-through.
+  steady,
 }
 
 /// The block's next question — one it hasn't asked yet — or null after
@@ -93,7 +132,45 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   GeneratedQuestion? _question;
   List<String> _shuffledChoices = const [];
   bool _useNumberPad = false;
-  bool _answered = false;
+
+  /// An answer is being handled (saved, celebrated, navigated away from):
+  /// taps are ignored until the problem moves on.
+  bool _busy = false;
+
+  /// Where this problem stands (plan.md Phase 15).
+  ProblemPhase _phase = ProblemPhase.attempt;
+
+  /// The walk-through came before any attempt (a brand new concept).
+  bool _openedWithWalkthrough = false;
+
+  /// A first miss has been saved and the problem is still open. Leaving
+  /// now resets the streak ([ProblemOutcome.abandoned]), so walking away
+  /// from the help is not the cheap way out.
+  bool _missOpen = false;
+
+  /// The step on screen during the walk-through.
+  int _stepIndex = 0;
+
+  /// The step on screen was missed: its answer shows as a ghost to copy.
+  bool _ghost = false;
+
+  /// What has been typed for the step on screen.
+  String _typed = '';
+
+  /// Each step's choices in display order, shuffled once.
+  List<List<String>> _stepChoices = const [];
+
+  /// The two-box fraction: what the walk-through has filled so far, or
+  /// what the player has typed on the question itself.
+  String _fracNum = '';
+  String _fracDen = '';
+  FractionSlot _fracActive = FractionSlot.numerator;
+
+  /// On the second try: the choice already tried, now struck out.
+  String? _struck;
+
+  /// Cached in `initState` for `dispose` (see [_tts]).
+  late final ProficiencyNotifier _proficiency;
 
   /// The scratch pad, for concepts whose questions are minutes of written
   /// work (`usesScratchPad`): squared paper between the question and the
@@ -141,6 +218,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   void initState() {
     super.initState();
     _tts = ref.read(ttsServiceProvider);
+    _proficiency = ref.read(proficiencyProvider.notifier);
     _pulseCtrl = AnimationController(
       duration: const Duration(milliseconds: 450),
       vsync: this,
@@ -168,17 +246,36 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
     // A block's first question can't repeat, so drawUnique always finds one.
     final q =
         widget.question ?? widget.block?.drawUnique(generate) ?? generate();
+    final steps = q.steps;
+    final opening =
+        widget.debugTrack == DebugTrack.intro && steps != null ||
+        (widget.block?.takeOpeningWalkthrough(hasSteps: steps != null) ??
+            false);
     setState(() {
       _question = q;
       _shuffledChoices = List.of(q.allChoices)..shuffle(rand);
       _useNumberPad = _keypadEligible(q);
+      _stepChoices = [
+        for (final s in steps ?? const <WalkthroughStep>[])
+          List.of(s.allChoices)..shuffle(rand),
+      ];
+      if (opening) {
+        _openedWithWalkthrough = true;
+        _phase = ProblemPhase.walkthrough;
+      }
     });
     DebugHarness.instance.attachQuestion(
       question: q,
       displayedChoices: _shuffledChoices,
       usesKeypad: _useNumberPad,
       submit: (answer) => unawaited(_onAnswerSubmitted(answer)),
+      submitStep: _submitStep,
+      walkthroughState: _harnessState,
     );
+    if (opening) {
+      _speakStep();
+      return;
+    }
     // Read the prompt if it has a word in it; a bare sum ("31 − 14 = ?")
     // waits for a tap on its speaker. For the youngest players the answers
     // follow when they are words too, since a child who can't read "above"
@@ -213,6 +310,16 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   void dispose() {
     // Silence anything still in flight when the player leaves the screen.
     unawaited(_tts.stop(owner: this));
+    if (_missOpen && !widget.debugMode) {
+      unawaited(
+        _proficiency.recordAnswer(
+          widget.conceptId,
+          correct: false,
+          usesKeypad: _useNumberPad,
+          outcome: ProblemOutcome.abandoned,
+        ),
+      );
+    }
     for (final e in _liveOverlays) {
       e.remove();
     }
@@ -244,17 +351,87 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
       formatSupportsKeypad(q.answerFormat);
 
   Future<void> _onAnswerSubmitted(String answer) async {
-    if (_answered) return;
+    if (_busy || _phase == ProblemPhase.walkthrough) return;
     final question = _question;
     if (question == null) return;
-    _answered = true;
+    _busy = true;
 
     final outcome = checkAnswer(question, answer);
     final isCorrect = outcome != AnswerOutcome.wrong;
+    if (isCorrect) return _closeProblem(answer, outcome);
+
+    // A miss. Debug mode without a track keeps the single-question flow the
+    // harness expects (straight to the red screen).
+    final debug = widget.debugMode;
+    final hasSteps =
+        question.steps != null && (!debug || widget.debugTrack != null);
+    var firstTryCorrect = 0;
+    if (hasSteps && _phase == ProblemPhase.attempt) {
+      firstTryCorrect = debug
+          ? (widget.debugTrack == DebugTrack.steady
+                ? kEstablishedFirstTryCorrect
+                : 0)
+          : await _proficiency.firstTryCorrectCount(
+              widget.conceptId,
+              usesKeypad: _useNumberPad,
+            );
+      if (!mounted) return;
+    }
+    final response = afterMiss(
+      phase: _phase,
+      hasSteps: hasSteps,
+      firstTryCorrectInMode: firstTryCorrect,
+    );
+    if (response == MissResponse.showAnswer) {
+      return _closeProblem(answer, outcome);
+    }
+
+    // The first miss is the measurement: save it now, while the problem
+    // stays open for the second try or the walk-through.
+    if (_phase == ProblemPhase.attempt && !debug) {
+      _missOpen = true;
+      await _proficiency.recordAnswer(
+        widget.conceptId,
+        correct: false,
+        usesKeypad: _useNumberPad,
+        outcome: ProblemOutcome.missOpened,
+      );
+      if (!mounted) return;
+    }
+    if (response == MissResponse.retry) {
+      setState(() {
+        _phase = ProblemPhase.retry;
+        _struck = answer;
+        _clearEntry();
+        _busy = false;
+      });
+      return;
+    }
+    setState(() {
+      _phase = ProblemPhase.walkthrough;
+      _stepIndex = 0;
+      _struck = null;
+      _clearEntry();
+      _busy = false;
+    });
+    _speakStep();
+  }
+
+  /// The answer that ends the problem: saves what it earned and moves on —
+  /// to the next question, the block summary, or (on a miss) the red
+  /// screen with the answer and its worked steps.
+  Future<void> _closeProblem(String answer, AnswerOutcome outcome) async {
+    final question = _question!;
+    final isCorrect = outcome != AnswerOutcome.wrong;
+    final problemOutcome = closingOutcome(
+      phase: _phase,
+      correct: isCorrect,
+      openedWithWalkthrough: _openedWithWalkthrough,
+    );
+    _missOpen = false;
 
     // Debug mode: skip every persisted side-effect (proficiency, drip-feed,
-    // coins) so testing a generator doesn't pollute player state, and keep
-    // the single-question flow the harness expects.
+    // coins) so testing a generator doesn't pollute player state.
     if (widget.debugMode) {
       unawaited(
         Navigator.of(context).pushReplacement(
@@ -277,19 +454,18 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
     final siteBefore = ref.read(activeSiteProvider).value?.site;
     setState(() => _frozenPaid = siteBefore?.paidCoins);
 
-    final reward = await ref
-        .read(proficiencyProvider.notifier)
-        .recordAnswer(
-          widget.conceptId,
-          correct: isCorrect,
-          usesKeypad: _useNumberPad,
-        );
+    final reward = await _proficiency.recordAnswer(
+      widget.conceptId,
+      correct: isCorrect,
+      usesKeypad: _useNumberPad,
+      outcome: problemOutcome,
+    );
     if (!mounted) return;
     block.record(reward);
 
     if (!isCorrect) {
-      // The red screen is the teaching moment: it stays, and it counts as
-      // one of the block's questions.
+      // The red screen is the teaching moment of last resort: it stays,
+      // and it counts as one of the block's questions.
       unawaited(
         Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
@@ -326,6 +502,139 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
       ),
     );
   }
+
+  // -------------------------------------------------------------------------
+  // Walk-through
+  // -------------------------------------------------------------------------
+
+  void _clearEntry() {
+    _typed = '';
+    _ghost = false;
+    _fracNum = '';
+    _fracDen = '';
+    _fracActive = FractionSlot.numerator;
+  }
+
+  WalkthroughStep? get _step {
+    final steps = _question?.steps;
+    if (_phase != ProblemPhase.walkthrough || steps == null) return null;
+    return steps[_stepIndex];
+  }
+
+  StepEntry? get _stepEntry =>
+      _step?.resolvedEntry(questionUsesKeypad: _useNumberPad);
+
+  void _speakStep() {
+    final step = _step;
+    if (step == null || !hasReadableWords(step.prompt)) return;
+    unawaited(
+      speakAllIfEnabled(ref, [SpeechItem('prompt', step.prompt)], owner: this),
+    );
+  }
+
+  /// An answer to the step on screen. Right: straight on to the next step
+  /// (or back to the question, unassisted), with no pause — the dot and
+  /// what was written turning green is the only signal. Wrong: the answer
+  /// appears as a ghost to copy, and the miss counts against the earlier
+  /// concept the step practices.
+  void _submitStep(String input) {
+    final step = _step;
+    if (step == null || _busy) return;
+    if (!step.accepts(input)) {
+      final practices = step.practices;
+      if (!_ghost && practices != null && !widget.debugMode) {
+        unawaited(_proficiency.recordStepMiss(practices));
+      }
+      setState(() {
+        _ghost = true;
+        _typed = '';
+      });
+      return;
+    }
+    final last = _stepIndex == _question!.steps!.length - 1;
+    setState(() {
+      if (step.slot == FractionSlot.numerator) _fracNum = step.answer;
+      if (step.slot == FractionSlot.denominator) _fracDen = step.answer;
+      _ghost = false;
+      _typed = '';
+      if (last) {
+        _phase = ProblemPhase.redo;
+        _clearEntry();
+      } else {
+        _stepIndex++;
+      }
+    });
+    if (last) {
+      final q = _question!;
+      if (hasReadableWords(q.prompt)) {
+        unawaited(speakAllIfEnabled(ref, [_promptItem(q)], owner: this));
+      }
+    } else {
+      _speakStep();
+    }
+  }
+
+  /// A key of the keys-only pad during a typed step.
+  void _onStepKey(String key) {
+    final step = _step;
+    if (step == null) return;
+    final inPlace = step.entry == StepEntry.inPlace;
+    // Cells take exactly their digits; a box or the pad a short number.
+    final max = inPlace && step.slot == null ? step.answer.length : 8;
+    if (key == NumberPadWidget.submitKey) {
+      final complete = inPlace && step.slot == null
+          ? _typed.length == max
+          : _typed.isNotEmpty;
+      if (complete) _submitStep(_typed);
+      return;
+    }
+    setState(() {
+      if (key == NumberPadWidget.backKey) {
+        if (_typed.isNotEmpty) _typed = _typed.substring(0, _typed.length - 1);
+      } else if (_typed.length < max) {
+        _typed += key;
+      }
+    });
+    // Copying the ghost finishes the step without reaching for Check.
+    if (_ghost && _typed == step.answer) _submitStep(_typed);
+  }
+
+  /// A key of the keys-only pad on a question answered in the two-box
+  /// fraction. Check moves to the empty box first, then submits `a/b`.
+  void _onFractionKey(String key) {
+    if (_busy) return;
+    final top = _fracActive == FractionSlot.numerator;
+    final current = top ? _fracNum : _fracDen;
+    if (key == NumberPadWidget.submitKey) {
+      if (_fracNum.isNotEmpty && _fracDen.isNotEmpty) {
+        unawaited(_onAnswerSubmitted('$_fracNum/$_fracDen'));
+      } else if (current.isNotEmpty) {
+        setState(
+          () => _fracActive = top
+              ? FractionSlot.denominator
+              : FractionSlot.numerator,
+        );
+      }
+      return;
+    }
+    final next = key == NumberPadWidget.backKey
+        ? (current.isEmpty ? '' : current.substring(0, current.length - 1))
+        : (current.length < 3 ? current + key : current);
+    setState(() => top ? _fracNum = next : _fracDen = next);
+  }
+
+  /// Live walk-through state for the debug harness.
+  Map<String, Object?> _harnessState() => <String, Object?>{
+    'phase': _phase.name,
+    'stepIndex': _phase == ProblemPhase.walkthrough ? _stepIndex : null,
+    'stepCount': _question?.steps?.length ?? 0,
+    'ghost': _ghost,
+    'stepEntry': _stepEntry?.name,
+    'stepChoices': _phase == ProblemPhase.walkthrough && _stepChoices.isNotEmpty
+        ? _stepChoices[_stepIndex]
+        : null,
+    'struck': _struck,
+  };
 
   /// Correct-answer feedback, in place of the old green screen: the AppBar
   /// site bar flashes and pulses as it fills by the answer's coins (the only
@@ -397,28 +706,21 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final conceptName =
-        findConceptById(widget.conceptId)?.name ?? widget.conceptId;
     final question = _question;
     final block = widget.block;
 
-    final title = block == null || block.size == 1
-        ? Text(conceptName, overflow: TextOverflow.ellipsis)
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                conceptName,
-                style: theme.textTheme.titleMedium,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Text(
-                'Question $_questionNumber of ${block.size}',
-                style: theme.textTheme.labelSmall,
-              ),
-            ],
+    // The bar is one slim row: nobody reads a concept title, and its
+    // height is better spent on the diagram (user, 2027-01-01). It holds
+    // where the problem stands (second try, the walk-through and its
+    // dots, "now you try"), or else just the block's count.
+    final banner = question == null ? null : _phaseBanner(question);
+    final count = block == null || block.size == 1
+        ? null
+        : Text(
+            '$_questionNumber of ${block.size}',
+            style: theme.textTheme.titleMedium,
           );
+    final title = banner ?? count;
 
     // The site the coins pay into: live while it is open, else the last
     // payment's snapshot (the row is gone once it opened).
@@ -463,32 +765,53 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
 
     if (question == null) {
       return Scaffold(
-        appBar: AppBar(title: title, leading: leading, actions: actions),
+        appBar: AppBar(
+          title: title,
+          leading: leading,
+          actions: actions,
+          toolbarHeight: kSideToolbarHeight,
+        ),
         body: const SafeArea(child: Center(child: CircularProgressIndicator())),
       );
     }
 
+    final step = _step;
+    final diagram = step == null
+        ? question.diagram
+        : step.diagram ?? question.diagram;
     final showDottedHint =
-        question.diagram != null &&
-        hasSpokenLabels(question.diagram!) &&
+        diagram != null &&
+        hasSpokenLabels(diagram) &&
         SpokenLabel.hintsLeft > 0;
-    final promptPane = _promptPane(question, showDottedHint);
+    final pane = _promptPane(
+      step?.prompt ?? question.prompt,
+      diagram,
+      showDottedHint,
+    );
+    final promptPane = pane;
     return LayoutBuilder(
       builder: (context, c) {
         final side = isOnSide(c);
         return Scaffold(
           appBar: AppBar(
-            title: side ? _sideTitle(theme, conceptName, block) : title,
+            title: title,
+            titleSpacing: 0,
             leading: leading,
             actions: actions,
-            toolbarHeight: side ? kSideToolbarHeight : null,
+            toolbarHeight: kSideToolbarHeight,
           ),
           body: SpeechScope(
             service: _tts,
             owner: this,
             child: SafeArea(
-              child: _usesPad
-                  ? _padBody(question, side: side, constraints: c)
+              // The paper is for working the whole question out; a step
+              // is answered on the step's own diagram.
+              child: _usesPad && step == null
+                  ? _padBody(
+                      question,
+                      side: side,
+                      constraints: c,
+                    )
                   : side
                   ? _sideBody(question, promptPane)
                   : _uprightBody(question, promptPane),
@@ -499,71 +822,74 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
     );
   }
 
-  /// On a side the bar is 44 dp: the concept and the count share one line.
-  Widget _sideTitle(ThemeData theme, String conceptName, QuestionBlock? block) {
-    final count = block == null || block.size == 1
-        ? null
-        : 'Question $_questionNumber of ${block.size}';
-    return Text.rich(
-      TextSpan(
-        text: conceptName,
-        style: theme.textTheme.titleMedium,
-        children: [
-          if (count != null)
-            TextSpan(
-              text: '   $count',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-        ],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
-  }
-
   /// Upright: the prompt (and diagram) above, the answers below.
   Widget _uprightBody(GeneratedQuestion question, Widget promptPane) => Padding(
     padding: const EdgeInsets.all(24),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: promptPane),
-        const SizedBox(height: 16),
-        if (_useNumberPad)
-          NumberPadWidget(
-            onSubmit: _onAnswerSubmitted,
-            extraChars: _extraCharsFor(question),
-          )
-        else
-          for (var i = 0; i < _shuffledChoices.length; i++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: _ChoiceButton(
-                label: _shuffledChoices[i],
-                itemId: 'choice:$i',
-                speakerSlot: _shuffledChoices.any(hasReadableWords),
-                onTap: () => _onAnswerSubmitted(_shuffledChoices[i]),
-              ),
-            ),
-      ],
+    child: LayoutBuilder(
+      builder: (context, box) {
+        final field = _showsChoices ? null : _entryField(question);
+        // A step's field sits between the prompt and the keys, which a
+        // short phone has no room for at full key height: the keys give
+        // up some of theirs.
+        final shortScreen = field != null && box.maxHeight < 600;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: promptPane),
+            const SizedBox(height: 16),
+            if (_showsChoices && _stepChoicesFitGrid)
+              // Short step answers go two by two, leaving the height to
+              // the diagram the step is about.
+              _choiceGrid(question)
+            else if (_showsChoices)
+              for (var i = 0; i < _choices.length; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: _choiceButton(i),
+                )
+            else ...[
+              if (field != null) ...[
+                Center(child: field),
+                const SizedBox(height: 12),
+              ],
+              if (shortScreen)
+                SizedBox(
+                  height: 208,
+                  child: _numberPad(question, fill: true),
+                )
+              else
+                _numberPad(question, fill: false),
+            ],
+          ],
+        );
+      },
     ),
   );
+
+  /// A step whose choices are all short (numbers, coordinates) shows them
+  /// in the 2 × 2 grid.
+  bool get _stepChoicesFitGrid =>
+      _step != null && _choices.every((c) => c.length <= 9);
 
   /// On a side: what to read on the left, what to tap on the right. The
   /// answers share the right pane's height — the choices up to their cap
   /// ([_sideChoices]) — and the keypad fills it outright.
   Widget _sideBody(GeneratedQuestion question, Widget promptPane) {
     final Widget answers;
-    if (_useNumberPad) {
-      answers = NumberPadWidget(
-        onSubmit: _onAnswerSubmitted,
-        extraChars: _extraCharsFor(question),
-        fill: true,
-      );
-    } else {
+    if (_showsChoices) {
       answers = _sideChoices();
+    } else {
+      final field = _entryField(question);
+      final pad = _numberPad(question, fill: true);
+      answers = field == null
+          ? pad
+          : Column(
+              children: [
+                field,
+                const SizedBox(height: 8),
+                Expanded(child: pad),
+              ],
+            );
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
@@ -575,6 +901,140 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
         ],
       ),
     );
+  }
+
+  // -------------------------------------------------------------------------
+  // Answers: choices, the number pad, or keys typed onto the working
+  // -------------------------------------------------------------------------
+
+  /// Whether what is on screen (the question, or the step) is answered by
+  /// picking a choice.
+  bool get _showsChoices {
+    final entry = _stepEntry;
+    return entry == null ? !_useNumberPad : entry == StepEntry.choices;
+  }
+
+  /// The choices on screen: the step's during the walk-through, else the
+  /// question's.
+  List<String> get _choices =>
+      _step == null ? _shuffledChoices : _stepChoices[_stepIndex];
+
+  bool get _choicesHaveWords => _choices.any(hasReadableWords);
+
+  Widget _choiceButton(int i, {bool expand = false}) {
+    final label = _choices[i];
+    final step = _step;
+    final _ChoiceLook look;
+    if (step != null && _ghost) {
+      // A missed step: the right choice glows, the rest step back.
+      look = label == step.answer ? _ChoiceLook.ghost : _ChoiceLook.off;
+    } else if (step == null && label == _struck) {
+      look = _ChoiceLook.off;
+    } else {
+      look = _ChoiceLook.normal;
+    }
+    return _ChoiceButton(
+      label: label,
+      itemId: 'choice:$i',
+      speakerSlot: _choicesHaveWords,
+      onTap: step == null
+          ? () => _onAnswerSubmitted(label)
+          : () => _submitStep(label),
+      expand: expand,
+      look: look,
+    );
+  }
+
+  /// The pad for what is on screen. The question's own pad keeps its
+  /// answer field; a step's pad (and the two-box fraction's) is keys only,
+  /// since what is typed lands in [_entryField] or on the diagram.
+  Widget _numberPad(GeneratedQuestion question, {required bool fill}) {
+    final step = _step;
+    if (step != null) {
+      return NumberPadWidget.keys(
+        onKey: _onStepKey,
+        extraChars: step.entry == StepEntry.inPlace
+            ? const []
+            : _extraCharsFor(question),
+        fill: fill,
+      );
+    }
+    if (question.usesFractionBoxes) {
+      return NumberPadWidget.keys(onKey: _onFractionKey, fill: fill);
+    }
+    return NumberPadWidget(
+      // A fresh, empty pad for the second try and for the redo.
+      key: ValueKey('pad-${_phase.name}'),
+      onSubmit: _onAnswerSubmitted,
+      extraChars: _extraCharsFor(question),
+      fill: fill,
+    );
+  }
+
+  /// Where typed keys show, when that is not the pad's own answer field:
+  /// the two-box fraction, or a step's answer box. Null when the pad shows
+  /// its own field, or the keys land on the diagram.
+  Widget? _entryField(GeneratedQuestion question) {
+    final step = _step;
+    if (step == null) {
+      if (!question.usesFractionBoxes) return null;
+      FractionBoxState state(FractionSlot slot) =>
+          _fracActive == slot ? FractionBoxState.active : FractionBoxState.open;
+      return FractionBoxes(
+        numerator: _fracNum,
+        denominator: _fracDen,
+        numeratorState: state(FractionSlot.numerator),
+        denominatorState: state(FractionSlot.denominator),
+        onTap: (slot) => setState(() => _fracActive = slot),
+      );
+    }
+    if (step.slot != null) {
+      // One box is this step's; the other is locked, or already filled
+      // (and green) by an earlier step.
+      FractionBoxState state(FractionSlot slot, String filled) =>
+          step.slot == slot
+          ? FractionBoxState.active
+          : filled.isEmpty
+          ? FractionBoxState.locked
+          : FractionBoxState.kept;
+      final top = step.slot == FractionSlot.numerator;
+      return FractionBoxes(
+        numerator: top ? _typed : _fracNum,
+        denominator: top ? _fracDen : _typed,
+        numeratorState: state(FractionSlot.numerator, _fracNum),
+        denominatorState: state(FractionSlot.denominator, _fracDen),
+        ghostNumerator: top && _ghost ? step.answer : '',
+        ghostDenominator: !top && _ghost ? step.answer : '',
+      );
+    }
+    if (step.entry == StepEntry.inPlace) return null; // boxes on the diagram
+    return _StepAnswerBox(typed: _typed, ghost: _ghost ? step.answer : '');
+  }
+
+  /// The strip above the prompt that says where the problem stands, with
+  /// the walk-through's progress dots. Null on a plain first try.
+  Widget? _phaseBanner(GeneratedQuestion question) {
+    switch (_phase) {
+      case ProblemPhase.attempt:
+        return null;
+      case ProblemPhase.retry:
+        return const _PhaseBanner(
+          text: 'Not quite. Have another look.',
+          tone: _BannerTone.neutral,
+        );
+      case ProblemPhase.walkthrough:
+        return _PhaseBanner(
+          text: _ghost ? 'Try again' : "Let's work it out together",
+          tone: _BannerTone.together,
+          steps: question.steps!.length,
+          current: _stepIndex,
+        );
+      case ProblemPhase.redo:
+        return const _PhaseBanner(
+          text: 'Now you try. All by yourself.',
+          tone: _BannerTone.solo,
+        );
+    }
   }
 
   /// The choices on a side, with or without the paper: one column that
@@ -589,7 +1049,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   /// (18 dp of padding around one 32 dp line), so there is nothing to
   /// scale up, unlike the keypad's digits.
   Widget _sideChoices() {
-    final n = _shuffledChoices.length;
+    final n = _choices.length;
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -602,13 +1062,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: _sideChoiceGap),
-                  child: _ChoiceButton(
-                    label: _shuffledChoices[i],
-                    itemId: 'choice:$i',
-                    speakerSlot: _shuffledChoices.any(hasReadableWords),
-                    onTap: () => _onAnswerSubmitted(_shuffledChoices[i]),
-                    expand: true,
-                  ),
+                  child: _choiceButton(i, expand: true),
                 ),
               ),
           ],
@@ -663,12 +1117,25 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
         child: paper,
       ),
     );
-    final cardThenPaper = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (card != null) ...[card, const SizedBox(height: 12)],
-        Expanded(child: slidingPaper),
-      ],
+    final cardThenPaper = LayoutBuilder(
+      builder: (context, box) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (card != null) ...[
+            // A long prompt scrolls rather than squeezing the paper out
+            // (with the banner above it there is 50 dp less to share).
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
+              child: SingleChildScrollView(
+                clipBehavior: Clip.none,
+                child: card,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          Expanded(child: slidingPaper),
+        ],
+      ),
     );
 
     // Clipped: the slid-away keypad is translated at paint time, past the
@@ -712,11 +1179,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
 
     final Widget answers;
     if (_useNumberPad) {
-      answers = NumberPadWidget(
-        onSubmit: _onAnswerSubmitted,
-        extraChars: _extraCharsFor(question),
-        fill: true,
-      );
+      answers = _numberPad(question, fill: true);
     } else {
       answers = _sideChoices();
     }
@@ -756,16 +1219,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   /// is what buys the paper its room. The longest choice among the padded
   /// concepts is twelve characters, which fits a half-width button.
   Widget _choiceGrid(GeneratedQuestion question) {
-    final speaker = _shuffledChoices.any(hasReadableWords);
-    Widget choice(int i) => Expanded(
-      child: _ChoiceButton(
-        label: _shuffledChoices[i],
-        itemId: 'choice:$i',
-        speakerSlot: speaker,
-        onTap: () => _onAnswerSubmitted(_shuffledChoices[i]),
-        expand: true,
-      ),
-    );
+    Widget choice(int i) => Expanded(child: _choiceButton(i, expand: true));
     final n = _shuffledChoices.length;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -813,13 +1267,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
               child: Column(
                 children: [
                   Align(alignment: Alignment.centerRight, child: hide),
-                  Expanded(
-                    child: NumberPadWidget(
-                      onSubmit: _onAnswerSubmitted,
-                      extraChars: _extraCharsFor(question),
-                      fill: true,
-                    ),
-                  ),
+                  Expanded(child: _numberPad(question, fill: true)),
                 ],
               ),
             )
@@ -829,10 +1277,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Align(alignment: Alignment.centerRight, child: hide),
-                  NumberPadWidget(
-                    onSubmit: _onAnswerSubmitted,
-                    extraChars: _extraCharsFor(question),
-                  ),
+                  _numberPad(question, fill: false),
                 ],
               ),
             ),
@@ -916,17 +1361,22 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   /// space above the keypad (an unflexed card overflowed there by design
   /// of the diagram path). The scroll views don't clip, so the speaker on
   /// the card's corner can sit outside its edge.
-  Widget _promptPane(GeneratedQuestion question, bool showDottedHint) {
-    if (question.diagram == null) {
+  Widget _promptPane(String prompt, DiagramSpec? diagram, bool showDottedHint) {
+    if (diagram == null) {
       return Center(
         child: SingleChildScrollView(
           clipBehavior: Clip.none,
-          child: _PromptCard(prompt: question.prompt),
+          child: _PromptCard(prompt: prompt, step: _step != null),
         ),
       );
     }
+    final step = _step;
     return CustomMultiChildLayout(
-      delegate: _DiagramThenCardLayout(),
+      // A step's diagram is what the step is about (and carries what has
+      // been worked out), so it gets the larger share.
+      delegate: _DiagramThenCardLayout(
+        diagramShare: step == null ? 0.45 : 0.62,
+      ),
       children: [
         LayoutId(
           id: _QuestionSlot.diagram,
@@ -943,7 +1393,16 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      DiagramRenderer(spec: question.diagram!),
+                      DiagramRenderer(
+                        spec: diagram,
+                        stepInput:
+                            step != null && step.entry == StepEntry.inPlace
+                            ? DiagramStepInput(
+                                typed: _typed,
+                                ghost: _ghost ? step.answer : '',
+                              )
+                            : null,
+                      ),
                       if (showDottedHint)
                         const Padding(
                           padding: EdgeInsets.only(top: 8),
@@ -960,7 +1419,11 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
           id: _QuestionSlot.card,
           child: SingleChildScrollView(
             clipBehavior: Clip.none,
-            child: _PromptCard(prompt: question.prompt, compact: true),
+            child: _PromptCard(
+              prompt: prompt,
+              compact: true,
+              step: step != null,
+            ),
           ),
         ),
       ],
@@ -1142,13 +1605,21 @@ enum _QuestionSlot { diagram, card }
 /// claimed; measuring in order gives each question the split it needs.
 /// The pair is vertically centred when both fit with room to spare.
 class _DiagramThenCardLayout extends MultiChildLayoutDelegate {
+  _DiagramThenCardLayout({this.diagramShare = 0.45});
+
+  /// The most of the height the diagram may take.
+  final double diagramShare;
+
   static const _gap = 16.0;
 
   @override
   void performLayout(Size size) {
     final diagramSize = layoutChild(
       _QuestionSlot.diagram,
-      BoxConstraints(maxWidth: size.width, maxHeight: size.height * 0.45),
+      BoxConstraints(
+        maxWidth: size.width,
+        maxHeight: size.height * diagramShare,
+      ),
     );
     final cardSize = layoutChild(
       _QuestionSlot.card,
@@ -1177,7 +1648,8 @@ class _DiagramThenCardLayout extends MultiChildLayoutDelegate {
   }
 
   @override
-  bool shouldRelayout(_DiagramThenCardLayout oldDelegate) => false;
+  bool shouldRelayout(_DiagramThenCardLayout oldDelegate) =>
+      oldDelegate.diagramShare != diagramShare;
 }
 
 // ---------------------------------------------------------------------------
@@ -1185,9 +1657,17 @@ class _DiagramThenCardLayout extends MultiChildLayoutDelegate {
 // ---------------------------------------------------------------------------
 
 class _PromptCard extends StatelessWidget {
-  const _PromptCard({required this.prompt, this.compact = false});
+  const _PromptCard({
+    required this.prompt,
+    this.compact = false,
+    this.step = false,
+  });
 
   final String prompt;
+
+  /// A walk-through step: a few words under a diagram that needs the
+  /// room, so smaller type and a slimmer card.
+  final bool step;
 
   /// True when a diagram shares the screen with the card: the card has
   /// less height to work with, so the step-down to the smaller text
@@ -1200,7 +1680,7 @@ class _PromptCard extends StatelessWidget {
     final theme = Theme.of(context);
     // Long word problems step down a text size so four-line prompts fit
     // above the keypad instead of scrolling out of view mid-word.
-    final style = prompt.length > (compact ? 90 : 120)
+    final style = step || prompt.length > (compact ? 90 : 120)
         ? theme.textTheme.titleLarge
         : theme.textTheme.headlineMedium;
     final radius = BorderRadius.circular(12);
@@ -1220,7 +1700,10 @@ class _PromptCard extends StatelessWidget {
             elevation: 4,
             shape: RoundedRectangleBorder(borderRadius: radius),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 20),
+              padding: EdgeInsets.symmetric(
+                vertical: step ? 12 : 24,
+                horizontal: step ? 16 : 20,
+              ),
               child: SpokenWords(
                 prompt,
                 itemId: 'prompt',
@@ -1255,12 +1738,14 @@ class _ChoiceButton extends StatelessWidget {
     required this.speakerSlot,
     required this.onTap,
     this.expand = false,
+    this.look = _ChoiceLook.normal,
   });
 
   final String label;
   final String itemId;
   final bool speakerSlot;
   final VoidCallback onTap;
+  final _ChoiceLook look;
 
   /// Take the height the pane gives (a phone on its side) instead of the
   /// button's own.
@@ -1273,13 +1758,18 @@ class _ChoiceButton extends StatelessWidget {
       itemId: itemId,
       borderRadius: BorderRadius.circular(32),
       child: OutlinedButton(
-        onPressed: onTap,
+        onPressed: look == _ChoiceLook.off ? null : onTap,
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.symmetric(
             vertical: expand ? 4 : 18,
             horizontal: 20,
           ),
           textStyle: theme.textTheme.headlineSmall,
+          // The ghost: the one choice left to tap after a missed step.
+          side: look == _ChoiceLook.ghost
+              ? const BorderSide(color: kStepActive, width: 3)
+              : null,
+          backgroundColor: look == _ChoiceLook.ghost ? kStepActiveGlow : null,
         ),
         child: SpokenWords(
           label,
@@ -1309,6 +1799,133 @@ class _ChoiceButton extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(child: button),
       ],
+    );
+  }
+}
+
+/// How a choice is drawn.
+enum _ChoiceLook {
+  normal,
+
+  /// Not available: struck out on the second try, or not the answer once
+  /// a missed step shows its ghost.
+  off,
+
+  /// The answer of a missed step, glowing: tap it to go on.
+  ghost,
+}
+
+enum _BannerTone { together, solo, neutral }
+
+/// The strip above the prompt during a second try, a walk-through or the
+/// unassisted redo, with one dot per step.
+class _PhaseBanner extends StatelessWidget {
+  const _PhaseBanner({
+    required this.text,
+    required this.tone,
+    this.steps = 0,
+    this.current = 0,
+  });
+
+  final String text;
+  final _BannerTone tone;
+
+  /// Progress dots: [steps] of them, those before [current] done.
+  final int steps;
+  final int current;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final (fill, ink) = switch (tone) {
+      _BannerTone.together => (kStepAskingSoft, const Color(0xFF7A4A00)),
+      _BannerTone.solo => (const Color(0xFFDDF3EE), const Color(0xFF0E6E62)),
+      _BannerTone.neutral => (
+        theme.colorScheme.surfaceContainerHighest,
+        theme.colorScheme.onSurface,
+      ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          // Shrinks to fit beside the dots; never cut off with an ellipsis.
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                text,
+                maxLines: 1,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: ink,
+                ),
+              ),
+            ),
+          ),
+          for (var i = 0; i < steps; i++)
+            Container(
+              key: ValueKey('step-dot-$i'),
+              margin: const EdgeInsets.only(left: 5),
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i < current
+                    ? kStepWorked
+                    : i == current
+                    ? theme.colorScheme.surfaceContainerLowest
+                    : const Color(0xFFE5C98F),
+                border: i == current
+                    ? Border.all(color: kStepAsking, width: 3)
+                    : null,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The answer box of a typed walk-through step: what has been typed, or
+/// after a miss the answer as a faint ghost to copy.
+class _StepAnswerBox extends StatelessWidget {
+  const _StepAnswerBox({required this.typed, required this.ghost});
+
+  final String typed;
+  final String ghost;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      constraints: const BoxConstraints(minWidth: 130),
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: kStepActive, width: 3),
+        boxShadow: const [BoxShadow(color: kStepActiveGlow, spreadRadius: 4)],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            typed.isEmpty ? ghost : typed.replaceAll(' ', ' and '),
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.bold,
+              color: typed.isEmpty ? kStepGhost : theme.colorScheme.onSurface,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

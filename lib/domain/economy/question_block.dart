@@ -31,12 +31,18 @@ class AnswerReward {
     required this.correct,
     required this.coins,
     required this.streakCount,
+    this.rescued = false,
     this.bandBonuses = const <BandCrossingBonus>[],
     this.unlocks = const <UnlockEvent>[],
     this.sitePayIn,
   });
 
+  /// Right on the first try.
   final bool correct;
+
+  /// Solved on the second try or after a walk-through (plan.md Phase 15):
+  /// paid, but not a first-try correct answer.
+  final bool rescued;
 
   /// Coins from the answer itself (0 on a wrong answer).
   final int coins;
@@ -73,6 +79,7 @@ class QuestionBlock {
     required this.band,
     required int size,
     this.usesKeypad = false,
+    this.opensWithWalkthrough = false,
   }) : assert(size >= 1, 'a block has at least one question'),
        _size = size;
 
@@ -85,6 +92,19 @@ class QuestionBlock {
   /// spin time). Fixed for the block, so the input mode is stable; individual
   /// questions whose answer can't be typed still fall back to MC.
   final bool usesKeypad;
+
+  /// The concept is brand new to the player, so the first question that
+  /// has steps opens as a walk-through before they try it (plan.md
+  /// Phase 15). Cleared by [takeOpeningWalkthrough] once used.
+  bool opensWithWalkthrough;
+
+  /// Whether the question about to be shown should open as a
+  /// walk-through; true at most once per block.
+  bool takeOpeningWalkthrough({required bool hasSteps}) {
+    if (!opensWithWalkthrough || !hasSteps) return false;
+    opensWithWalkthrough = false;
+    return true;
+  }
 
   /// Total questions in the block (shrinks if [endEarly] runs out of
   /// distinct questions).
@@ -110,7 +130,8 @@ class QuestionBlock {
   /// 1-based index of the question currently on screen (or about to be).
   int get currentIndex => answered + 1;
 
-  int get correctCount => rewards.where((r) => r.correct).length;
+  /// Problems solved, first try or rescued.
+  int get correctCount => rewards.where((r) => r.correct || r.rescued).length;
 
   /// Coins from answers alone (no bonuses).
   int get answerCoins => rewards.fold(0, (sum, r) => sum + r.coins);

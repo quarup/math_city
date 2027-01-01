@@ -107,9 +107,8 @@ void main() {
     test('ones digits sum >= 10 every time', () {
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'add_2digit_carry', i);
-        final parts = q.prompt.replaceAll(' = ?', '').split(' + ');
-        final a = int.parse(parts[0]);
-        final b = int.parse(parts[1]);
+        // Set out in columns, like the walk-through written on it.
+        final [a, b] = _operands(q, '+');
         expect(a, inInclusiveRange(10, 99));
         expect(b, inInclusiveRange(10, 99));
         expect((a % 10) + (b % 10), greaterThanOrEqualTo(10));
@@ -287,18 +286,23 @@ void main() {
   });
 
   group('Fractions', () {
-    test('fraction_a_over_b: blank-numerator prompt + bar diagram', () {
+    test('fraction_a_over_b: the whole fraction, as drawn on the bar', () {
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'fraction_a_over_b', i);
         expect(q.diagram, isA<FractionBarSpec>());
         final spec = q.diagram! as FractionBarSpec;
         expect(spec.numerator, inInclusiveRange(1, spec.denominator - 1));
-        // ___/d template: the typed answer is the numerator alone, so
-        // the keypad can't reject an equivalent simplified fraction.
-        expect(q.prompt, endsWith('___/${spec.denominator}'));
-        expect(q.correctAnswer, '${spec.numerator}');
+        // Both numbers are asked for, exactly as depicted: 2/4 on a bar of
+        // four is not "1/2" here (that is `simplify_fraction`).
+        expect(q.correctAnswer, '${spec.numerator}/${spec.denominator}');
+        expect(q.answerShape, AnswerShape.exactString);
+        expect(q.usesFractionBoxes, isTrue);
+        final right = Fraction(spec.numerator, spec.denominator);
         expect(q.distractors, hasLength(3));
         expect(q.distractors.toSet(), hasLength(3));
+        for (final d in q.distractors) {
+          expect(Fraction.tryParse(d)!.equalsByValue(right), isFalse);
+        }
       }
     });
 

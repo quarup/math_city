@@ -1,4 +1,5 @@
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/walkthrough.dart';
 
 /// Shape of the player's expected answer. Drives how the question screen
 /// parses the input (keypad extra-chars) and how the answer-checker
@@ -78,6 +79,7 @@ class GeneratedQuestion {
     this.answerFormat = AnswerFormat.integer,
     this.answerShape = AnswerShape.any,
     this.multipleChoiceOnly = false,
+    this.steps,
   });
 
   final String conceptId;
@@ -129,6 +131,17 @@ class GeneratedQuestion {
   /// prompt only makes sense against a list, or when many values would be
   /// correct and only the stored one is accepted.
   final bool multipleChoiceOnly;
+
+  /// The guided walk-through (plan.md Phase 15): much smaller questions
+  /// about this same problem with these same numbers, asked after a miss
+  /// in place of the red screen. Null for a question without one, which
+  /// keeps the red screen. Checked by `walkthroughDefects`.
+  final List<WalkthroughStep>? steps;
+
+  /// Whether the answer is typed into the two-box fraction (one box over
+  /// the other) instead of as `a/b` on one line: when the walk-through
+  /// fills those same two boxes, so the question looks like its steps.
+  bool get usesFractionBoxes => steps?.any((s) => s.slot != null) ?? false;
 
   /// All four choices unsorted — callers should shuffle before displaying.
   List<String> get allChoices => [correctAnswer, ...distractors];

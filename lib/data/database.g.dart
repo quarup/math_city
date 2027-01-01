@@ -828,6 +828,29 @@ class $ConceptProficienciesTable extends ConceptProficiencies
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _firstTryCorrectMcMeta = const VerificationMeta(
+    'firstTryCorrectMc',
+  );
+  @override
+  late final GeneratedColumn<int> firstTryCorrectMc = GeneratedColumn<int>(
+    'first_try_correct_mc',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _firstTryCorrectKeypadMeta =
+      const VerificationMeta('firstTryCorrectKeypad');
+  @override
+  late final GeneratedColumn<int> firstTryCorrectKeypad = GeneratedColumn<int>(
+    'first_try_correct_keypad',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _lastUpdatedAtMeta = const VerificationMeta(
     'lastUpdatedAt',
   );
@@ -847,6 +870,8 @@ class $ConceptProficienciesTable extends ConceptProficiencies
     proficiency,
     questionsAnswered,
     questionsCorrect,
+    firstTryCorrectMc,
+    firstTryCorrectKeypad,
     lastUpdatedAt,
   ];
   @override
@@ -906,6 +931,24 @@ class $ConceptProficienciesTable extends ConceptProficiencies
         ),
       );
     }
+    if (data.containsKey('first_try_correct_mc')) {
+      context.handle(
+        _firstTryCorrectMcMeta,
+        firstTryCorrectMc.isAcceptableOrUnknown(
+          data['first_try_correct_mc']!,
+          _firstTryCorrectMcMeta,
+        ),
+      );
+    }
+    if (data.containsKey('first_try_correct_keypad')) {
+      context.handle(
+        _firstTryCorrectKeypadMeta,
+        firstTryCorrectKeypad.isAcceptableOrUnknown(
+          data['first_try_correct_keypad']!,
+          _firstTryCorrectKeypadMeta,
+        ),
+      );
+    }
     if (data.containsKey('last_updated_at')) {
       context.handle(
         _lastUpdatedAtMeta,
@@ -946,6 +989,14 @@ class $ConceptProficienciesTable extends ConceptProficiencies
         DriftSqlType.int,
         data['${effectivePrefix}questions_correct'],
       )!,
+      firstTryCorrectMc: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}first_try_correct_mc'],
+      )!,
+      firstTryCorrectKeypad: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}first_try_correct_keypad'],
+      )!,
       lastUpdatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_updated_at'],
@@ -966,6 +1017,15 @@ class ConceptProficiency extends DataClass
   final double proficiency;
   final int questionsAnswered;
   final int questionsCorrect;
+
+  /// Answers right on the first try, per input mode (plan.md Phase 15).
+  /// A miss with fewer than `kEstablishedFirstTryCorrect` of these in the
+  /// mode being played starts the walk-through at once; with more, the
+  /// player gets one more try first. Kept per mode because typing a
+  /// concept is a different skill from picking its answer, and the count
+  /// starts again when the keypad unlocks.
+  final int firstTryCorrectMc;
+  final int firstTryCorrectKeypad;
   final DateTime lastUpdatedAt;
   const ConceptProficiency({
     required this.playerId,
@@ -973,6 +1033,8 @@ class ConceptProficiency extends DataClass
     required this.proficiency,
     required this.questionsAnswered,
     required this.questionsCorrect,
+    required this.firstTryCorrectMc,
+    required this.firstTryCorrectKeypad,
     required this.lastUpdatedAt,
   });
   @override
@@ -983,6 +1045,8 @@ class ConceptProficiency extends DataClass
     map['proficiency'] = Variable<double>(proficiency);
     map['questions_answered'] = Variable<int>(questionsAnswered);
     map['questions_correct'] = Variable<int>(questionsCorrect);
+    map['first_try_correct_mc'] = Variable<int>(firstTryCorrectMc);
+    map['first_try_correct_keypad'] = Variable<int>(firstTryCorrectKeypad);
     map['last_updated_at'] = Variable<DateTime>(lastUpdatedAt);
     return map;
   }
@@ -994,6 +1058,8 @@ class ConceptProficiency extends DataClass
       proficiency: Value(proficiency),
       questionsAnswered: Value(questionsAnswered),
       questionsCorrect: Value(questionsCorrect),
+      firstTryCorrectMc: Value(firstTryCorrectMc),
+      firstTryCorrectKeypad: Value(firstTryCorrectKeypad),
       lastUpdatedAt: Value(lastUpdatedAt),
     );
   }
@@ -1009,6 +1075,10 @@ class ConceptProficiency extends DataClass
       proficiency: serializer.fromJson<double>(json['proficiency']),
       questionsAnswered: serializer.fromJson<int>(json['questionsAnswered']),
       questionsCorrect: serializer.fromJson<int>(json['questionsCorrect']),
+      firstTryCorrectMc: serializer.fromJson<int>(json['firstTryCorrectMc']),
+      firstTryCorrectKeypad: serializer.fromJson<int>(
+        json['firstTryCorrectKeypad'],
+      ),
       lastUpdatedAt: serializer.fromJson<DateTime>(json['lastUpdatedAt']),
     );
   }
@@ -1021,6 +1091,8 @@ class ConceptProficiency extends DataClass
       'proficiency': serializer.toJson<double>(proficiency),
       'questionsAnswered': serializer.toJson<int>(questionsAnswered),
       'questionsCorrect': serializer.toJson<int>(questionsCorrect),
+      'firstTryCorrectMc': serializer.toJson<int>(firstTryCorrectMc),
+      'firstTryCorrectKeypad': serializer.toJson<int>(firstTryCorrectKeypad),
       'lastUpdatedAt': serializer.toJson<DateTime>(lastUpdatedAt),
     };
   }
@@ -1031,6 +1103,8 @@ class ConceptProficiency extends DataClass
     double? proficiency,
     int? questionsAnswered,
     int? questionsCorrect,
+    int? firstTryCorrectMc,
+    int? firstTryCorrectKeypad,
     DateTime? lastUpdatedAt,
   }) => ConceptProficiency(
     playerId: playerId ?? this.playerId,
@@ -1038,6 +1112,8 @@ class ConceptProficiency extends DataClass
     proficiency: proficiency ?? this.proficiency,
     questionsAnswered: questionsAnswered ?? this.questionsAnswered,
     questionsCorrect: questionsCorrect ?? this.questionsCorrect,
+    firstTryCorrectMc: firstTryCorrectMc ?? this.firstTryCorrectMc,
+    firstTryCorrectKeypad: firstTryCorrectKeypad ?? this.firstTryCorrectKeypad,
     lastUpdatedAt: lastUpdatedAt ?? this.lastUpdatedAt,
   );
   ConceptProficiency copyWithCompanion(ConceptProficienciesCompanion data) {
@@ -1053,6 +1129,12 @@ class ConceptProficiency extends DataClass
       questionsCorrect: data.questionsCorrect.present
           ? data.questionsCorrect.value
           : this.questionsCorrect,
+      firstTryCorrectMc: data.firstTryCorrectMc.present
+          ? data.firstTryCorrectMc.value
+          : this.firstTryCorrectMc,
+      firstTryCorrectKeypad: data.firstTryCorrectKeypad.present
+          ? data.firstTryCorrectKeypad.value
+          : this.firstTryCorrectKeypad,
       lastUpdatedAt: data.lastUpdatedAt.present
           ? data.lastUpdatedAt.value
           : this.lastUpdatedAt,
@@ -1067,6 +1149,8 @@ class ConceptProficiency extends DataClass
           ..write('proficiency: $proficiency, ')
           ..write('questionsAnswered: $questionsAnswered, ')
           ..write('questionsCorrect: $questionsCorrect, ')
+          ..write('firstTryCorrectMc: $firstTryCorrectMc, ')
+          ..write('firstTryCorrectKeypad: $firstTryCorrectKeypad, ')
           ..write('lastUpdatedAt: $lastUpdatedAt')
           ..write(')'))
         .toString();
@@ -1079,6 +1163,8 @@ class ConceptProficiency extends DataClass
     proficiency,
     questionsAnswered,
     questionsCorrect,
+    firstTryCorrectMc,
+    firstTryCorrectKeypad,
     lastUpdatedAt,
   );
   @override
@@ -1090,6 +1176,8 @@ class ConceptProficiency extends DataClass
           other.proficiency == this.proficiency &&
           other.questionsAnswered == this.questionsAnswered &&
           other.questionsCorrect == this.questionsCorrect &&
+          other.firstTryCorrectMc == this.firstTryCorrectMc &&
+          other.firstTryCorrectKeypad == this.firstTryCorrectKeypad &&
           other.lastUpdatedAt == this.lastUpdatedAt);
 }
 
@@ -1100,6 +1188,8 @@ class ConceptProficienciesCompanion
   final Value<double> proficiency;
   final Value<int> questionsAnswered;
   final Value<int> questionsCorrect;
+  final Value<int> firstTryCorrectMc;
+  final Value<int> firstTryCorrectKeypad;
   final Value<DateTime> lastUpdatedAt;
   final Value<int> rowid;
   const ConceptProficienciesCompanion({
@@ -1108,6 +1198,8 @@ class ConceptProficienciesCompanion
     this.proficiency = const Value.absent(),
     this.questionsAnswered = const Value.absent(),
     this.questionsCorrect = const Value.absent(),
+    this.firstTryCorrectMc = const Value.absent(),
+    this.firstTryCorrectKeypad = const Value.absent(),
     this.lastUpdatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -1117,6 +1209,8 @@ class ConceptProficienciesCompanion
     required double proficiency,
     this.questionsAnswered = const Value.absent(),
     this.questionsCorrect = const Value.absent(),
+    this.firstTryCorrectMc = const Value.absent(),
+    this.firstTryCorrectKeypad = const Value.absent(),
     required DateTime lastUpdatedAt,
     this.rowid = const Value.absent(),
   }) : playerId = Value(playerId),
@@ -1129,6 +1223,8 @@ class ConceptProficienciesCompanion
     Expression<double>? proficiency,
     Expression<int>? questionsAnswered,
     Expression<int>? questionsCorrect,
+    Expression<int>? firstTryCorrectMc,
+    Expression<int>? firstTryCorrectKeypad,
     Expression<DateTime>? lastUpdatedAt,
     Expression<int>? rowid,
   }) {
@@ -1138,6 +1234,9 @@ class ConceptProficienciesCompanion
       if (proficiency != null) 'proficiency': proficiency,
       if (questionsAnswered != null) 'questions_answered': questionsAnswered,
       if (questionsCorrect != null) 'questions_correct': questionsCorrect,
+      if (firstTryCorrectMc != null) 'first_try_correct_mc': firstTryCorrectMc,
+      if (firstTryCorrectKeypad != null)
+        'first_try_correct_keypad': firstTryCorrectKeypad,
       if (lastUpdatedAt != null) 'last_updated_at': lastUpdatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -1149,6 +1248,8 @@ class ConceptProficienciesCompanion
     Value<double>? proficiency,
     Value<int>? questionsAnswered,
     Value<int>? questionsCorrect,
+    Value<int>? firstTryCorrectMc,
+    Value<int>? firstTryCorrectKeypad,
     Value<DateTime>? lastUpdatedAt,
     Value<int>? rowid,
   }) {
@@ -1158,6 +1259,9 @@ class ConceptProficienciesCompanion
       proficiency: proficiency ?? this.proficiency,
       questionsAnswered: questionsAnswered ?? this.questionsAnswered,
       questionsCorrect: questionsCorrect ?? this.questionsCorrect,
+      firstTryCorrectMc: firstTryCorrectMc ?? this.firstTryCorrectMc,
+      firstTryCorrectKeypad:
+          firstTryCorrectKeypad ?? this.firstTryCorrectKeypad,
       lastUpdatedAt: lastUpdatedAt ?? this.lastUpdatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -1181,6 +1285,14 @@ class ConceptProficienciesCompanion
     if (questionsCorrect.present) {
       map['questions_correct'] = Variable<int>(questionsCorrect.value);
     }
+    if (firstTryCorrectMc.present) {
+      map['first_try_correct_mc'] = Variable<int>(firstTryCorrectMc.value);
+    }
+    if (firstTryCorrectKeypad.present) {
+      map['first_try_correct_keypad'] = Variable<int>(
+        firstTryCorrectKeypad.value,
+      );
+    }
     if (lastUpdatedAt.present) {
       map['last_updated_at'] = Variable<DateTime>(lastUpdatedAt.value);
     }
@@ -1198,6 +1310,8 @@ class ConceptProficienciesCompanion
           ..write('proficiency: $proficiency, ')
           ..write('questionsAnswered: $questionsAnswered, ')
           ..write('questionsCorrect: $questionsCorrect, ')
+          ..write('firstTryCorrectMc: $firstTryCorrectMc, ')
+          ..write('firstTryCorrectKeypad: $firstTryCorrectKeypad, ')
           ..write('lastUpdatedAt: $lastUpdatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -6583,6 +6697,8 @@ typedef $$ConceptProficienciesTableCreateCompanionBuilder =
       required double proficiency,
       Value<int> questionsAnswered,
       Value<int> questionsCorrect,
+      Value<int> firstTryCorrectMc,
+      Value<int> firstTryCorrectKeypad,
       required DateTime lastUpdatedAt,
       Value<int> rowid,
     });
@@ -6593,6 +6709,8 @@ typedef $$ConceptProficienciesTableUpdateCompanionBuilder =
       Value<double> proficiency,
       Value<int> questionsAnswered,
       Value<int> questionsCorrect,
+      Value<int> firstTryCorrectMc,
+      Value<int> firstTryCorrectKeypad,
       Value<DateTime> lastUpdatedAt,
       Value<int> rowid,
     });
@@ -6659,6 +6777,16 @@ class $$ConceptProficienciesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get firstTryCorrectMc => $composableBuilder(
+    column: $table.firstTryCorrectMc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get firstTryCorrectKeypad => $composableBuilder(
+    column: $table.firstTryCorrectKeypad,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<DateTime> get lastUpdatedAt => $composableBuilder(
     column: $table.lastUpdatedAt,
     builder: (column) => ColumnFilters(column),
@@ -6717,6 +6845,16 @@ class $$ConceptProficienciesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get firstTryCorrectMc => $composableBuilder(
+    column: $table.firstTryCorrectMc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get firstTryCorrectKeypad => $composableBuilder(
+    column: $table.firstTryCorrectKeypad,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get lastUpdatedAt => $composableBuilder(
     column: $table.lastUpdatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -6770,6 +6908,16 @@ class $$ConceptProficienciesTableAnnotationComposer
 
   GeneratedColumn<int> get questionsCorrect => $composableBuilder(
     column: $table.questionsCorrect,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get firstTryCorrectMc => $composableBuilder(
+    column: $table.firstTryCorrectMc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get firstTryCorrectKeypad => $composableBuilder(
+    column: $table.firstTryCorrectKeypad,
     builder: (column) => column,
   );
 
@@ -6843,6 +6991,8 @@ class $$ConceptProficienciesTableTableManager
                 Value<double> proficiency = const Value.absent(),
                 Value<int> questionsAnswered = const Value.absent(),
                 Value<int> questionsCorrect = const Value.absent(),
+                Value<int> firstTryCorrectMc = const Value.absent(),
+                Value<int> firstTryCorrectKeypad = const Value.absent(),
                 Value<DateTime> lastUpdatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ConceptProficienciesCompanion(
@@ -6851,6 +7001,8 @@ class $$ConceptProficienciesTableTableManager
                 proficiency: proficiency,
                 questionsAnswered: questionsAnswered,
                 questionsCorrect: questionsCorrect,
+                firstTryCorrectMc: firstTryCorrectMc,
+                firstTryCorrectKeypad: firstTryCorrectKeypad,
                 lastUpdatedAt: lastUpdatedAt,
                 rowid: rowid,
               ),
@@ -6861,6 +7013,8 @@ class $$ConceptProficienciesTableTableManager
                 required double proficiency,
                 Value<int> questionsAnswered = const Value.absent(),
                 Value<int> questionsCorrect = const Value.absent(),
+                Value<int> firstTryCorrectMc = const Value.absent(),
+                Value<int> firstTryCorrectKeypad = const Value.absent(),
                 required DateTime lastUpdatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => ConceptProficienciesCompanion.insert(
@@ -6869,6 +7023,8 @@ class $$ConceptProficienciesTableTableManager
                 proficiency: proficiency,
                 questionsAnswered: questionsAnswered,
                 questionsCorrect: questionsCorrect,
+                firstTryCorrectMc: firstTryCorrectMc,
+                firstTryCorrectKeypad: firstTryCorrectKeypad,
                 lastUpdatedAt: lastUpdatedAt,
                 rowid: rowid,
               ),

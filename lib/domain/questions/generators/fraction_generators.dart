@@ -4,6 +4,7 @@ import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/fraction.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
+import 'package:math_city/domain/questions/walkthrough.dart';
 import 'package:math_city/domain/questions/word_problems/word_problem_framework.dart';
 
 // ---------------------------------------------------------------------------
@@ -12,35 +13,69 @@ import 'package:math_city/domain/questions/word_problems/word_problem_framework.
 
 /// "What fraction is shaded?" — shows a fraction bar and asks for a/b.
 ///
-/// The canonical answer is the *visible* form on the bar (kid counts what
-/// they see); the blank-numerator template pins the depicted denominator
-/// so the answer is just that count — simplification is a separate
-/// concept (`simplify_fraction`).
+/// The answer is the *visible* form on the bar, both numbers (the kid
+/// counts what they see): simplification is a separate concept
+/// (`simplify_fraction`), so only that exact fraction is accepted. The
+/// usual miss is top and bottom swapped, which is what the walk-through
+/// takes apart: count the parts (bottom box), count the shaded ones (top
+/// box).
 GeneratedQuestion fractionAOverB(Random rand) {
   final denominator = rand.nextInt(7) + 2; // 2..8
   final numerator = rand.nextInt(denominator - 1) + 1; // 1..denom-1 (proper)
+  const bar = FractionBarSpec.new;
   return GeneratedQuestion(
     conceptId: 'fraction_a_over_b',
-    // Blank-numerator template (same pattern as fraction_denom_10_100):
-    // the shape "___/6" pins the depicted denominator, so the keypad
-    // can't reject an equally-true simplified form like 2/3 — the kid
-    // only types the parts count.
-    prompt: 'What fraction of the bar is shaded?\n___/$denominator',
-    diagram: FractionBarSpec(
+    prompt: 'What fraction of the bar is shaded?',
+    diagram: bar(
       numerator: numerator,
       denominator: denominator,
       readShading: true,
     ),
-    correctAnswer: '$numerator',
-    distractors: integerDistractorsWith(
-      numerator,
+    correctAnswer: '$numerator/$denominator',
+    distractors: fractionDistractors(
+      Fraction(numerator, denominator),
+      [
+        // Top and bottom swapped.
+        '$denominator/$numerator',
+        // Counted the un-shaded parts.
+        '${denominator - numerator}/$denominator',
+        // Shaded over un-shaded.
+        '$numerator/${denominator - numerator}',
+      ],
       rand,
-      // Complement: counted the un-shaded cells.
-      misconception: denominator - numerator,
     ),
     explanation: [
-      'The bar is split into $denominator equal parts.',
-      '$numerator of them are shaded, so it is $numerator/$denominator.',
+      '$denominator equal parts in the bar: that goes on the bottom.',
+      '$numerator of them are shaded: that goes on top.',
+      'So $numerator/$denominator of the bar is shaded.',
+    ],
+    answerFormat: AnswerFormat.fraction,
+    answerShape: AnswerShape.exactString,
+    steps: [
+      WalkthroughStep(
+        prompt: 'How many equal parts does the bar have?',
+        answer: '$denominator',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.denominator,
+        diagram: bar(
+          numerator: numerator,
+          denominator: denominator,
+          readShading: true,
+          count: FractionBarCount.all,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'How many parts are shaded?',
+        answer: '$numerator',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.numerator,
+        diagram: bar(
+          numerator: numerator,
+          denominator: denominator,
+          readShading: true,
+          count: FractionBarCount.shaded,
+        ),
+      ),
     ],
   );
 }

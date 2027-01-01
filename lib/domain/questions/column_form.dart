@@ -1,3 +1,4 @@
+import 'package:math_city/domain/questions/column_steps.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
@@ -12,6 +13,7 @@ import 'package:math_city/domain/questions/generated_question.dart';
 /// division concepts) are deliberately absent — there is no dataset pool to
 /// convert.
 const columnFormConcepts = <String>{
+  'add_2digit_carry',
   'add_within_1000',
   'sub_within_1000',
   'mult_2digit_by_2digit',
@@ -135,5 +137,10 @@ GeneratedQuestion _withColumn(
     answerFormat: q.answerFormat,
     answerShape: q.answerShape,
     multipleChoiceOnly: q.multipleChoiceOnly,
+    // A sum the generator gave no steps (a bundled dataset item) still
+    // walks through column by column.
+    steps:
+        q.steps ??
+        (op == ColumnArithmeticOp.add ? columnAdditionSteps(operands) : null),
   );
 }

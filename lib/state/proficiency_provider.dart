@@ -12,6 +12,7 @@ import 'package:math_city/domain/economy/coin_economy.dart';
 import 'package:math_city/domain/economy/expected_seconds.dart';
 import 'package:math_city/domain/economy/question_block.dart';
 import 'package:math_city/domain/proficiency/proficiency_band.dart';
+import 'package:math_city/domain/questions/walkthrough_rules.dart';
 import 'package:math_city/state/city_provider.dart';
 import 'package:math_city/state/game_session_provider.dart';
 import 'package:math_city/state/introduced_concepts_provider.dart';
@@ -46,60 +47,90 @@ class ProficiencyNotifier extends AsyncNotifier<Map<String, double>> {
   /// active frontier back up to `kActivePoolTarget` after a mastery (or a
   /// retirement) shrinks it, and a wrong answer can't cause either. Band-
   /// crossing bonuses likewise only fire on upward moves.
+  ///
+  /// [outcome] says where the problem stands under the walk-through rules
+  /// (plan.md Phase 15; `effectsOf`). Left out, it is the plain pair: right
+  /// the first time, or missed with no rescue. An outcome that does not
+  /// close the problem (`missOpened`, `abandoned`) only moves proficiency
+  /// or the streak: no round, no coins, no city tick.
   Future<AnswerReward> recordAnswer(
     String conceptId, {
     required bool correct,
     required bool usesKeypad,
+    ProblemOutcome? outcome,
   }) async {
+    final what =
+        outcome ??
+        (correct ? ProblemOutcome.firstTryCorrect : ProblemOutcome.missed);
+    final effects = effectsOf(what);
     final player = await ref.read(activePlayerProvider.future);
     final db = ref.read(appDatabaseProvider);
 
-    // One answered question = one round. Advance the clock first so the
+    // One finished problem = one round. Advance the clock first so the
     // population tick + beat evaluation below see the new value (building age
     // and bubble rotation both key off it).
-    await db.incrementRoundsPlayed(player.id);
+    if (effects.closesProblem) await db.incrementRoundsPlayed(player.id);
 
     final concept = findConceptById(conceptId)!;
     final engine = ref.read(dagEngineProvider);
     final effectiveGrade = engine.effectiveGradeFor(player.gradeLevel);
     final introduced = await db.introducedConceptIdsForPlayer(player.id);
+    // Read from the database, not from `state`: a walk-through records
+    // several outcomes for one problem in quick succession, and `state`
+    // only catches up with the last write when it rebuilds.
     final current =
-        state.asData?.value[conceptId] ??
+        (await db.proficiencyMapForPlayer(player.id))[conceptId] ??
         startingProficiency(
           conceptGrade: concept.primaryGrade,
           playerGrade: effectiveGrade,
           introduced: introduced.contains(conceptId),
         );
-    final updated = updateProficiency(current, correct: correct);
+    final movedUp = effects.proficiency == ProficiencyMove.up;
+    final updated = switch (effects.proficiency) {
+      ProficiencyMove.up => updateProficiency(current, correct: true),
+      ProficiencyMove.down => updateProficiency(current, correct: false),
+      ProficiencyMove.none => current,
+    };
 
-    await db.upsertProficiency(
-      player.id,
-      conceptId,
-      updated,
-      correct: correct,
-    );
+    if (effects.proficiency != ProficiencyMove.none) {
+      await db.upsertProficiency(
+        player.id,
+        conceptId,
+        updated,
+        correct: movedUp,
+        firstTryKeypad: effects.countsFirstTry ? usesKeypad : null,
+      );
+    } else if (effects.closesProblem) {
+      // Solved with help and nothing to measure: the row is still written
+      // (unchanged), so a concept met through its opening walk-through is
+      // no longer brand new.
+      await db.upsertProficiency(player.id, conceptId, current, correct: null);
+    }
 
-    // Streak: one step up per correct answer (capped), reset on a miss. Pay
-    // is computed at the *new* level, so the first correct after a miss
-    // earns 20%.
-    final streak = nextStreakCount(player.streakCount, correct: correct);
-    await db.setPlayerStreakCount(player.id, streak);
+    // Streak: one step up per first-try correct answer (capped), held by a
+    // rescue, reset by a miss that nothing rescued. Pay is computed at the
+    // *new* level, so the first correct after a miss earns 20%.
+    final streak = streakAfter(player.streakCount, effects.streak);
+    if (streak != player.streakCount) {
+      await db.setPlayerStreakCount(player.id, streak);
+    }
 
     final seconds = expectedSecondsFor(conceptId);
     var coins = 0;
     final bonuses = <BandCrossingBonus>[];
     PayInResult? sitePayIn;
     final cityActions = ref.read(cityActionsProvider);
-    if (correct) {
+    if (effects.pays) {
       coins = coinsForCorrectAnswer(
         expectedSeconds: seconds,
         usesKeypad: usesKeypad,
-        streakCount: streak,
+        streakCount: payStreakFor(streak),
       );
       // Band-crossing bonus: paid once per concept per threshold.
       // `newlyCrossedBands` only returns crossings the player hasn't yet
       // been paid for (per `ConceptBandMilestones`), so re-crossings after
-      // a dip don't double-pay.
+      // a dip don't double-pay. Proficiency only rises on a first-try
+      // correct answer, so a rescue never crosses one.
       final awarded = await db.awardedBandIndicesFor(player.id, conceptId);
       final crossed = newlyCrossedBands(
         oldP: current,
@@ -126,7 +157,7 @@ class ProficiencyNotifier extends AsyncNotifier<Map<String, double>> {
 
     var unlocks = const <UnlockEvent>[];
     final crossedMastery = current < 0.85 && updated >= 0.85;
-    if (correct) {
+    if (movedUp) {
       // Drip-feed top-up against the *post-update* state. A no-op while the
       // active frontier is full; after a mastery or a retirement it refills
       // to `kActivePoolTarget`, one unlock per new concept.
@@ -154,8 +185,10 @@ class ProficiencyNotifier extends AsyncNotifier<Map<String, double>> {
     // capacity its buildings support, then re-evaluate story beats (population
     // and coin-spacing gates can newly pass). No-op until the player has
     // placed something.
-    await cityActions.tickPopulation();
-    await cityActions.fireBeats();
+    if (effects.closesProblem) {
+      await cityActions.tickPopulation();
+      await cityActions.fireBeats();
+    }
 
     // The round clock, streak and lifetime coins all moved. Refetch the
     // active player so every reader (unlock catalog, home-screen chips) sees
@@ -165,13 +198,54 @@ class ProficiencyNotifier extends AsyncNotifier<Map<String, double>> {
       ..invalidate(allPlayersProvider)
       ..invalidateSelf();
     return AnswerReward(
-      correct: correct,
+      correct: what == ProblemOutcome.firstTryCorrect,
+      rescued: effects.pays && what != ProblemOutcome.firstTryCorrect,
       coins: coins,
       streakCount: streak,
       bandBonuses: bonuses,
       unlocks: unlocks,
       sitePayIn: sitePayIn,
     );
+  }
+
+  /// First-try correct answers the active player has on [conceptId] in one
+  /// input mode: the track record `afterMiss` weighs.
+  Future<int> firstTryCorrectCount(
+    String conceptId, {
+    required bool usesKeypad,
+  }) async {
+    final player = await ref.read(activePlayerProvider.future);
+    return ref
+        .read(appDatabaseProvider)
+        .firstTryCorrectCount(player.id, conceptId, usesKeypad: usesKeypad);
+  }
+
+  /// A walk-through step that practices [conceptId] was missed: that
+  /// counts against the earlier concept, as one wrong answer would, but
+  /// without marking it as the concept just played.
+  Future<void> recordStepMiss(String conceptId) async {
+    final concept = findConceptById(conceptId);
+    if (concept == null) return;
+    final player = await ref.read(activePlayerProvider.future);
+    final db = ref.read(appDatabaseProvider);
+    final engine = ref.read(dagEngineProvider);
+    final introduced = await db.introducedConceptIdsForPlayer(player.id);
+    final profMap = await db.proficiencyMapForPlayer(player.id);
+    final current =
+        profMap[conceptId] ??
+        startingProficiency(
+          conceptGrade: concept.primaryGrade,
+          playerGrade: engine.effectiveGradeFor(player.gradeLevel),
+          introduced: introduced.contains(conceptId),
+        );
+    await db.upsertProficiency(
+      player.id,
+      conceptId,
+      updateProficiency(current, correct: false),
+      correct: false,
+      touch: false,
+    );
+    ref.invalidateSelf();
   }
 }
 

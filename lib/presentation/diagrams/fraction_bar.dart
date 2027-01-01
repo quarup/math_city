@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/presentation/theme/diagram_shading.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [FractionBarSpec]: a horizontal bar with `denominator` equal
 /// segments, the first `numerator` of which are shaded.
@@ -10,6 +11,10 @@ import 'package:math_city/presentation/theme/diagram_shading.dart';
 /// "split 1/n into m parts" picture for fraction ÷ whole. With
 /// [FractionBarSpec.bars] > 1 the bar repeats vertically — the "m wholes
 /// cut into n pieces each" picture for whole ÷ unit-fraction.
+///
+/// With [FractionBarSpec.count] set (a walk-through step), the parts being
+/// counted are outlined in the asking color and numbered underneath, and
+/// the rest are dimmed.
 class FractionBar extends StatelessWidget {
   const FractionBar({required this.spec, this.height = 56, super.key});
 
@@ -74,12 +79,24 @@ class FractionBar extends StatelessWidget {
           }),
         );
       }
+      final counted =
+          spec.count == FractionBarCount.all ||
+          (spec.count == FractionBarCount.shaded && shaded);
+      final dimmed = spec.count != null && !counted;
       return Expanded(
         child: Container(
           margin: EdgeInsets.only(left: i == 0 ? 0 : 1),
+          foregroundDecoration: dimmed
+              ? BoxDecoration(
+                  color: theme.colorScheme.surface.withValues(alpha: 0.6),
+                )
+              : null,
           decoration: BoxDecoration(
             color: child != null ? null : (shaded ? shadeColor : emptyColor),
-            border: Border.all(color: borderColor, width: 1.5),
+            border: Border.all(
+              color: counted ? kStepAsking : borderColor,
+              width: counted ? 3 : 1.5,
+            ),
             borderRadius: BorderRadius.horizontal(
               left: i == 0 ? const Radius.circular(8) : Radius.zero,
               right: i == spec.denominator - 1
@@ -92,7 +109,7 @@ class FractionBar extends StatelessWidget {
       );
     }
 
-    Widget bar() => SizedBox(
+    Widget strip() => SizedBox(
       height: barHeight,
       child: Row(
         children: [
@@ -101,6 +118,33 @@ class FractionBar extends StatelessWidget {
         ],
       ),
     );
+    // The counting numbers under the parts being counted.
+    Widget numbers() => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          for (var i = 0; i < spec.denominator; i++)
+            Expanded(
+              child: Text(
+                spec.count == FractionBarCount.all || i < spec.numerator
+                    ? '${i + 1}'
+                    : '',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: kStepAskingDeep,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    Widget bar() => spec.count == null
+        ? strip()
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [strip(), numbers()],
+          );
 
     if (spec.bars == 1) return bar();
     return Column(

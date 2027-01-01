@@ -27,6 +27,10 @@ class _ConceptDebugScreenState extends ConsumerState<ConceptDebugScreen> {
   // Default to multiple choice so distractors are exercised.
   ProficiencyBand _band = ProficiencyBand.challenging;
 
+  /// Which player history to pretend to have for the walk-through rules
+  /// (plan.md Phase 15). Null: the plain answer → result flow.
+  DebugTrack? _track;
+
   final _searchController = TextEditingController();
   String _query = '';
 
@@ -99,6 +103,36 @@ class _ConceptDebugScreenState extends ConsumerState<ConceptDebugScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: [
+                const Text('On a miss:  '),
+                Expanded(
+                  child: SegmentedButton<DebugTrack?>(
+                    showSelectedIcon: false,
+                    segments: const [
+                      ButtonSegment(value: null, label: Text('Red')),
+                      ButtonSegment(
+                        value: DebugTrack.intro,
+                        label: Text('New'),
+                      ),
+                      ButtonSegment(
+                        value: DebugTrack.newInMode,
+                        label: Text('Walk'),
+                      ),
+                      ButtonSegment(
+                        value: DebugTrack.steady,
+                        label: Text('Retry'),
+                      ),
+                    ],
+                    selected: {_track},
+                    onSelectionChanged: (s) => setState(() => _track = s.first),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: TextField(
               controller: _searchController,
               autocorrect: false,
@@ -161,6 +195,7 @@ class _ConceptDebugScreenState extends ConsumerState<ConceptDebugScreen> {
             conceptId: concept.id,
             band: _band,
             debugMode: true,
+            debugTrack: _track,
           ),
         ),
       ),

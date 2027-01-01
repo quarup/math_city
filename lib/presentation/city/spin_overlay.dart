@@ -12,6 +12,7 @@ import 'package:math_city/domain/economy/coin_economy.dart';
 import 'package:math_city/domain/economy/expected_seconds.dart';
 import 'package:math_city/domain/economy/question_block.dart';
 import 'package:math_city/domain/proficiency/proficiency_band.dart';
+import 'package:math_city/domain/questions/walkthrough_rules.dart';
 import 'package:math_city/game/spin_wheel/concept_icons.dart';
 import 'package:math_city/game/spin_wheel/spin_wheel_component.dart';
 import 'package:math_city/game/spin_wheel/spin_wheel_game.dart';
@@ -136,6 +137,15 @@ class _SpinOverlayState extends ConsumerState<SpinOverlay> {
         correctAnswers: correctCounts[conceptId] ?? 0,
         roundsPlayed:
             ref.read(activePlayerProvider).asData?.value.roundsPlayed ?? 0,
+      ),
+      // A brand new concept opens with its walk-through (plan.md
+      // Phase 15); the NEW celebration just shown is the announcement.
+      // Whether the question drawn has steps is settled when it is shown.
+      opensWithWalkthrough: opensWithWalkthrough(
+        hasSteps: true,
+        neverPlayed: _neverPlayed(conceptId, profMap),
+        conceptGrade: findConceptById(conceptId)?.primaryGrade ?? 0,
+        playerGrade: statedGrade,
       ),
     );
     widget.onBlockStart(conceptId, band, block);
