@@ -103,6 +103,36 @@ GeneratedQuestion measureLengthUnits(Random rand) {
       misconception: marked + 1,
     ),
     explanation: [howLong],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Which number is under the start of the bar?',
+        answer: '0',
+        distractors: stepDistractors([1, marked], answer: 0),
+        diagram: RulerSpec(
+          totalLength: total,
+          markedLength: marked,
+          unitLabel: 'blocks',
+          marks: const [RulerMark(position: 0)],
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Count the blocks in the bar, starting from 0. '
+            'How many blocks long is the $obj?',
+        answer: '$marked',
+        distractors: stepDistractors(
+          [marked + 1, marked - 1],
+          answer: marked,
+        ),
+        diagram: RulerSpec(
+          totalLength: total,
+          markedLength: marked,
+          unitLabel: 'blocks',
+          marks: const [RulerMark(position: 0, mark: DiagramMark.worked)],
+          barMark: DiagramMark.asking,
+        ),
+      ),
+    ],
   );
 }
 

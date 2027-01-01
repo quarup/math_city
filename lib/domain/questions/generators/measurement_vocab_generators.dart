@@ -79,6 +79,58 @@ GeneratedQuestion compareTwoObjects(Random rand) {
   final answer = s1Larger ? p.$1 : p.$2;
   final compWord = p.$4;
   final isLength = compWord == 'longer';
+  final bigger = s1Larger ? a : b;
+  final smaller = s1Larger ? b : a;
+  final other = s1Larger ? p.$2 : p.$1;
+  // Weights have no picture: their walk-through keeps the story on a
+  // work board.
+  final weightStory =
+      '${_capitalise(p.$1)} weighs $a ${p.$3}. '
+      '${_capitalise(p.$2)} weighs $b ${p.$3}.';
+  LengthBarsSpec pairBars({required bool found}) => LengthBarsSpec(
+    unit: p.$3,
+    bars: [
+      for (final (label, length) in [(p.$1, a), (p.$2, b)])
+        LengthBar(
+          label: label,
+          length: length,
+          mark: !found
+              ? DiagramMark.asking
+              : length == bigger
+              ? DiagramMark.worked
+              : DiagramMark.none,
+        ),
+    ],
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Which number is bigger, $a or $b?',
+      answer: '$bigger',
+      distractors: ['$smaller'],
+      entry: StepEntry.choices,
+      diagram: isLength
+          ? pairBars(found: false)
+          : WorkBoardSpec(
+              story: weightStory,
+              storyHighlights: ['$a', '$b'],
+            ),
+    ),
+    WalkthroughStep(
+      prompt: '$bigger ${p.$3} is more. So which is $compWord?',
+      answer: answer,
+      distractors: [other, 'they are the same'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: isLength
+          ? pairBars(found: true)
+          : WorkBoardSpec(
+              story: weightStory,
+              lines: [
+                WorkLine('$bigger > $smaller', mark: DiagramMark.worked),
+              ],
+            ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'compare_two_objects',
     prompt: isLength
@@ -104,6 +156,7 @@ GeneratedQuestion compareTwoObjects(Random rand) {
     explanation: [
       '${s1Larger ? a : b} > ${s1Larger ? b : a}, so $answer is $compWord.',
     ],
+    steps: steps,
   );
 }
 
@@ -148,6 +201,47 @@ GeneratedQuestion orderThreeObjectsLength(Random rand) {
   final verdict =
       'The ${wantShortest ? 'shortest' : 'longest'} is $answer '
       '($answerLength ${s.$4}).';
+  final extreme = wantShortest ? 'shortest' : 'longest';
+  LengthBarsSpec tripleBars({required bool found}) => LengthBarsSpec(
+    unit: s.$4,
+    bars: [
+      for (final e in entries)
+        LengthBar(
+          label: e.$1,
+          length: e.$2,
+          mark: !found
+              ? DiagramMark.asking
+              : e.$2 == answerLength
+              ? DiagramMark.worked
+              : DiagramMark.none,
+        ),
+    ],
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'Which number is the ${wantShortest ? 'smallest' : 'biggest'}: '
+          '${entries[0].$2}, ${entries[1].$2} or ${entries[2].$2}?',
+      answer: '$answerLength',
+      distractors: [
+        for (final e in entries)
+          if (e.$2 != answerLength) '${e.$2}',
+      ],
+      entry: StepEntry.choices,
+      diagram: tripleBars(found: false),
+    ),
+    WalkthroughStep(
+      prompt: '$answerLength ${s.$4} is the $extreme. Which one is that?',
+      answer: answer,
+      distractors: [
+        for (final e in entries)
+          if (e.$1 != answer) e.$1,
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: tripleBars(found: true),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'order_three_objects_length',
     prompt: 'Which is the ${wantShortest ? 'shortest' : 'longest'}?',
@@ -168,5 +262,6 @@ GeneratedQuestion orderThreeObjectsLength(Random rand) {
       'The bars show: $barsShown.',
       verdict,
     ],
+    steps: steps,
   );
 }

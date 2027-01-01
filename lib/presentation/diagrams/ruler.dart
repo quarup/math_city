@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [RulerSpec] as a horizontal ruler: numbered tick marks at
 /// every whole unit (with the unit label after the last one), shorter
@@ -97,6 +98,27 @@ class _RulerPainter extends CustomPainter {
       );
     }
 
+    // Walk-through: each unit block of the bar outlined, to be counted.
+    final blockColor = markStroke(spec.barMark);
+    if (blockColor != null) {
+      final blockPaint = Paint()
+        ..color = blockColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3;
+      for (var u = 0; u < markedDisplay; u++) {
+        final right = u + 1 < markedDisplay ? u + 1 : markedDisplay;
+        canvas.drawRect(
+          Rect.fromLTRB(
+            xFor(u),
+            barTop,
+            xFor(right),
+            barTop + barHeight,
+          ).deflate(1.5),
+          blockPaint,
+        );
+      }
+    }
+
     // Ruler body.
     final rulerRect = Rect.fromLTRB(
       xFor(0),
@@ -135,11 +157,46 @@ class _RulerPainter extends CustomPainter {
             : i == totalSubdivs
             ? -6.0
             : 0.0;
+        // Walk-through: a tick the kid has read off keeps a green number.
+        final found = spec.marks.any(
+          (m) => m.position == i && m.mark == DiagramMark.worked,
+        );
+        final at = Offset(x + nudge, rulerTop + tickH + 8);
+        if (found) {
+          canvas.drawCircle(at, 8.5, Paint()..color = kStepWorkedSoft);
+        }
         _drawLabel(
           canvas,
           '${v.toInt()}',
-          Offset(x + nudge, rulerTop + tickH + 8),
+          at,
+          style: found
+              ? labelStyle.copyWith(
+                  color: kStepWorkedDeep,
+                  fontWeight: FontWeight.bold,
+                )
+              : null,
         );
+      }
+    }
+
+    // Walk-through: lines dropped from the bar onto the ruler.
+    for (final m in spec.marks) {
+      final color = markStroke(m.mark);
+      if (color == null) continue;
+      final x = xFor(m.position / spec.subdivisions);
+      final paint = Paint()
+        ..color = color
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round;
+      const top = barTop - 7;
+      const bottom = rulerTop + 13;
+      if (m.mark == DiagramMark.worked) {
+        canvas.drawLine(Offset(x, top), Offset(x, bottom), paint);
+      } else {
+        for (var y = top; y < bottom; y += 8) {
+          final end = y + 4.5 < bottom ? y + 4.5 : bottom;
+          canvas.drawLine(Offset(x, y), Offset(x, end), paint);
+        }
       }
     }
     // Unit label after the last tick.
@@ -156,9 +213,10 @@ class _RulerPainter extends CustomPainter {
     String text,
     Offset pos, {
     bool alignLeft = false,
+    TextStyle? style,
   }) {
     final tp = TextPainter(
-      text: TextSpan(text: text, style: labelStyle),
+      text: TextSpan(text: text, style: style ?? labelStyle),
       textDirection: TextDirection.ltr,
     )..layout();
     final dx = alignLeft ? pos.dx : pos.dx - tp.width / 2;

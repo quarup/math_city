@@ -601,18 +601,140 @@ GeneratedQuestion timeToMinute(Random rand) {
     _formatClockTime((hour % 12) + 1, minute),
     _formatClockTime(hour == 1 ? 12 : hour - 1, minute),
   ];
+  final distractors = _distinctStrings(correct, pool);
+
+  // Walk-through: the hour, the minutes (by 5s to the last number, then
+  // the small marks), then the time.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final nextHour = (hour % 12) + 1;
+  final prevHour = hour == 1 ? 12 : hour - 1;
+  final fives = minute - minute % 5; // minutes at the last number passed
+  final extra = minute % 5; // small marks past it
+  final numeral = fives == 0 ? 12 : fives ~/ 5;
+  ClockSpec minuteClock({required int countedTo}) => ClockSpec(
+    hour: hour,
+    minute: minute,
+    hourHandMark: worked,
+    minuteHandMark: asking,
+    arcs: [
+      if (countedTo > 0)
+        ClockArc(fromMinute: 0, toMinute: countedTo, mark: worked),
+      ClockArc(
+        fromMinute: countedTo,
+        toMinute: countedTo == 0 && extra > 0 && fives > 0 ? fives : minute,
+      ),
+    ],
+    notes: [
+      ClockNote('hour $hour'),
+      ClockNote(
+        countedTo > 0 ? 'minutes $countedTo + ?' : 'minutes ?',
+        mark: asking,
+      ),
+    ],
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: minute == 0
+          ? 'Which number does the short hour hand point at?'
+          : 'Which number did the short hour hand pass last?',
+      answer: '$hour',
+      distractors: stepDistractors([nextHour, numeral, prevHour], answer: hour),
+      entry: StepEntry.choices,
+      diagram: ClockSpec(
+        hour: hour,
+        minute: minute,
+        hourHandMark: asking,
+        notes: const [ClockNote('hour ?', mark: asking)],
+      ),
+    ),
+    if (minute == 0)
+      WalkthroughStep(
+        prompt:
+            'The long minute hand points at 12. How many minutes past the '
+            'hour is that?',
+        answer: '0',
+        distractors: stepDistractors([12, 30, 5], answer: 0),
+        entry: StepEntry.choices,
+        diagram: minuteClock(countedTo: 0),
+      )
+    else if (fives == 0)
+      WalkthroughStep(
+        prompt:
+            'Count the small marks from 12 to the long minute hand. '
+            'How many minutes?',
+        answer: '$minute',
+        distractors: stepDistractors([
+          minute + 5,
+          12,
+          minute * 5,
+        ], answer: minute),
+        entry: StepEntry.choices,
+        diagram: minuteClock(countedTo: 0),
+      )
+    else ...[
+      WalkthroughStep(
+        prompt: extra == 0
+            ? 'The long minute hand points at $numeral. Count by 5s from 12. '
+                  'How many minutes?'
+            : 'Count by 5s from 12 to the $numeral. How many minutes is that?',
+        answer: '$fives',
+        distractors: stepDistractors(
+          [numeral, fives + 5, fives - 5],
+          answer: fives,
+        ),
+        entry: StepEntry.choices,
+        diagram: minuteClock(countedTo: 0),
+      ),
+      if (extra > 0)
+        WalkthroughStep(
+          prompt:
+              'From $fives, count on 1 for each small mark up to the minute '
+              'hand. How many minutes?',
+          answer: '$minute',
+          distractors: stepDistractors(
+            [fives, fives + 5, extra],
+            answer: minute,
+          ),
+          entry: StepEntry.choices,
+          diagram: minuteClock(countedTo: fives),
+        ),
+    ],
+    WalkthroughStep(
+      prompt: 'Write the hour, then the minutes. What time is it?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: ClockSpec(
+        hour: hour,
+        minute: minute,
+        hourHandMark: worked,
+        minuteHandMark: worked,
+        arcs: [
+          if (minute > 0)
+            ClockArc(fromMinute: 0, toMinute: minute, mark: worked),
+        ],
+        notes: [
+          ClockNote('hour $hour'),
+          ClockNote('minutes ${minute.toString().padLeft(2, '0')}'),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'time_to_minute',
     prompt: 'What time is it?',
     diagram: ClockSpec(hour: hour, minute: minute),
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, pool),
+    distractors: distractors,
     explanation: [
       'The hour hand has passed $hour, so the hour is $hour.',
       'Count the minute marks from 12: the long hand points at $minute.',
       'It is $correct.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 
@@ -647,6 +769,136 @@ GeneratedQuestion elapsedTime(Random rand) {
   final endHour = ((totalMinutes ~/ 60 - 1) % 12) + 1;
   final endMin = totalMinutes % 60;
   final correct = _formatClockTime(endHour, endMin);
+  final distractors = _distinctStrings(correct, [
+    _formatClockTime(endHour, (endMin - 5 + 60) % 60),
+    _formatClockTime(endHour, (endMin + 5) % 60),
+    _formatClockTime((endHour % 12) + 1, endMin),
+    _formatClockTime(endHour == 1 ? 12 : endHour - 1, endMin),
+  ]);
+
+  // Walk-through: add the hour, then the minutes. When the minutes pass
+  // the 12, go to the next hour first and add what is left.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final start = _formatClockTime(startHour, startMin);
+  final midHour = startHour + deltaHr; // at most 12
+  final mid = _formatClockTime(midHour, startMin);
+  final sumMin = startMin + deltaMin;
+  final toNextHour = 60 - startMin;
+  final rest = sumMin - 60; // minutes past the next hour (when crossing)
+  final nextHourTime = _formatClockTime((midHour % 12) + 1, 0);
+  final hourNotes = [if (deltaHr > 0) ClockNote('1 hour later: $mid')];
+  ClockSpec midClock({
+    List<ClockArc> arcs = const [],
+    List<ClockNote> notes = const [],
+  }) => ClockSpec(
+    hour: midHour,
+    minute: startMin,
+    arcs: arcs,
+    notes: [...hourNotes, ...notes],
+  );
+  final steps = [
+    if (deltaHr > 0)
+      WalkthroughStep(
+        prompt: 'It is $start. What time is it 1 hour later?',
+        answer: mid,
+        distractors: _distinctStrings(mid, [
+          start,
+          _formatClockTime(startHour, startMin + 1),
+          _formatClockTime((midHour % 12) + 1, startMin),
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: ClockSpec(
+          hour: startHour,
+          minute: startMin,
+          hourHandMark: asking,
+          notes: const [ClockNote('1 hour later: ?', mark: asking)],
+        ),
+      ),
+    if (sumMin < 60) ...[
+      WalkthroughStep(
+        prompt:
+            'It is $mid. The minute hand is at $startMin minutes. '
+            'Where is it $deltaMin minutes later?',
+        answer: '$sumMin',
+        distractors: stepDistractors(
+          [deltaMin, sumMin + 5, sumMin - 5, sumMin + 10],
+          answer: sumMin,
+        ),
+        entry: StepEntry.choices,
+        diagram: midClock(
+          arcs: [ClockArc(fromMinute: startMin, toMinute: sumMin)],
+          notes: const [ClockNote('minutes ?', mark: asking)],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'So what time is it $deltaMin minutes after $mid?',
+        answer: correct,
+        distractors: distractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: midClock(
+          arcs: [
+            ClockArc(fromMinute: startMin, toMinute: sumMin, mark: worked),
+          ],
+          notes: [ClockNote('minutes $sumMin')],
+        ),
+      ),
+    ] else ...[
+      WalkthroughStep(
+        prompt: 'It is $mid. How many minutes until $nextHourTime?',
+        answer: '$toNextHour',
+        distractors: stepDistractors(
+          [startMin, toNextHour + 5, toNextHour - 5, toNextHour + 10],
+          answer: toNextHour,
+        ),
+        entry: StepEntry.choices,
+        diagram: midClock(
+          arcs: [ClockArc(fromMinute: startMin, toMinute: 60)],
+          notes: [ClockNote('? min to $nextHourTime', mark: asking)],
+        ),
+      ),
+      if (rest > 0)
+        WalkthroughStep(
+          prompt: '$deltaMin minutes is $toNextHour minutes and how many more?',
+          answer: '$rest',
+          distractors: stepDistractors(
+            [deltaMin, toNextHour, rest + 5, rest + 10],
+            answer: rest,
+          ),
+          entry: StepEntry.choices,
+          diagram: midClock(
+            arcs: [
+              ClockArc(fromMinute: startMin, toMinute: 60, mark: worked),
+            ],
+            notes: [
+              ClockNote('$toNextHour min to $nextHourTime'),
+              const ClockNote('? more', mark: asking),
+            ],
+          ),
+        ),
+      WalkthroughStep(
+        prompt: rest > 0
+            ? 'So what time is it $rest minutes after $nextHourTime?'
+            : 'So what time is it $deltaMin minutes after $mid?',
+        answer: correct,
+        distractors: distractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: midClock(
+          arcs: [
+            ClockArc(fromMinute: startMin, toMinute: 60, mark: worked),
+            if (rest > 0) ClockArc(fromMinute: 60, toMinute: sumMin),
+          ],
+          notes: [
+            ClockNote('$toNextHour min to $nextHourTime'),
+            if (rest > 0) ClockNote('$rest more'),
+          ],
+        ),
+      ),
+    ],
+  ];
   return GeneratedQuestion(
     conceptId: 'elapsed_time',
     prompt:
@@ -656,12 +908,7 @@ GeneratedQuestion elapsedTime(Random rand) {
         '$deltaMin minutes?',
     diagram: ClockSpec(hour: startHour, minute: startMin),
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, [
-      _formatClockTime(endHour, (endMin - 5 + 60) % 60),
-      _formatClockTime(endHour, (endMin + 5) % 60),
-      _formatClockTime((endHour % 12) + 1, endMin),
-      _formatClockTime(endHour == 1 ? 12 : endHour - 1, endMin),
-    ]),
+    distractors: distractors,
     explanation: [
       _elapsedExplanation(
         startHour,
@@ -672,6 +919,7 @@ GeneratedQuestion elapsedTime(Random rand) {
       ),
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

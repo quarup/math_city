@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 import 'package:math_city/presentation/widgets/speech.dart';
 
 /// Renders a [LengthBarsSpec] as a stack of horizontal bars whose widths
@@ -70,15 +71,22 @@ class LengthBars extends StatelessWidget {
                     width: width,
                     height: barHeight,
                     decoration: BoxDecoration(
-                      color: fill,
-                      border: Border.all(color: edge, width: 1.2),
+                      color: switch (bar.mark) {
+                        DiagramMark.none => fill,
+                        DiagramMark.asking => kStepAskingSoft,
+                        DiagramMark.worked => kStepWorkedSoft,
+                      },
+                      border: Border.all(
+                        color: markStroke(bar.mark) ?? edge,
+                        width: bar.mark == DiagramMark.none ? 1.2 : 3,
+                      ),
                     ),
                   ),
                   Padding(
                     padding: const EdgeInsets.only(left: 6),
                     child: SpokenLabel(
                       '${bar.length} ${spec.unit}',
-                      style: valueStyle,
+                      style: _valueStyleFor(bar, valueStyle),
                     ),
                   ),
                 ],
@@ -86,13 +94,27 @@ class LengthBars extends StatelessWidget {
             ),
           );
         }
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: rows,
+        // Long names and values can leave no room for even a short bar
+        // (a small phone at a large text size): shrink the whole picture
+        // then, rather than overflow.
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: rows,
+          ),
         );
       },
     );
+  }
+
+  /// A marked bar's value is written in its mark's color, bold.
+  TextStyle _valueStyleFor(LengthBar bar, TextStyle base) {
+    final ink = markInk(bar.mark);
+    return ink == null
+        ? base
+        : base.copyWith(color: ink, fontWeight: FontWeight.bold);
   }
 
   double _maxValueTextWidth(BuildContext context, TextStyle style) {
@@ -100,7 +122,10 @@ class LengthBars extends StatelessWidget {
     var maxWidth = 0.0;
     for (final b in spec.bars) {
       final tp = TextPainter(
-        text: TextSpan(text: '${b.length} ${spec.unit}', style: style),
+        text: TextSpan(
+          text: '${b.length} ${spec.unit}',
+          style: _valueStyleFor(b, style),
+        ),
         textDirection: dir,
         maxLines: 1,
       )..layout();

@@ -336,11 +336,56 @@ class ClockSpec extends DiagramSpec {
   const ClockSpec({
     required this.hour,
     required this.minute,
+    this.hourHandMark = DiagramMark.none,
+    this.minuteHandMark = DiagramMark.none,
+    this.arcs = const [],
+    this.notes = const [],
   }) : assert(hour >= 1 && hour <= 12, 'hour must be 1–12'),
        assert(minute >= 0 && minute < 60, 'minute must be 0–59');
 
   final int hour;
   final int minute;
+
+  /// Walk-through state of the hour hand. [DiagramMark.asking] draws it
+  /// orange; [DiagramMark.worked] draws it green and rings the numeral
+  /// [hour] (the hour the kid read off).
+  final DiagramMark hourHandMark;
+
+  /// Walk-through state of the minute hand (orange or green).
+  final DiagramMark minuteHandMark;
+
+  /// Walk-through only: stretches of the rim the minute hand sweeps,
+  /// drawn over it (the minutes being counted, the jump being added).
+  final List<ClockArc> arcs;
+
+  /// Walk-through only: what has been read off so far, written in a row
+  /// under the face (`hour 7`, `minutes ?`).
+  final List<ClockNote> notes;
+}
+
+/// A stretch of a clock's rim from [fromMinute] clockwise to [toMinute],
+/// in minutes past 12. [toMinute] may pass 60 (45 → 70 crosses the 12).
+/// Only drawn in walk-throughs.
+class ClockArc {
+  const ClockArc({
+    required this.fromMinute,
+    required this.toMinute,
+    this.mark = DiagramMark.asking,
+  }) : assert(toMinute >= fromMinute, 'an arc runs clockwise');
+
+  final int fromMinute;
+  final int toMinute;
+  final DiagramMark mark;
+}
+
+/// A short label under a clock face during a walk-through, in its
+/// [mark]'s color: the value an earlier step found, or the one being
+/// asked for (write its unknown as `?`).
+class ClockNote {
+  const ClockNote(this.text, {this.mark = DiagramMark.worked});
+
+  final String text;
+  final DiagramMark mark;
 }
 
 /// A single labelled point on a coordinate plane.
@@ -816,6 +861,8 @@ class RulerSpec extends DiagramSpec {
     required this.markedLength,
     required this.unitLabel,
     this.subdivisions = 1,
+    this.marks = const [],
+    this.barMark = DiagramMark.none,
   }) : assert(totalLength > 0, 'totalLength must be > 0'),
        assert(subdivisions >= 1, 'subdivisions must be >= 1'),
        assert(markedLength >= 1, 'markedLength must be >= 1'),
@@ -837,6 +884,28 @@ class RulerSpec extends DiagramSpec {
   /// `1` for whole-unit ticks only. `2` adds half ticks; `4` adds
   /// quarter ticks.
   final int subdivisions;
+
+  /// Walk-through only: places along the ruler a step points at (where
+  /// the bar starts, where it ends).
+  final List<RulerMark> marks;
+
+  /// Walk-through state of the object bar. [DiagramMark.asking] outlines
+  /// each of its unit blocks in orange (count them); [DiagramMark.worked]
+  /// outlines them in green.
+  final DiagramMark barMark;
+}
+
+/// A place on a [RulerSpec] picked out during a walk-through: a line
+/// dropped from the bar onto the ruler at [position] (in units of
+/// `1/subdivisions`, like [RulerSpec.markedLength]). [DiagramMark.asking]
+/// draws it dashed in orange; [DiagramMark.worked] draws it green and, on
+/// a whole-unit tick, writes that tick's number in green.
+class RulerMark {
+  const RulerMark({required this.position, this.mark = DiagramMark.asking})
+    : assert(position >= 0, 'position must be >= 0');
+
+  final int position;
+  final DiagramMark mark;
 }
 
 /// A picture graph (a.k.a. pictograph): one row per category, with a
@@ -1640,14 +1709,22 @@ class PolygonSpec extends DiagramSpec {
 
 /// One row in a [LengthBarsSpec] — a labelled object with a measured length.
 class LengthBar {
-  const LengthBar({required this.label, required this.length})
-    : assert(length >= 1, 'length must be >= 1');
+  const LengthBar({
+    required this.label,
+    required this.length,
+    this.mark = DiagramMark.none,
+  }) : assert(length >= 1, 'length must be >= 1');
 
   /// The object name (e.g. "the pencil", "rope A").
   final String label;
 
   /// The measured length in the chosen unit (positive integer).
   final int length;
+
+  /// Walk-through state. [DiagramMark.asking] draws the bar and its value
+  /// in orange (the lengths being compared); [DiagramMark.worked] draws
+  /// them in green (the one the kid picked out).
+  final DiagramMark mark;
 }
 
 /// A stack of horizontal bars whose widths are proportional to the

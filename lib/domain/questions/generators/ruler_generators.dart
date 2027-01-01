@@ -33,6 +33,38 @@ GeneratedQuestion measureWithRulerCm(Random rand) {
       misconception: length + 1,
     ),
     explanation: ['The bar reaches the $length-cm tick → $length cm.'],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Which number is under the start of the bar?',
+        answer: '0',
+        distractors: stepDistractors([1, length], answer: 0),
+        diagram: RulerSpec(
+          totalLength: totalLength,
+          markedLength: length,
+          unitLabel: 'cm',
+          marks: const [RulerMark(position: 0)],
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The bar starts at 0 and ends at the orange line. '
+            'How many cm long is it?',
+        answer: '$length',
+        distractors: stepDistractors(
+          [length + 1, length - 1],
+          answer: length,
+        ),
+        diagram: RulerSpec(
+          totalLength: totalLength,
+          markedLength: length,
+          unitLabel: 'cm',
+          marks: [
+            const RulerMark(position: 0, mark: DiagramMark.worked),
+            RulerMark(position: length),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
