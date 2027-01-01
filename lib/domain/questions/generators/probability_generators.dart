@@ -179,13 +179,20 @@ GeneratedQuestion probabilitySimpleEvent(Random rand) {
       WalkthroughStep(
         prompt: 'Write $a/$total in simplest form.',
         answer: correct,
-        // Shrank only the top, shrank only the bottom, or counted the
-        // other color.
+        // Shrank only the top, shrank only the bottom (never offered
+        // when that makes a fraction of 1 or more), counted the other
+        // color, or slipped by one.
         distractors: {
-          '${reduced.numerator}/$total',
-          '$a/${reduced.denominator}',
-          Fraction(b, total).reduce().toCanonical(),
-        }.where((d) => d != correct).toList(),
+          for (final f in [
+            Fraction(reduced.numerator, total),
+            if (a < reduced.denominator) Fraction(a, reduced.denominator),
+            Fraction(b, total).reduce(),
+            if (reduced.numerator + 1 < reduced.denominator)
+              Fraction(reduced.numerator + 1, reduced.denominator).reduce(),
+            Fraction(reduced.numerator, reduced.denominator + 1).reduce(),
+          ])
+            if (!f.equalsByValue(reduced)) '${f.numerator}/${f.denominator}',
+        }.take(3).toList(),
         answerFormat: AnswerFormat.fraction,
         diagram: useSpinner
             ? SpinnerSpec(

@@ -99,6 +99,29 @@ List<String> _distinctStrings(String correct, List<String> candidates) {
   return out;
 }
 
+/// Wrong choices for "write n/d in simplest form": shrank only the top,
+/// shrank only the bottom, simplified the other part of the group, or
+/// slipped by one. None equals n/d in value.
+List<String> _simplifySlips(int n, int d) {
+  final reduced = Fraction(n, d).reduce();
+  final rn = reduced.numerator;
+  final rd = reduced.denominator;
+  final out = <String>[];
+  for (final f in [
+    Fraction(rn, d),
+    if (n < rd) Fraction(n, rd),
+    Fraction(d - n, d).reduce(),
+    if (rn + 1 < rd) Fraction(rn + 1, rd).reduce(),
+    Fraction(rn, rd + 1).reduce(),
+  ]) {
+    final s = '${f.numerator}/${f.denominator}';
+    if (out.length < 3 && !f.equalsByValue(reduced) && !out.contains(s)) {
+      out.add(s);
+    }
+  }
+  return out;
+}
+
 /// Build a 2×2 count matrix with all 4 cells distinct in [3, 20] so
 /// wrong-cell distractors don't accidentally match the answer.
 List<List<int>> _buildCounts(Random rand) {
@@ -177,16 +200,21 @@ GeneratedQuestion twoWayTableConstruct(Random rand) {
     steps: [
       WalkthroughStep(
         prompt: 'Which row is for the ${theme.rowNoun(r)}?',
-        answer: theme.rowLabels[r],
-        distractors: [theme.rowLabels[1 - r], 'Total'],
+        // "The … row" keeps every choice on a line of its own: bare
+        // labels ("Grade 5") go to the narrow two-column grid and clip.
+        answer: 'The ${theme.rowLabels[r]} row',
+        distractors: ['The ${theme.rowLabels[1 - r]} row', 'The Total row'],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: table(colMarks: const {-1: DiagramMark.asking}),
       ),
       WalkthroughStep(
         prompt: 'Which column is for those who $colPhrase?',
-        answer: theme.colLabels[c],
-        distractors: [theme.colLabels[1 - c], 'Total'],
+        answer: 'The "${theme.colLabels[c]}" column',
+        distractors: [
+          'The "${theme.colLabels[1 - c]}" column',
+          'The "Total" column',
+        ],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: table(
@@ -313,7 +341,7 @@ GeneratedQuestion twoWayRelativeFrequency(Random rand) {
       ),
       WalkthroughStep(
         prompt: byRow
-            ? 'How many of the ${theme.rowNoun(r)} $colPhrase?'
+            ? 'How many of them $colPhrase?'
             : 'How many of them are '
                   '${rowLabelLower.startsWith('grade') ? 'in ' : ''}'
                   '$rowLabelLower?',
@@ -332,7 +360,7 @@ GeneratedQuestion twoWayRelativeFrequency(Random rand) {
         WalkthroughStep(
           prompt: 'Write $numerator/$denominator in simplest form.',
           answer: correct,
-          distractors: _distinctStrings(correct, candidates),
+          distractors: _simplifySlips(numerator, denominator),
           answerFormat: AnswerFormat.fraction,
           diagram: table(
             cellMarks: [
