@@ -743,7 +743,7 @@ Each phase ends with something demonstrable. We do **not** start a phase until t
 - **One level deep.** A missed step shows that step's answer and carries on; it never opens a walk-through of its own. A missed step that names an earlier concept counts against that concept.
 - **Fading.** After the last step the same question comes back with no help. The next question in the block is a fresh one with no steps.
 - **When it triggers.**
-  - *Brand new concept:* the first question is walked through before the kid attempts it. Exception: concepts below the grade the account was created with (they start comfortable or mastered) get no automatic walk-through.
+  - *Brand new concept:* the first question is walked through before the kid attempts it. No extra intro card: the wheel's existing NEW celebration is the announcement, and the walk-through opens straight after it. Exception: concepts below the grade the account was created with (they start comfortable or mastered) get no automatic walk-through.
   - *Miss with little track record in the current input mode* (fewer than about 3 first-try correct answers; covers typing just having unlocked): walk-through at once.
   - *Miss with a good track record:* one more try at the same question; a second miss starts the walk-through. This also covers a kid who has forgotten.
   - *Miss on the unassisted redo:* show the answer with the worked steps and move on.
@@ -756,6 +756,7 @@ Each phase ends with something demonstrable. We do **not** start a phase until t
 **Tasks:**
 - [x] Agree the rules (above)
 - [x] Web prototype of three pilots of different shapes: `fraction_a_over_b` (typing mix-up, two-box fraction), `slope_from_two_points` (multi-step, multiple choice), one two-digit regrouping addition (written algorithm)
+- [ ] Rework the regrouping steps (user, 2027-01-01): they feel awkward. The one-digit sum is the easy part; the hard part is what to do with the carry, and the current step 2 ("which digit stays?") doesn't teach it. Left for later
 - [ ] Play the prototype with the kids; record what to change here. Watch for: is five steps too many for slope, do they read the reveal lines, does the unassisted redo feel like a reward or a chore
 - [ ] Domain: `steps` on `GeneratedQuestion`; trigger and pay rules as pure functions in `lib/domain/` with unit tests
 - [ ] Data: a per-concept count of first-try correct answers in the current input mode (today only a lifetime correct count is stored) as an additive column; no wipe
