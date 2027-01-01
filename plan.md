@@ -756,7 +756,7 @@ Each phase ends with something demonstrable. We do **not** start a phase until t
 **Tasks:**
 - [x] Agree the rules (above)
 - [x] Web prototype of three pilots of different shapes: `fraction_a_over_b` (typing mix-up, two-box fraction), `slope_from_two_points` (multi-step, multiple choice), one two-digit regrouping addition (written algorithm)
-- [ ] Rework the regrouping steps (user, 2027-01-01): they feel awkward. The one-digit sum is the easy part; the hard part is what to do with the carry, and the current step 2 ("which digit stays?") doesn't teach it. Left for later
+- [x] Rework the regrouping steps (user, 2027-01-01): asking "6 + 8 = ?" under the sum showed the numbers twice and made the kid look back and forth. Prototype now has the kid **write on the sum itself**, as in a notebook: the ones column lights up with two boxes (the carry above the tens, the digit under the ones), then the tens column with one. No list of reveal lines under it. General rule to carry into the app: where the diagram is the working (column arithmetic, the fraction's two boxes), steps are answered in place on it, not in a separate field
 - [ ] Play the prototype with the kids; record what to change here. Watch for: is five steps too many for slope, do they read the reveal lines, does the unassisted redo feel like a reward or a chore
 - [ ] Domain: `steps` on `GeneratedQuestion`; trigger and pay rules as pure functions in `lib/domain/` with unit tests
 - [ ] Data: a per-concept count of first-try correct answers in the current input mode (today only a lifetime correct count is stored) as an additive column; no wipe
