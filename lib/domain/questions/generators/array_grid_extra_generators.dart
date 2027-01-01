@@ -994,6 +994,80 @@ GeneratedQuestion approximateIrrational(Random rand) {
   final lo = floor;
   final hi = floor + 1;
   final correct = '$lo and $hi';
+  // Walk-through: trap n between two square numbers, then take their roots.
+  final below = lo * lo;
+  final above = hi * hi;
+  final trapped = WorkLine('$below < $n < $above', mark: DiagramMark.worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'What is the biggest square number below $n?',
+      answer: '$below',
+      distractors: stepDistractors([
+        above,
+        lo,
+        (lo - 1) * (lo - 1),
+      ], answer: below),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine('√$n'),
+          WorkLine('? < $n', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'What is the smallest square number above $n?',
+      answer: '$above',
+      distractors: stepDistractors([
+        below,
+        (hi + 1) * (hi + 1),
+        n + 1,
+      ], answer: above),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine('√$n'),
+          WorkLine('$below < $n < ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Which integer times itself makes $below?',
+      answer: '$lo',
+      distractors: stepDistractors([hi, below ~/ 2, lo - 1], answer: lo),
+      entry: StepEntry.choices,
+      practices: 'sqrt_perfect_squares',
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine('√$n'),
+          trapped,
+          WorkLine('√$below = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          'The root of $above is $hi. The root of $n is between which '
+          'integers?',
+      answer: correct,
+      distractors: [
+        '${lo - 1} and $lo',
+        '$hi and ${hi + 1}',
+        // The squares, not their roots. Worded out so the choices stack:
+        // two by two is too narrow for '4 and 5' beside its speaker.
+        'between $below and $above',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          trapped,
+          WorkLine('√$below = $lo', mark: DiagramMark.worked),
+          WorkLine('? < √$n < ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'approximate_irrational',
     prompt: 'Between which two consecutive integers does √$n lie?',
@@ -1003,6 +1077,7 @@ GeneratedQuestion approximateIrrational(Random rand) {
       '$hi and ${hi + 1}',
       '$lo and ${hi + 1}',
     ]),
+    steps: steps,
     explanation: [
       '$lo² = ${lo * lo}, $hi² = ${hi * hi}.',
       '${lo * lo} < $n < ${hi * hi}, so $lo < √$n < $hi.',

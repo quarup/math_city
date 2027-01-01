@@ -853,12 +853,77 @@ GeneratedQuestion inferenceFromSample(Random rand) {
   final mult = rand.nextInt(4) + 2; // 2..5
   final population = sampleSize * mult;
   final correct = inSample * mult;
+  final prompt =
+      'In a random sample of $sampleSize students at a school, '
+      '$inSample reported they ride the bus. About how many of the '
+      '$population students at the school ride the bus?';
+  // Walk-through: how many samples fit in the school, what that does to the
+  // riders, then the multiplication.
+  final students = WorkLine(
+    'Students: $sampleSize × $mult = $population',
+    mark: DiagramMark.worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: 'How many times as big as the sample is the whole school?',
+      answer: '$mult',
+      distractors: stepDistractors([
+        population - sampleSize,
+        mult + 1,
+        mult - 1,
+      ], answer: mult),
+      diagram: WorkBoardSpec(
+        story: prompt,
+        storyHighlights: ['$sampleSize', '$population'],
+        lines: [
+          WorkLine(
+            'Students: $sampleSize × ? = $population',
+            mark: DiagramMark.asking,
+          ),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Expect the same share of riders. How do you scale up $inSample?',
+      answer: '$inSample × $mult',
+      distractors: [
+        '$inSample + $mult',
+        '$inSample + ${population - sampleSize}',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: prompt,
+        storyHighlights: ['$inSample reported they ride the bus'],
+        lines: [
+          students,
+          const WorkLine('Bus riders: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'About how many students at the school ride the bus?',
+      answer: '$correct',
+      distractors: stepDistractors([
+        inSample,
+        inSample + population - sampleSize,
+        correct + 10,
+      ], answer: correct),
+      diagram: WorkBoardSpec(
+        story: prompt,
+        lines: [
+          students,
+          WorkLine(
+            'Bus riders: $inSample × $mult = ?',
+            mark: DiagramMark.asking,
+          ),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'inference_from_sample',
-    prompt:
-        'In a random sample of $sampleSize students at a school, '
-        '$inSample reported they ride the bus. About how many of the '
-        '$population students at the school ride the bus?',
+    prompt: prompt,
     correctAnswer: '$correct',
     distractors: integerDistractorsWith(
       correct,
@@ -866,6 +931,7 @@ GeneratedQuestion inferenceFromSample(Random rand) {
       // Misconception: used the sample count as-is.
       misconception: inSample,
     ),
+    steps: steps,
     explanation: [
       'Proportion in sample: $inSample / $sampleSize.',
       'Scale up: $inSample × $mult = $correct.',

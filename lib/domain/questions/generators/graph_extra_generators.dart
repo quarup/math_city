@@ -428,12 +428,58 @@ GeneratedQuestion simulateCompound(Random rand) {
   final trials = [50, 100][rand.nextInt(2)];
   final happened = rand.nextInt((trials * 4) ~/ 10 - 5) + 5; // 5..(0.4·trials)
   final correct = '$happened/$trials';
+  final prompt =
+      'In a simulation, two coins were flipped $trials times. '
+      'Both came up heads $happened times. Based on this simulation, '
+      'what is the experimental probability of getting two heads?';
+  // Walk-through: find all the tries, then the successful ones, then put
+  // one over the other.
+  final tries = WorkLine('All tries: $trials', mark: DiagramMark.worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'How many times were the two coins flipped in all?',
+      answer: '$trials',
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        story: prompt,
+        lines: const [WorkLine('All tries: ?', mark: DiagramMark.asking)],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'How many of those tries gave two heads?',
+      answer: '$happened',
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        story: prompt,
+        lines: [
+          tries,
+          const WorkLine('Two heads: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Two heads out of all the tries. What is the probability?',
+      answer: correct,
+      distractors: [
+        '$trials/$happened',
+        '$happened/${trials - happened}',
+        '${trials - happened}/$trials',
+      ],
+      answerFormat: AnswerFormat.fraction,
+      // Both numbers are on the board; without the story they stay large
+      // above the keypad.
+      diagram: WorkBoardSpec(
+        lines: [
+          tries,
+          WorkLine('Two heads: $happened', mark: DiagramMark.worked),
+          const WorkLine('Probability: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'simulate_compound',
-    prompt:
-        'In a simulation, two coins were flipped $trials times. '
-        'Both came up heads $happened times. Based on this simulation, '
-        'what is the experimental probability of getting two heads?',
+    prompt: prompt,
     correctAnswer: correct,
     distractors: _distinctStrings(correct, [
       '$trials/$happened', // flipped
@@ -442,6 +488,7 @@ GeneratedQuestion simulateCompound(Random rand) {
       '${happened - 1}/$trials',
       '${trials - happened}/$trials', // P(not both heads)
     ]),
+    steps: steps,
     explanation: [
       'Experimental P = successes / trials = $happened / $trials.',
     ],

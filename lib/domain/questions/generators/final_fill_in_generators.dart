@@ -196,15 +196,78 @@ GeneratedQuestion volumeComposite(Random rand) {
   final v1 = l1 * w1 * h1;
   final v2 = l2 * w2 * h2;
   final total = v1 + v2;
+  // "measures … units" — attaching "cubic units" to the dimensions
+  // ("is 4 × 5 × 2 cubic units") was a units error; the volume is cubic,
+  // the edge lengths aren't.
+  final prompt =
+      'A composite figure is made of two rectangular prisms. The first '
+      'measures $l1 × $w1 × $h1 units. The second measures '
+      '$l2 × $w2 × $h2 units. What is the total volume in cubic units?';
+
+  // Walk-through: each prism as one layer, then all its layers; then the
+  // two volumes together.
+  List<WalkthroughStep> prism(
+    String which,
+    int l,
+    int w,
+    int h,
+    List<WorkLine> done,
+  ) {
+    final lit = ['The $which measures $l × $w × $h units'];
+    final layer = l * w;
+    return [
+      WalkthroughStep(
+        prompt:
+            '${which == 'first' ? 'First' : 'Second'} prism: '
+            'how many unit cubes are in one $l by $w layer?',
+        answer: '$layer',
+        distractors: stepDistractors([l + w, layer + w], answer: layer),
+        diagram: WorkBoardSpec(
+          story: prompt,
+          storyHighlights: lit,
+          lines: [
+            ...done,
+            WorkLine('$l × $w = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'It is $h layers tall. What is the volume of the $which prism?',
+        answer: '${layer * h}',
+        distractors: stepDistractors([layer + h, layer], answer: layer * h),
+        diagram: WorkBoardSpec(
+          story: prompt,
+          storyHighlights: lit,
+          lines: [
+            ...done,
+            WorkLine('$l × $w = $layer', mark: DiagramMark.worked),
+            WorkLine('$layer × $h = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  final first = WorkLine('First prism: $v1', mark: DiagramMark.worked);
+  final steps = [
+    ...prism('first', l1, w1, h1, const []),
+    ...prism('second', l2, w2, h2, [first]),
+    WalkthroughStep(
+      prompt: 'Put the two prisms together. What is the total volume?',
+      answer: '$total',
+      distractors: stepDistractors([v1, v2, total + 10], answer: total),
+      diagram: WorkBoardSpec(
+        lines: [
+          first,
+          WorkLine('Second prism: $v2', mark: DiagramMark.worked),
+          WorkLine('$v1 + $v2 = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'volume_composite',
-    // "measures … units" — attaching "cubic units" to the dimensions
-    // ("is 4 × 5 × 2 cubic units") was a units error; the volume is
-    // cubic, the edge lengths aren't.
-    prompt:
-        'A composite figure is made of two rectangular prisms. The first '
-        'measures $l1 × $w1 × $h1 units. The second measures '
-        '$l2 × $w2 × $h2 units. What is the total volume in cubic units?',
+    prompt: prompt,
     correctAnswer: '$total',
     distractors: integerDistractorsWith(
       total,
@@ -212,6 +275,7 @@ GeneratedQuestion volumeComposite(Random rand) {
       // Misconception: kid computed just one of the two prisms.
       misconception: v1,
     ),
+    steps: steps,
     explanation: [
       'Prism 1: $l1 × $w1 × $h1 = $v1.',
       'Prism 2: $l2 × $w2 × $h2 = $v2.',
