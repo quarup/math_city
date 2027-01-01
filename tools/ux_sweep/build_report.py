@@ -35,6 +35,7 @@ HARD_FAIL = {
     "failed": "harness could not complete the probe",
     "correct_answer_rejected": "canonical answer graded WRONG",
     "distractor_accepted": "distractor graded CORRECT",
+    "walkthrough_broken": "the walk-through could not be played to the end",
 }
 
 
@@ -131,6 +132,22 @@ def validate(
         for key in ("mcShot", "keypadShot", "wrongShot")
         if r.get(key) and not (root / r[key]).exists()
     ]
+    for i, r in probes.items():
+        walk = r.get("walk") or {}
+        for shot in [s["shot"] for s in walk.get("shots", [])] + [
+            walk.get(k) for k in ("ghostShot", "redoShot")
+        ]:
+            if shot and not (root / shot).exists():
+                missing_shots.append(f"{i}:{shot}")
+
+    # 6. A concept whose question has steps but whose walk-through was
+    #    never played (probed with an older uxctl, or the pass died).
+    unwalked = [i for i, r in probes.items() if r.get("steps") and not r.get("walk")]
+    if unwalked:
+        problems.append(
+            f"{len(unwalked)} concepts have steps but no walk-through was "
+            f"played: {', '.join(unwalked[:10])}"
+        )
     if missing_shots:
         problems.append(
             f"{len(missing_shots)} referenced screenshots are missing: "
@@ -377,6 +394,14 @@ def main() -> int:
                 )
             if r.get("replayStable") is False:
                 note_bits.append("**seed replay was not stable**")
+            if r.get("walkthroughDefects"):
+                note_bits.append(
+                    "**walk-through defects:** "
+                    + md_escape("; ".join(r["walkthroughDefects"]))[:300]
+                )
+            walk = r.get("walk") or {}
+            if walk.get("error"):
+                note_bits.append(f"**walk-through:** `{md_escape(walk['error'])}`")
             if n.get("notes"):
                 note_bits.append(md_escape(n["notes"]))
             if not note_bits:
@@ -386,9 +411,36 @@ def main() -> int:
                 f"| {icon} | **{md_escape(r['name'])}**<br>`{r['id']}`<br>"
                 f"G{r.get('grade', '?')}"
                 f"{' · ' + r['diagram'] if r.get('diagram') else ''}"
-                f"{' · dataset' if r.get('datasetPool') else ''} "
+                f"{' · dataset' if r.get('datasetPool') else ''}"
+                f"{' · ' + str(len(r['steps'])) + ' steps' if r.get('steps') else ''} "
                 f"| {' | '.join(cells)} | {' · '.join(note_bits)} |"
             )
+            # The walk-through, one strip under the concept's row: every
+            # step, the ghost after a missed first step, and the redo.
+            if walk.get("shots"):
+                strip = [
+                    f'<img src="{s["shot"]}" width="150" '
+                    f'title="step {s["step"]} ({s["band"]}, {s["entry"]}): '
+                    f'{md_escape(s["prompt"] or "")}">'
+                    for s in walk["shots"]
+                ]
+                if walk.get("ghostShot"):
+                    strip.insert(
+                        1,
+                        f'<img src="{walk["ghostShot"]}" width="150" '
+                        'title="step 1 missed: the ghost answer">',
+                    )
+                if walk.get("redoShot"):
+                    strip.append(
+                        f'<img src="{walk["redoShot"]}" width="150" '
+                        'title="the question back, unassisted">'
+                    )
+                # The strip sits in the first screenshot column; the rest
+                # of the row's cells stay empty.
+                out.append(
+                    f"| | _walk-through_ | {' '.join(strip)} |"
+                    + " |" * (len(shot_cols) + 1)
+                )
         out.append("")
 
     (root / "report.md").write_text("\n".join(out) + "\n")

@@ -51,6 +51,28 @@ answer and the outcome, and in debug mode no coins are paid and no
 block is running. Same seed → same question → same distractor → the same
 red screen (verified on device: only the status-bar clock differed).
 
+**Concepts with a walk-through get a fourth pass** (plan.md Phase 15).
+When `/open` reports `steps`, `uxctl` reopens the same seed on the
+`intro` track (the walk-through opens before any attempt) and plays it
+through the new `/step` endpoint: `<id>__stepN.png` for every step,
+`<id>__ghost.png` for step 1 answered wrong (the ghost answer to copy),
+`<id>__redo.png` for the problem handed back, and `<id>__stepN_keypad.png`
+where a step looks different in a typing block. The generator's own
+consistency check comes back as `walkthroughDefects` (the last step must
+answer the question). When reviewing, look at each step as a kid would:
+is the prompt one short question, does the diagram point at what it asks
+about (orange) and keep what was worked out (green), and can the answer
+be read off what is on screen? The red screen of such a concept is what
+shows only after a *failed* walk-through; debug opens without a track
+keep it, so the `wrong` shot is still taken.
+
+**Running against an iOS simulator** (when the Android build is not
+available): start the app with `flutter run -d <sim-udid>
+--dart-define=DEBUG_HARNESS_PORT=<port>` (the simulator shares the Mac's
+loopback, so pick a free port; 8081 may be taken) and export
+`UX_SWEEP_PLATFORM=ios UX_SWEEP_PORT=<port> UX_SWEEP_SIM=<sim-udid>`.
+No `adb forward`; screenshots come from `xcrun simctl io`.
+
 **Concepts that force multiple choice get no second screenshot.** A
 question with `multipleChoiceOnly`, or a text-shaped answer format
 (`string`, `commaList`), renders the MC screen even at the comfortable
@@ -308,6 +330,7 @@ automatically — you don't need to spot them:
 | `correct_answer_rejected` | the app graded its own canonical answer WRONG |
 | `distractor_accepted` | a distractor was graded CORRECT |
 | `failed` | the screen never rendered — see `error` |
+| `walkthrough_broken` | a walk-through step rejected its own answer, took a wrong one, or never reached the redo — see `walk.error` |
 
 `renderErrors` (overflows, build exceptions) and `replayStable: false`
 (the seed didn't reproduce the question) are flagged the same way.
