@@ -642,6 +642,13 @@ class HistogramSpec extends DiagramSpec {
     required this.binWidth,
     required this.scale,
     required this.maxY,
+    this.binMarks = const [],
+    this.binNotes = const [],
+    this.guideBins = const [],
+    this.markedEdges = const [],
+    this.edgeMark = DiagramMark.none,
+    this.markedLevels = const [],
+    this.levelMark = DiagramMark.none,
   }) : assert(counts.length >= 2, 'need at least 2 bins'),
        assert(binWidth > 0, 'binWidth must be > 0'),
        assert(scale > 0, 'scale must be > 0'),
@@ -666,6 +673,29 @@ class HistogramSpec extends DiagramSpec {
 
   /// Top of the y-axis, a multiple of [scale].
   final int maxY;
+
+  /// Walk-through state per bin (aligned with [counts]; empty = all
+  /// [DiagramMark.none]). Same meaning as [BarChartSpec.barMarks].
+  final List<DiagramMark> binMarks;
+
+  /// Walk-through text above each bin's bar (aligned with [counts]; an
+  /// empty string or a missing entry draws nothing). Same meaning as
+  /// [BarChartSpec.barNotes].
+  final List<String> binNotes;
+
+  /// Indices of bins with a dashed level line from the top of the bar
+  /// across to the y-axis, in the bin's mark color.
+  final List<int> guideBins;
+
+  /// Bin-boundary values on the x-axis (`80`, `90`) whose labels are drawn
+  /// in [edgeMark]'s color. Empty for none.
+  final List<int> markedEdges;
+  final DiagramMark edgeMark;
+
+  /// y-axis values whose tick labels are drawn in [levelMark]'s color (the
+  /// two numbers a bar's top sits between). Empty for none.
+  final List<int> markedLevels;
+  final DiagramMark levelMark;
 }
 
 /// A dot plot (a.k.a. line plot) — a horizontal axis from [minX] to [maxX]
@@ -802,6 +832,11 @@ class BarChartSpec extends DiagramSpec {
     required this.values,
     required this.scale,
     required this.maxY,
+    this.barMarks = const [],
+    this.barNotes = const [],
+    this.guideBars = const [],
+    this.axisMark = DiagramMark.none,
+    this.axisNote = '',
   }) : assert(labels.length == values.length, 'labels & values must align'),
        assert(labels.length >= 2, 'need at least 2 bars'),
        assert(scale > 0, 'scale must be > 0'),
@@ -825,6 +860,27 @@ class BarChartSpec extends DiagramSpec {
   /// Top of the y-axis; a multiple of [scale]. Should be just above
   /// `values.reduce(max)` so the chart isn't dominated by empty space.
   final int maxY;
+
+  /// Walk-through state per bar (aligned with [labels]; empty = all
+  /// [DiagramMark.none]). An asking bar is orange, a worked bar green.
+  final List<DiagramMark> barMarks;
+
+  /// Walk-through text above each bar (aligned with [labels]; an empty
+  /// string or a missing entry draws nothing): `?` on the bar being read,
+  /// the value the kid read on a worked bar. Drawn in the bar's mark color.
+  final List<String> barNotes;
+
+  /// Indices of bars with a dashed level line from the top of the bar
+  /// across to the y-axis, in the bar's mark color: "follow the top
+  /// across to the numbers".
+  final List<int> guideBars;
+
+  /// Walk-through state of the y-axis numbers: orange while a step asks
+  /// what they count by, green once the kid has said.
+  final DiagramMark axisMark;
+
+  /// Short text above the y-axis in [axisMark]'s color, e.g. `by 5s`.
+  final String axisNote;
 }
 
 /// A semicircular protractor with one ray fixed along the 0°-180° base
@@ -942,6 +998,11 @@ class PictureGraphSpec extends DiagramSpec {
     required this.values,
     required this.icons,
     this.scale = 1,
+    this.rowMarks = const [],
+    this.rowNotes = const [],
+    this.keyMark = DiagramMark.none,
+    this.footer = '',
+    this.footerMark = DiagramMark.none,
   }) : assert(rowLabels.length == values.length, 'rows and values align'),
        assert(rowLabels.length == icons.length, 'rows and icons align'),
        assert(rowLabels.length >= 2, 'need at least 2 rows'),
@@ -965,6 +1026,26 @@ class PictureGraphSpec extends DiagramSpec {
   /// "1 icon = $scale units". 1 for unscaled picture graphs (the K-G2
   /// case); >1 for scaled (G3 — `scaled_picture_graph`).
   final int scale;
+
+  /// Walk-through state per row (aligned with [rowLabels]; empty = all
+  /// [DiagramMark.none]). An asking row is boxed in orange, a worked row
+  /// in green.
+  final List<DiagramMark> rowMarks;
+
+  /// Walk-through text at the end of each row (aligned with [rowLabels];
+  /// an empty string or a missing entry draws nothing): `?` on the row
+  /// being counted, the count on a worked row. When any row has a note the
+  /// graph grows a narrow third column for them.
+  final List<String> rowNotes;
+
+  /// Walk-through state of the "Each picture = N" key under a scaled
+  /// graph.
+  final DiagramMark keyMark;
+
+  /// One line of working under the graph (`7 − 3 = ?`, `4 × 5 = ?`), in
+  /// [footerMark]'s color. Empty draws nothing.
+  final String footer;
+  final DiagramMark footerMark;
 }
 
 /// An infinite line on the coordinate plane, defined by two distinct

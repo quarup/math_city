@@ -131,6 +131,94 @@ GeneratedQuestion histogramReading(Random rand) {
   final scale = maxC <= 6 ? 1 : 2;
   final maxY = _roundUpTo(maxC + 1, scale);
 
+  // Walk-through pictures: the histogram with the bin's two edges marked,
+  // then its bar, then (when the top falls between two gridlines) the two
+  // heights it sits between.
+  HistogramSpec walk({
+    required DiagramMark edges,
+    bool bar = false,
+    List<int> levels = const [],
+  }) => HistogramSpec(
+    title: theme.title,
+    axisLabel: theme.axisLabel,
+    counts: counts,
+    binStart: theme.binStart,
+    binWidth: theme.binWidth,
+    scale: scale,
+    maxY: maxY,
+    markedEdges: [lo, hi],
+    edgeMark: edges,
+    binMarks: [
+      for (var i = 0; i < theme.binCount; i++)
+        bar && i == askedBin ? DiagramMark.asking : DiagramMark.none,
+    ],
+    binNotes: [
+      for (var i = 0; i < theme.binCount; i++) bar && i == askedBin ? '?' : '',
+    ],
+    guideBins: [if (bar) askedBin],
+    markedLevels: levels,
+    levelMark: DiagramMark.worked,
+  );
+  const places = ['1st', '2nd', '3rd', '4th', '5th'];
+  // With the axis counting by 2s an odd count tops out between two lines.
+  final onLine = correct % scale == 0;
+  final below = correct - correct % scale;
+  final above = below + scale;
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: 'Which bar goes from $lo to $hi? Count from the left.',
+      answer: places[askedBin],
+      distractors: [
+        // The bars on either side first: off by one is the likely slip.
+        for (final i in [
+          askedBin - 1,
+          askedBin + 1,
+          askedBin + 2,
+          askedBin - 2,
+        ])
+          if (i >= 0 && i < theme.binCount) places[i],
+      ].take(3).toList(),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: walk(edges: DiagramMark.asking),
+    ),
+    if (onLine)
+      WalkthroughStep(
+        prompt: 'Follow the top of that bar across. What number does it reach?',
+        answer: '$correct',
+        distractors: _distinctIntStrings(correct, otherCounts),
+        diagram: walk(edges: DiagramMark.worked, bar: true),
+      )
+    else ...[
+      WalkthroughStep(
+        prompt:
+            'The top of that bar stops between two numbers. '
+            'What is the lower one?',
+        answer: '$below',
+        distractors: _distinctIntStrings(below, [
+          '$above',
+          '$correct',
+          if (below >= scale) '${below - scale}',
+        ]),
+        diagram: walk(edges: DiagramMark.worked, bar: true),
+      ),
+      WalkthroughStep(
+        prompt: 'What number is halfway between $below and $above?',
+        answer: '$correct',
+        distractors: _distinctIntStrings(correct, [
+          '$below',
+          '$above',
+          ...otherCounts,
+        ]),
+        diagram: walk(
+          edges: DiagramMark.worked,
+          bar: true,
+          levels: [below, above],
+        ),
+      ),
+    ],
+  ];
+
   return GeneratedQuestion(
     conceptId: 'histogram',
     // "at least LO but less than HI" — "between LO and HI" left the
@@ -153,6 +241,7 @@ GeneratedQuestion histogramReading(Random rand) {
       'Find the bar whose left edge is $lo and right edge is $hi.',
       'Read its height: $correct.',
     ],
+    steps: steps,
   );
 }
 

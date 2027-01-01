@@ -2,11 +2,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [HistogramSpec] as a row of adjacent (no-gap) bars with
 /// numeric bin-boundary labels under each tick mark. Unlike `BarChart`
 /// (categorical, gaps between bars), the histogram's continuous x-axis
 /// requires bars to touch and tick labels to fall on bin boundaries.
+///
+/// Walk-through states (plan.md Phase 15), matching `BarChart`: a marked
+/// bin is orange or green with its note above it, a guide bin gets a
+/// dashed level line across to the y-axis, and single numbers on either
+/// axis can be marked (the bin's two edges, the two heights a bar's top
+/// sits between).
 class Histogram extends StatelessWidget {
   const Histogram({
     required this.spec,
@@ -138,7 +145,12 @@ class _HistogramPainter extends CustomPainter {
         Offset(plotRight, y),
         i == 0 ? axisPaint : gridPaint,
       );
-      _drawText(canvas, '$value', Offset(plotLeft - 12, y), tickStyle);
+      _drawText(
+        canvas,
+        '$value',
+        Offset(plotLeft - 12, y),
+        _marked(spec.markedLevels.contains(value), spec.levelMark),
+      );
     }
     // Bold left axis.
     canvas.drawLine(
@@ -153,15 +165,43 @@ class _HistogramPainter extends CustomPainter {
       final left = plotLeft + i * barWidth;
       final right = left + barWidth;
       final top = yFor(c);
+      final mark = i < spec.binMarks.length
+          ? spec.binMarks[i]
+          : DiagramMark.none;
+      final stroke = markStroke(mark);
       if (c > 0) {
         final rect = Rect.fromLTRB(left, top, right, plotBottom);
         canvas
-          ..drawRect(rect, barPaint)
+          ..drawRect(
+            rect,
+            stroke == null ? barPaint : (Paint()..color = stroke),
+          )
           ..drawRect(rect, borderPaint);
+      }
+      if (spec.guideBins.contains(i)) {
+        final paint = Paint()
+          ..color = stroke ?? kStepAsking
+          ..strokeWidth = 2.5;
+        for (var x = plotLeft; x < left; x += 8) {
+          canvas.drawLine(
+            Offset(x, top),
+            Offset(math.min(x + 5, left), top),
+            paint,
+          );
+        }
+      }
+      final note = i < spec.binNotes.length ? spec.binNotes[i] : '';
+      if (note.isNotEmpty) {
+        _drawNote(canvas, note, Offset(left + barWidth / 2, top - 11), mark);
       }
       // Tick boundary + label at the LEFT edge of every bin.
       final binLow = spec.binStart + i * spec.binWidth;
-      _drawText(canvas, '$binLow', Offset(left, plotBottom + 12), tickStyle);
+      _drawText(
+        canvas,
+        '$binLow',
+        Offset(left, plotBottom + 12),
+        _marked(spec.markedEdges.contains(binLow), spec.edgeMark),
+      );
     }
     // Final right-edge tick label (closes the last bin).
     final lastBinHigh = spec.binStart + spec.counts.length * spec.binWidth;
@@ -169,7 +209,7 @@ class _HistogramPainter extends CustomPainter {
       canvas,
       '$lastBinHigh',
       Offset(plotLeft + spec.counts.length * barWidth, plotBottom + 12),
-      tickStyle,
+      _marked(spec.markedEdges.contains(lastBinHigh), spec.edgeMark),
     );
 
     // Axis label below the tick numbers.
@@ -178,6 +218,55 @@ class _HistogramPainter extends CustomPainter {
       spec.axisLabel,
       Offset((plotLeft + plotRight) / 2, plotBottom + 30),
       axisLabelStyle,
+    );
+  }
+
+  /// The tick style, or its walk-through version (bigger, bold, in the
+  /// mark's color) for a number a step points at.
+  TextStyle _marked(bool isMarked, DiagramMark mark) {
+    final ink = markInk(mark);
+    if (!isMarked || ink == null) return tickStyle;
+    return tickStyle.copyWith(
+      color: ink,
+      fontWeight: FontWeight.bold,
+      fontSize: (tickStyle.fontSize ?? 11) + 3,
+    );
+  }
+
+  /// A bin's walk-through note on a soft pill, so a gridline behind it
+  /// doesn't strike it through.
+  void _drawNote(Canvas canvas, String text, Offset centre, DiagramMark mark) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: axisLabelStyle.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.bold,
+          color: markInk(mark),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final pill = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: centre,
+        width: math.max(tp.width + 8, 18),
+        height: tp.height + 2,
+      ),
+      const Radius.circular(5),
+    );
+    canvas.drawRRect(
+      pill,
+      Paint()
+        ..color = mark == DiagramMark.asking
+            ? kStepAskingSoft
+            : (mark == DiagramMark.worked
+                  ? kStepWorkedSoft
+                  : const Color(0xFFFFFFFF)),
+    );
+    tp.paint(
+      canvas,
+      Offset(centre.dx - tp.width / 2, centre.dy - tp.height / 2),
     );
   }
 

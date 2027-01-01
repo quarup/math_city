@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [BarChartSpec] as a vertical bar chart: title up top,
 /// y-axis with gridlines every `scale` units on the left, one coloured
@@ -9,6 +10,11 @@ import 'package:math_city/domain/questions/diagram_spec.dart';
 ///
 /// Sizes itself to fit the available width when the parent constraint is
 /// narrower than the natural size (same approach as `CoordinatePlane`).
+///
+/// Walk-through states (plan.md Phase 15): a marked bar is orange (being
+/// read) or green (read) with its note above it, a guide bar gets a dashed
+/// level line across to the y-axis, and the axis numbers can be marked
+/// while a step asks what they count by.
 class BarChart extends StatelessWidget {
   const BarChart({
     required this.spec,
@@ -135,6 +141,30 @@ class _BarChartPainter extends CustomPainter {
     // labels on the left for each tick.
     final ticks = spec.maxY ~/ spec.scale;
     double yFor(num v) => plotBottom - (v / spec.maxY) * plotHeight;
+    final axisInk = markInk(spec.axisMark);
+    if (spec.axisMark != DiagramMark.none) {
+      // A soft strip behind the numbers, so "the numbers up the side" is
+      // one thing to look at.
+      final strip = RRect.fromRectAndRadius(
+        Rect.fromLTRB(plotLeft - 26, plotTop - 9, plotLeft - 2, plotBottom + 9),
+        const Radius.circular(6),
+      );
+      canvas
+        ..drawRRect(
+          strip,
+          Paint()
+            ..color = spec.axisMark == DiagramMark.asking
+                ? kStepAskingSoft
+                : kStepWorkedSoft,
+        )
+        ..drawRRect(
+          strip,
+          Paint()
+            ..color = markStroke(spec.axisMark)!
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
+    }
     for (var i = 0; i <= ticks; i++) {
       final value = i * spec.scale;
       final y = yFor(value);
@@ -143,7 +173,28 @@ class _BarChartPainter extends CustomPainter {
         Offset(plotRight, y),
         i == 0 ? axisPaint : gridPaint,
       );
-      _drawText(canvas, '$value', Offset(plotLeft - 12, y), tickStyle);
+      _drawText(
+        canvas,
+        '$value',
+        Offset(plotLeft - 12, y),
+        axisInk == null
+            ? tickStyle
+            : tickStyle.copyWith(color: axisInk, fontWeight: FontWeight.bold),
+      );
+    }
+    if (spec.axisNote.isNotEmpty) {
+      // Left-aligned above the axis, clear of the centred title.
+      final tp = TextPainter(
+        text: TextSpan(
+          text: spec.axisNote,
+          style: tickStyle.copyWith(
+            color: axisInk,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(2, topGutter / 2 - 6 - tp.height / 2));
     }
     // Bold left axis.
     canvas.drawLine(
@@ -157,11 +208,22 @@ class _BarChartPainter extends CustomPainter {
       final v = spec.values[i];
       final left = plotLeft + barGap + i * (barWidth + barGap);
       final top = yFor(v);
+      final mark = i < spec.barMarks.length
+          ? spec.barMarks[i]
+          : DiagramMark.none;
+      final stroke = markStroke(mark);
       if (v > 0) {
         canvas.drawRect(
           Rect.fromLTRB(left, top, left + barWidth, plotBottom),
-          barPaint,
+          stroke == null ? barPaint : (Paint()..color = stroke),
         );
+      }
+      if (spec.guideBars.contains(i)) {
+        _drawDashedLevel(canvas, plotLeft, left, top, stroke ?? kStepAsking);
+      }
+      final note = i < spec.barNotes.length ? spec.barNotes[i] : '';
+      if (note.isNotEmpty) {
+        _drawNote(canvas, note, Offset(left + barWidth / 2, top - 11), mark);
       }
       // Category label centred under the bar — two lines allowed, so
       // "paint cans" wraps instead of ellipsising to "paint c…".
@@ -173,6 +235,59 @@ class _BarChartPainter extends CustomPainter {
         maxLines: 2,
       );
     }
+  }
+
+  /// A dashed line at height [y] from the axis to the bar's left edge.
+  void _drawDashedLevel(
+    Canvas canvas,
+    double fromX,
+    double toX,
+    double y,
+    Color color,
+  ) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2.5;
+    for (var x = fromX; x < toX; x += 8) {
+      canvas.drawLine(Offset(x, y), Offset(math.min(x + 5, toX), y), paint);
+    }
+  }
+
+  /// A bar's walk-through note on a soft pill, so a gridline behind it
+  /// doesn't strike it through.
+  void _drawNote(Canvas canvas, String text, Offset centre, DiagramMark mark) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: labelStyle.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.bold,
+          color: markInk(mark),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final pill = RRect.fromRectAndRadius(
+      Rect.fromCenter(
+        center: centre,
+        width: math.max(tp.width + 8, 18),
+        height: tp.height + 2,
+      ),
+      const Radius.circular(5),
+    );
+    canvas.drawRRect(
+      pill,
+      Paint()
+        ..color = mark == DiagramMark.asking
+            ? kStepAskingSoft
+            : (mark == DiagramMark.worked
+                  ? kStepWorkedSoft
+                  : const Color(0xFFFFFFFF)),
+    );
+    tp.paint(
+      canvas,
+      Offset(centre.dx - tp.width / 2, centre.dy - tp.height / 2),
+    );
   }
 
   void _drawText(

@@ -105,6 +105,98 @@ GeneratedQuestion classifyCountCategories(Random rand) {
   );
 }
 
+/// [base] with walk-through marks: [marks] and [notes] by row index, the
+/// key's mark, and a line of working under the graph.
+PictureGraphSpec _walkGraph(
+  PictureGraphSpec base, {
+  Map<int, DiagramMark> marks = const {},
+  Map<int, String> notes = const {},
+  DiagramMark keyMark = DiagramMark.none,
+  String footer = '',
+}) => PictureGraphSpec(
+  title: base.title,
+  rowLabels: base.rowLabels,
+  values: base.values,
+  icons: base.icons,
+  scale: base.scale,
+  rowMarks: [
+    for (var i = 0; i < base.rowLabels.length; i++)
+      marks[i] ?? DiagramMark.none,
+  ],
+  rowNotes: [for (var i = 0; i < base.rowLabels.length; i++) notes[i] ?? ''],
+  keyMark: keyMark,
+  footer: footer,
+  footerMark: footer.isEmpty ? DiagramMark.none : DiagramMark.asking,
+);
+
+/// The two steps of "how many in one row": find the row, then count it.
+/// [places] names each row's position from the top ("1st").
+List<WalkthroughStep> _oneRowSteps(
+  PictureGraphSpec graph, {
+  required int askIdx,
+  required String plural,
+  required List<String> places,
+  required String placePrompt,
+}) {
+  final correct = graph.values[askIdx];
+  return [
+    WalkthroughStep(
+      prompt: placePrompt,
+      answer: places[askIdx],
+      distractors: [
+        for (var i = 0; i < places.length; i++)
+          if (i != askIdx) places[i],
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+    ),
+    WalkthroughStep(
+      prompt:
+          'Count the pictures in the ${graph.rowLabels[askIdx]} row. '
+          'How many $plural?',
+      answer: '$correct',
+      // The other rows' counts: the kid counted the wrong row.
+      distractors: stepDistractors([
+        for (var i = 0; i < graph.values.length; i++)
+          if (i != askIdx) graph.values[i],
+      ], answer: correct),
+      diagram: _walkGraph(
+        graph,
+        marks: {askIdx: DiagramMark.asking},
+        notes: {askIdx: '?'},
+      ),
+    ),
+  ];
+}
+
+/// One typed step per row in [rows]: count it, with the rows counted
+/// before it left green with their counts.
+List<WalkthroughStep> _countRowsSteps(
+  PictureGraphSpec graph,
+  List<int> rows,
+  List<String> plurals,
+) => [
+  for (final (n, r) in rows.indexed)
+    WalkthroughStep(
+      prompt:
+          'Count the pictures in the ${graph.rowLabels[r]} row. '
+          'How many ${plurals[r]}?',
+      answer: '${graph.values[r]}',
+      entry: StepEntry.keypad,
+      diagram: _walkGraph(
+        graph,
+        marks: {
+          for (final done in rows.take(n)) done: DiagramMark.worked,
+          r: DiagramMark.asking,
+        },
+        notes: {
+          for (final done in rows.take(n)) done: '${graph.values[done]}',
+          r: '?',
+        },
+      ),
+    ),
+];
+
 // ─────────────────────────────────────────────────────────────────────────
 // three_category_data (G1)
 // ─────────────────────────────────────────────────────────────────────────
@@ -124,19 +216,27 @@ GeneratedQuestion threeCategoryData(Random rand) {
   }
   // 50% asks one row, 50% asks the total.
   final askTotal = rand.nextBool();
+  final graph = PictureGraphSpec(
+    title: ctx.title,
+    rowLabels: labels,
+    values: values,
+    icons: icons,
+  );
   if (askTotal) {
     final total = values.reduce((a, b) => a + b);
+    final firstTwo = values[0] + values[1];
+    const allWorked = {
+      0: DiagramMark.worked,
+      1: DiagramMark.worked,
+      2: DiagramMark.worked,
+    };
+    final allCounts = {for (var i = 0; i < 3; i++) i: '${values[i]}'};
     return GeneratedQuestion(
       conceptId: 'three_category_data',
       prompt:
           'How many ${plurals.take(plurals.length - 1).join(', ')}, '
           'and ${plurals.last} are there in all?',
-      diagram: PictureGraphSpec(
-        title: ctx.title,
-        rowLabels: labels,
-        values: values,
-        icons: icons,
-      ),
+      diagram: graph,
       correctAnswer: '$total',
       distractors: integerDistractorsWith(
         total,
@@ -145,6 +245,41 @@ GeneratedQuestion threeCategoryData(Random rand) {
         misconception: values[rand.nextInt(3)],
       ),
       explanation: ['${values.join(' + ')} = $total.'],
+      steps: [
+        ..._countRowsSteps(graph, const [0, 1, 2], plurals),
+        WalkthroughStep(
+          prompt: 'Put the ${plurals[0]} and ${plurals[1]} together. How many?',
+          answer: '$firstTwo',
+          distractors: stepDistractors([
+            values[0],
+            values[1],
+            firstTwo + 1,
+          ], answer: firstTwo),
+          diagram: _walkGraph(
+            graph,
+            marks: allWorked,
+            notes: allCounts,
+            footer: '${values[0]} + ${values[1]} = ?',
+          ),
+          practices: firstTwo <= 10 ? 'add_within_10' : 'add_within_20',
+        ),
+        WalkthroughStep(
+          prompt: 'Now add the ${plurals[2]}. How many in all?',
+          answer: '$total',
+          distractors: stepDistractors([
+            firstTwo,
+            total - 1,
+            total + 1,
+          ], answer: total),
+          diagram: _walkGraph(
+            graph,
+            marks: allWorked,
+            notes: allCounts,
+            footer: '$firstTwo + ${values[2]} = ?',
+          ),
+          practices: total <= 10 ? 'add_within_10' : 'add_within_20',
+        ),
+      ],
     );
   } else {
     final askIdx = rand.nextInt(3);
@@ -152,12 +287,7 @@ GeneratedQuestion threeCategoryData(Random rand) {
     return GeneratedQuestion(
       conceptId: 'three_category_data',
       prompt: 'How many ${plurals[askIdx]} are there?',
-      diagram: PictureGraphSpec(
-        title: ctx.title,
-        rowLabels: labels,
-        values: values,
-        icons: icons,
-      ),
+      diagram: graph,
       correctAnswer: '$correct',
       distractors: integerDistractorsWith(
         correct,
@@ -167,10 +297,17 @@ GeneratedQuestion threeCategoryData(Random rand) {
       explanation: [
         'Count the icons in the ${labels[askIdx]} row → $correct.',
       ],
+      steps: _oneRowSteps(
+        graph,
+        askIdx: askIdx,
+        plural: plurals[askIdx],
+        places: const ['1st', '2nd', '3rd'],
+        placePrompt:
+            'Which row shows the ${plurals[askIdx]}? Count from the top.',
+      ),
     );
   }
 }
-
 // ─────────────────────────────────────────────────────────────────────────
 // picture_graph_read (G2)
 // ─────────────────────────────────────────────────────────────────────────
@@ -189,18 +326,19 @@ GeneratedQuestion pictureGraphRead(Random rand) {
   }
   // 50% "how many X", 50% "how many more X than Y" (X > Y).
   final isCompare = rand.nextBool();
+  final graph = PictureGraphSpec(
+    title: ctx.title,
+    rowLabels: labels,
+    values: values,
+    icons: icons,
+  );
   if (!isCompare) {
     final askIdx = rand.nextInt(4);
     final correct = values[askIdx];
     return GeneratedQuestion(
       conceptId: 'picture_graph_read',
       prompt: 'How many ${plurals[askIdx]} are there?',
-      diagram: PictureGraphSpec(
-        title: ctx.title,
-        rowLabels: labels,
-        values: values,
-        icons: icons,
-      ),
+      diagram: graph,
       correctAnswer: '$correct',
       distractors: integerDistractorsWith(
         correct,
@@ -210,6 +348,14 @@ GeneratedQuestion pictureGraphRead(Random rand) {
       explanation: [
         'Count the icons in the ${labels[askIdx]} row → $correct.',
       ],
+      steps: _oneRowSteps(
+        graph,
+        askIdx: askIdx,
+        plural: plurals[askIdx],
+        places: const ['1st', '2nd', '3rd', '4th'],
+        placePrompt:
+            'Which row shows the ${plurals[askIdx]}? Count from the top.',
+      ),
     );
   } else {
     // Find a pair (i, j) with values[i] > values[j].
@@ -226,12 +372,7 @@ GeneratedQuestion pictureGraphRead(Random rand) {
       prompt:
           'How many more ${plurals[i]} than '
           '${plurals[j]} are there?',
-      diagram: PictureGraphSpec(
-        title: ctx.title,
-        rowLabels: labels,
-        values: values,
-        icons: icons,
-      ),
+      diagram: graph,
       correctAnswer: '$correct',
       distractors: integerDistractorsWith(
         correct,
@@ -241,6 +382,25 @@ GeneratedQuestion pictureGraphRead(Random rand) {
       ),
       explanation: [
         '${values[i]} − ${values[j]} = $correct.',
+      ],
+      steps: [
+        ..._countRowsSteps(graph, [i, j], plurals),
+        WalkthroughStep(
+          prompt: 'How many more ${plurals[i]} than ${plurals[j]} are there?',
+          answer: '$correct',
+          distractors: stepDistractors([
+            values[i] + values[j],
+            values[i],
+            values[j],
+          ], answer: correct),
+          diagram: _walkGraph(
+            graph,
+            marks: {i: DiagramMark.worked, j: DiagramMark.worked},
+            notes: {i: '${values[i]}', j: '${values[j]}'},
+            footer: '${values[i]} − ${values[j]} = ?',
+          ),
+          practices: 'sub_within_10',
+        ),
       ],
     );
   }
@@ -269,16 +429,19 @@ GeneratedQuestion scaledPictureGraph(Random rand) {
   final values = iconCounts.map((n) => n * scale).toList();
   final askIdx = rand.nextInt(4);
   final correct = values[askIdx];
+  final graph = PictureGraphSpec(
+    title: ctx.title,
+    rowLabels: labels,
+    values: values,
+    icons: icons,
+    scale: scale,
+  );
+  final drawn = iconCounts[askIdx];
+
   return GeneratedQuestion(
     conceptId: 'scaled_picture_graph',
     prompt: 'How many ${plurals[askIdx]} are there?',
-    diagram: PictureGraphSpec(
-      title: ctx.title,
-      rowLabels: labels,
-      values: values,
-      icons: icons,
-      scale: scale,
-    ),
+    diagram: graph,
     correctAnswer: '$correct',
     distractors: integerDistractorsWith(
       correct,
@@ -289,6 +452,43 @@ GeneratedQuestion scaledPictureGraph(Random rand) {
     explanation: [
       'Look at the ${labels[askIdx]} row.',
       _iconTimesScaleLine(iconCounts[askIdx], scale, correct),
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Look at the key under the graph. How many is each picture?',
+        answer: '$scale',
+        // "One picture is one" is the slip this concept is about.
+        distractors: stepDistractors(const [1, 2, 5, 10], answer: scale),
+        diagram: _walkGraph(graph, keyMark: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'How many pictures are in the ${labels[askIdx]} row?',
+        answer: '$drawn',
+        entry: StepEntry.keypad,
+        diagram: _walkGraph(
+          graph,
+          marks: {askIdx: DiagramMark.asking},
+          notes: {askIdx: '?'},
+          keyMark: DiagramMark.worked,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'So how many ${plurals[askIdx]} are there?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          drawn,
+          drawn + scale,
+          (drawn + 1) * scale,
+        ], answer: correct),
+        diagram: _walkGraph(
+          graph,
+          marks: {askIdx: DiagramMark.worked},
+          notes: {askIdx: '$drawn'},
+          keyMark: DiagramMark.worked,
+          footer: '$drawn × $scale = ?',
+        ),
+        practices: 'mult_facts_$scale',
+      ),
     ],
   );
 }

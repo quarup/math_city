@@ -34,6 +34,16 @@ GeneratedQuestion compareGroupsByCount(Random rand) {
   }
   final aWins = a > b;
   final answer = aWins ? 'Group A' : 'Group B';
+  // Walk-through pictures: the two rows with their marks and counts.
+  PictureGraphSpec walk(List<DiagramMark> marks, List<String> notes) =>
+      PictureGraphSpec(
+        title: 'Comparing ${item.name}',
+        rowLabels: const ['Group A', 'Group B'],
+        values: [a, b],
+        icons: [item.icon, item.icon],
+        rowMarks: marks,
+        rowNotes: notes,
+      );
   return GeneratedQuestion(
     conceptId: 'compare_groups_by_count',
     prompt: 'Which group has more ${item.name}?',
@@ -55,6 +65,37 @@ GeneratedQuestion compareGroupsByCount(Random rand) {
       // names, so the kid needs the counts mapped back to them.
       'Group A has $a and Group B has $b.',
       '${aWins ? a : b} is more than ${aWins ? b : a}, so $answer has more.',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Count Group A. How many ${item.name}?',
+        answer: '$a',
+        entry: StepEntry.keypad,
+        diagram: walk(
+          const [DiagramMark.asking, DiagramMark.none],
+          const ['?', ''],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'Count Group B. How many ${item.name}?',
+        answer: '$b',
+        entry: StepEntry.keypad,
+        diagram: walk(
+          const [DiagramMark.worked, DiagramMark.asking],
+          ['$a', '?'],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'Look at the two numbers. Which group has more ${item.name}?',
+        answer: answer,
+        distractors: [if (aWins) 'Group B' else 'Group A', 'They are equal'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: walk(
+          const [DiagramMark.worked, DiagramMark.worked],
+          ['$a', '$b'],
+        ),
+      ),
     ],
   );
 }

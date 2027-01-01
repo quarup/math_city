@@ -112,6 +112,33 @@ List<String> _distinctIntStrings(int correct, List<String> candidates) {
   return out.take(3).toList();
 }
 
+/// Where a bar stands, counted from the left (walk-through choices).
+const _barPlaces = ['1st', '2nd', '3rd', '4th'];
+
+/// [base] with walk-through marks: [marks] and [notes] by bar index, a
+/// dashed level line from the top of each of the [guides] to the axis.
+BarChartSpec _walkChart(
+  BarChartSpec base, {
+  Map<int, DiagramMark> marks = const {},
+  Map<int, String> notes = const {},
+  List<int> guides = const [],
+  DiagramMark axisMark = DiagramMark.none,
+  String axisNote = '',
+}) => BarChartSpec(
+  title: base.title,
+  labels: base.labels,
+  values: base.values,
+  scale: base.scale,
+  maxY: base.maxY,
+  barMarks: [
+    for (var i = 0; i < base.labels.length; i++) marks[i] ?? DiagramMark.none,
+  ],
+  barNotes: [for (var i = 0; i < base.labels.length; i++) notes[i] ?? ''],
+  guideBars: guides,
+  axisMark: axisMark,
+  axisNote: axisNote,
+);
+
 // ─────────────────────────────────────────────────────────────────────────
 // bar_graph_read (Grade 2)
 // ─────────────────────────────────────────────────────────────────────────
@@ -141,22 +168,49 @@ GeneratedQuestion barGraphRead(Random rand) {
 
   final maxV = values.reduce(max);
   final maxY = max(_roundUpTo(maxV, 2), maxV + 1);
+  final chart = BarChartSpec(
+    title: theme.title,
+    labels: theme.categories,
+    values: values,
+    scale: 1,
+    maxY: maxY,
+  );
 
   return GeneratedQuestion(
     conceptId: 'bar_graph_read',
     prompt: theme.readPrompt(askedLabel),
-    diagram: BarChartSpec(
-      title: theme.title,
-      labels: theme.categories,
-      values: values,
-      scale: 1,
-      maxY: maxY,
-    ),
+    diagram: chart,
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, otherValues),
     explanation: [
       'Find the bar labelled "$askedLabel".',
       'Read its height from the y-axis: $correct.',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Which bar is labelled "$askedLabel"? Count from the left.',
+        answer: _barPlaces[askIndex],
+        distractors: [
+          for (var i = 0; i < 4; i++)
+            if (i != askIndex) _barPlaces[i],
+        ],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+      ),
+      WalkthroughStep(
+        prompt:
+            'Follow the top of the $askedLabel bar across. '
+            'What number does it reach?',
+        answer: '$correct',
+        // The other bars' heights: the kid read the wrong bar.
+        distractors: _distinctIntStrings(correct, otherValues),
+        diagram: _walkChart(
+          chart,
+          marks: {askIndex: DiagramMark.asking},
+          notes: {askIndex: '?'},
+          guides: [askIndex],
+        ),
+      ),
     ],
   );
 }
@@ -213,22 +267,61 @@ GeneratedQuestion barGraphCompare(Random rand) {
 
   final maxV = values.reduce(max);
   final maxY = max(_roundUpTo(maxV, 2), maxV + 1);
+  final chart = BarChartSpec(
+    title: theme.title,
+    labels: theme.categories,
+    values: values,
+    scale: 1,
+    maxY: maxY,
+  );
 
   return GeneratedQuestion(
     conceptId: 'bar_graph_compare',
     prompt: theme.comparePrompt(hiLabel, loLabel),
-    diagram: BarChartSpec(
-      title: theme.title,
-      labels: theme.categories,
-      values: values,
-      scale: 1,
-      maxY: maxY,
-    ),
+    diagram: chart,
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: [
       '$hiLabel: ${values[hi]}. $loLabel: ${values[lo]}.',
       'Subtract: ${values[hi]} − ${values[lo]} = $correct.',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Read the $hiLabel bar. What number does its top reach?',
+        answer: '${values[hi]}',
+        entry: StepEntry.keypad,
+        diagram: _walkChart(
+          chart,
+          marks: {hi: DiagramMark.asking},
+          notes: {hi: '?'},
+          guides: [hi],
+        ),
+        practices: 'bar_graph_read',
+      ),
+      WalkthroughStep(
+        prompt: 'Read the $loLabel bar. What number does its top reach?',
+        answer: '${values[lo]}',
+        entry: StepEntry.keypad,
+        diagram: _walkChart(
+          chart,
+          marks: {hi: DiagramMark.worked, lo: DiagramMark.asking},
+          notes: {hi: '${values[hi]}', lo: '?'},
+          guides: [lo],
+        ),
+        practices: 'bar_graph_read',
+      ),
+      WalkthroughStep(
+        // The two numbers are on the bars; the prompt says what to do
+        // with them in the question's own words.
+        prompt: theme.comparePrompt(hiLabel, loLabel),
+        answer: '$correct',
+        distractors: _distinctIntStrings(correct, candidates),
+        diagram: _walkChart(
+          chart,
+          marks: {hi: DiagramMark.worked, lo: DiagramMark.worked},
+          notes: {hi: '${values[hi]}', lo: '${values[lo]}'},
+        ),
+      ),
     ],
   );
 }
@@ -269,23 +362,48 @@ GeneratedQuestion scaledBarGraphRead(Random rand) {
   final maxV = values.reduce(max);
   final maxY = _roundUpTo(maxV, scale);
   final paddedMaxY = maxY == maxV ? maxY + scale : maxY;
+  final chart = BarChartSpec(
+    title: theme.title,
+    labels: theme.categories,
+    values: values,
+    scale: scale,
+    maxY: paddedMaxY,
+  );
 
   return GeneratedQuestion(
     conceptId: 'scaled_bar_graph_read',
     prompt: theme.readPrompt(askedLabel),
-    diagram: BarChartSpec(
-      title: theme.title,
-      labels: theme.categories,
-      values: values,
-      scale: scale,
-      maxY: paddedMaxY,
-    ),
+    diagram: chart,
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: [
       'Find the bar labelled "$askedLabel".',
       'Each gridline is worth $scale.',
       'The bar reaches $correctMultiplier gridlines × $scale = $correct.',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Look at the numbers up the side. What do they count by?',
+        answer: '$scale',
+        // Counting by ones is the slip this concept is about.
+        distractors: _distinctIntStrings(scale, const ['1', '2', '5', '10']),
+        diagram: _walkChart(chart, axisMark: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Follow the top of the $askedLabel bar across. '
+            'What number does it reach?',
+        answer: '$correct',
+        distractors: _distinctIntStrings(correct, candidates),
+        diagram: _walkChart(
+          chart,
+          marks: {askIndex: DiagramMark.asking},
+          notes: {askIndex: '?'},
+          guides: [askIndex],
+          axisMark: DiagramMark.worked,
+          axisNote: 'by ${scale}s',
+        ),
+      ),
     ],
   );
 }
