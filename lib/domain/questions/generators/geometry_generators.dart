@@ -294,6 +294,71 @@ GeneratedQuestion areaTriangle(Random rand) {
 /// "Two angles are supplementary. One is 65°. What is the other?" → 115°.
 /// Diagram: three rays from a vertex forming a straight line, the
 /// adjacent pair labelled `a°` and `?`.
+/// Walk-through for "two angles fill a straight line or a right angle, one
+/// is [a]°": name the whole ([total]°), then take the known part away. The
+/// question's `?` sits after ray [unknownRay] of [rays]; the part worked
+/// out is always the one after the second ray.
+List<WalkthroughStep> _anglePartSteps({
+  required int a,
+  required int total,
+  required List<int> rays,
+  required String wholePrompt,
+  required String partPrompt,
+  // Only handed on to `_wholeDistractors`, which draws nothing from it.
+  required Random rand,
+  int unknownRay = 1,
+}) {
+  final b = total - a;
+  // First the question's own picture with an arc over the whole; then the
+  // whole named and the part next to the known angle asked about.
+  AngleSpec picture({required bool wholeFound}) => AngleSpec(
+    rayAnglesDeg: rays,
+    wedgeLabels: [
+      AngleWedgeLabel(rayIndex: 0, label: '$a°'),
+      if (wholeFound)
+        const AngleWedgeLabel(
+          rayIndex: 1,
+          label: '?',
+          mark: DiagramMark.asking,
+        )
+      else
+        AngleWedgeLabel(rayIndex: unknownRay, label: '?'),
+      AngleWedgeLabel(
+        rayIndex: 0,
+        toRayIndex: 2,
+        label: wholeFound ? '$total°' : '',
+        mark: wholeFound ? DiagramMark.worked : DiagramMark.asking,
+      ),
+    ],
+  );
+  return [
+    WalkthroughStep(
+      prompt: wholePrompt,
+      answer: '$total',
+      distractors: _wholeDistractors(total, [
+        '${total == 180 ? 90 : 180}',
+        '360',
+        '100',
+      ], rand),
+      diagram: picture(wholeFound: false),
+    ),
+    WalkthroughStep(
+      prompt: partPrompt,
+      answer: '$b',
+      distractors: _wholeDistractors(b, [
+        // Gave the known angle back.
+        '$a',
+        // Slipped a ten in the subtraction.
+        '${b + 10}',
+        if (b > 10) '${b - 10}',
+        // Added instead of taking away.
+        '${total + a}',
+      ], rand),
+      diagram: picture(wholeFound: true),
+    ),
+  ];
+}
+
 GeneratedQuestion supplementaryAngles(Random rand) {
   // Pick angle1 in [10, 170] excluding 90 (would give a == b = 90°).
   int a;
@@ -333,6 +398,16 @@ GeneratedQuestion supplementaryAngles(Random rand) {
       'Supplementary angles add up to 180°.',
       'Other = 180° − $a° = $b°.',
     ],
+    steps: _anglePartSteps(
+      a: a,
+      total: 180,
+      rays: [0, a, 180],
+      wholePrompt:
+          'Supplementary angles make a straight line. '
+          'How many degrees is a straight line?',
+      partPrompt: 'Take $a° away from 180°. How big is the other angle?',
+      rand: rand,
+    ),
   );
 }
 
@@ -377,6 +452,16 @@ GeneratedQuestion complementaryAngles(Random rand) {
       'Complementary angles add up to 90°.',
       'Other = 90° − $a° = $b°.',
     ],
+    steps: _anglePartSteps(
+      a: a,
+      total: 90,
+      rays: [0, a, 90],
+      wholePrompt:
+          'Complementary angles make a right angle. '
+          'How many degrees is a right angle?',
+      partPrompt: 'Take $a° away from 90°. How big is the other angle?',
+      rand: rand,
+    ),
   );
 }
 
@@ -388,6 +473,75 @@ GeneratedQuestion complementaryAngles(Random rand) {
 /// linear pair (sum to 180°); two opposite (vertical) angles are equal.
 /// Half the questions ask for the vertical angle (= a); half ask for an
 /// adjacent angle (= 180° − a).
+/// Walk-through for two crossing lines with one angle of [a]°. The angle
+/// next to it is what is left of a straight line. The vertical angle is
+/// found the same way once more, from the other line, so the kid sees why
+/// it comes out equal instead of being told.
+List<WalkthroughStep> _verticalAngleSteps({
+  required int a,
+  required bool askVertical,
+  required Random rand,
+}) {
+  final rays = [0, a, 180, (a + 180) % 360];
+  final next = 180 - a;
+  final first = _anglePartSteps(
+    a: a,
+    total: 180,
+    rays: rays,
+    wholePrompt: askVertical
+        ? '$a° and the angle next to it make a straight line. '
+              'How many degrees is that?'
+        : '$a° and the ? angle make a straight line. '
+              'How many degrees is that?',
+    partPrompt: askVertical
+        ? 'Take $a° away from 180°. How big is the angle next to $a°?'
+        : 'Take $a° away from 180°. How big is the ? angle?',
+    rand: rand,
+    unknownRay: askVertical ? 2 : 1,
+  );
+  if (!askVertical) return first;
+  return [
+    ...first,
+    WalkthroughStep(
+      prompt:
+          '$next° and the ? angle make a straight line too. '
+          'How big is the ? angle?',
+      answer: '$a',
+      distractors: _wholeDistractors(a, [
+        // Stopped at the angle next to it.
+        '$next',
+        // Slipped a ten in the subtraction.
+        '${a + 10}',
+        if (a > 10) '${a - 10}',
+        '${180 + next}',
+      ], rand),
+      diagram: AngleSpec(
+        rayAnglesDeg: rays,
+        wedgeLabels: [
+          AngleWedgeLabel(rayIndex: 0, label: '$a°'),
+          AngleWedgeLabel(
+            rayIndex: 1,
+            label: '$next°',
+            mark: DiagramMark.worked,
+          ),
+          const AngleWedgeLabel(
+            rayIndex: 2,
+            label: '?',
+            mark: DiagramMark.asking,
+          ),
+          // The other line: from the second ray round to the fourth.
+          const AngleWedgeLabel(
+            rayIndex: 1,
+            toRayIndex: 3,
+            label: '180°',
+            mark: DiagramMark.worked,
+          ),
+        ],
+      ),
+    ),
+  ];
+}
+
 GeneratedQuestion verticalAngles(Random rand) {
   int a;
   do {
@@ -432,6 +586,7 @@ GeneratedQuestion verticalAngles(Random rand) {
       else
         'The adjacent angle is 180° − $a° = ${180 - a}°.',
     ],
+    steps: _verticalAngleSteps(a: a, askVertical: askVertical, rand: rand),
   );
 }
 
@@ -462,22 +617,79 @@ GeneratedQuestion triangleAngleSum(Random rand) {
     '${180 - (a > b ? a : b)}',
   ];
 
+  TriangleAnglesSpec triangle({
+    String? caption,
+    DiagramMark captionMark = DiagramMark.worked,
+    DiagramMark markA = DiagramMark.none,
+    DiagramMark markB = DiagramMark.none,
+    DiagramMark markC = DiagramMark.none,
+  }) => TriangleAnglesSpec(
+    angleDegA: a,
+    angleDegB: b,
+    angleDegC: c,
+    labelA: '$a°',
+    labelB: '$b°',
+    labelC: '?',
+    markA: markA,
+    markB: markB,
+    markC: markC,
+    caption: caption,
+    captionMark: captionMark,
+  );
+
   return GeneratedQuestion(
     conceptId: 'triangle_angle_sum',
     prompt: 'A triangle has angles $a° and $b°. What is the third angle?',
-    diagram: TriangleAnglesSpec(
-      angleDegA: a,
-      angleDegB: b,
-      angleDegC: c,
-      labelA: '$a°',
-      labelB: '$b°',
-      labelC: '?',
-    ),
+    diagram: triangle(),
     correctAnswer: correct,
     distractors: _wholeDistractors(c, candidates, rand),
     explanation: [
       'The three angles of a triangle add up to 180°.',
       'Third = 180° − $a° − $b° = $c°.',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'What do the three angles of a triangle add up to?',
+        answer: '180',
+        distractors: const ['90', '360', '100'],
+        diagram: triangle(
+          caption: 'A + B + C = ?',
+          captionMark: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        // Names the numbers: in a thin triangle the two labels crowd.
+        prompt: 'Add the two angles you know. What is $a° + $b°?',
+        answer: '${a + b}',
+        distractors: _wholeDistractors(a + b, [
+          // Slipped a ten in the addition.
+          '${a + b + 10}',
+          '${a + b - 10}',
+          // Took one from the other.
+          '${(a - b).abs()}',
+        ], rand),
+        diagram: triangle(
+          caption: 'A + B + C = 180°',
+          markA: DiagramMark.asking,
+          markB: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'Take ${a + b}° away from 180°. How big is angle C?',
+        answer: correct,
+        distractors: _wholeDistractors(c, [
+          // Gave the sum of the two known angles back.
+          '${a + b}',
+          // Slipped a ten in the subtraction.
+          '${c + 10}',
+          if (c > 10) '${c - 10}',
+          '${180 - (a > b ? a : b)}',
+        ], rand),
+        diagram: triangle(
+          caption: '${a + b}° + C = 180°',
+          markC: DiagramMark.asking,
+        ),
+      ),
     ],
   );
 }

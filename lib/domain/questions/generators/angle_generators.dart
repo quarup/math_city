@@ -92,6 +92,23 @@ GeneratedQuestion angleAddition(Random rand) {
     b = rand.nextInt(80) + 10; // 10..89
   } while (a + b > 170 || a + b < 30 || (a + b) == 90 || (a + b) == 180);
   final correct = a + b;
+  // The two parts as in the question, with the whole angle asked about on
+  // an arc round both.
+  final wholeAsked = AngleSpec(
+    rayAnglesDeg: [0, a, a + b],
+    wedgeLabels: [
+      AngleWedgeLabel(rayIndex: 0, label: '$a°'),
+      AngleWedgeLabel(rayIndex: 1, label: '$b°'),
+      const AngleWedgeLabel(
+        rayIndex: 0,
+        toRayIndex: 2,
+        label: '?',
+        mark: DiagramMark.asking,
+      ),
+    ],
+  );
+  final hi = a > b ? a : b;
+  final lo = a > b ? b : a;
   return GeneratedQuestion(
     conceptId: 'angle_addition',
     prompt:
@@ -114,6 +131,28 @@ GeneratedQuestion angleAddition(Random rand) {
     explanation: [
       'When two adjacent angles share a side, their measures add.',
       '$a° + $b° = $correct°.',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'The ? angle is both parts together. How do you find it?',
+        answer: '$a° + $b°',
+        distractors: ['$hi° − $lo°', '$a° × $b°', '180° − $hi°'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: wholeAsked,
+      ),
+      WalkthroughStep(
+        prompt: 'What is $a° + $b°?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          // Slipped a ten in the addition.
+          correct + 10,
+          correct - 10,
+          // Took one from the other.
+          hi - lo,
+        ], answer: correct),
+        diagram: wholeAsked,
+      ),
     ],
   );
 }

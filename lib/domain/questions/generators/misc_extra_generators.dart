@@ -155,6 +155,25 @@ GeneratedQuestion adjacentAngles(Random rand) {
   } while (a == total ~/ 2); // skip a == total/2 so distractor variety holds
   final correct = total - a;
   final figure = isRight ? 'right angle' : 'straight line';
+  // First an arc over the whole figure; then the whole named and the
+  // unknown part asked about.
+  AngleSpec picture({required bool wholeFound}) => AngleSpec(
+    rayAnglesDeg: [0, a, total],
+    wedgeLabels: [
+      AngleWedgeLabel(rayIndex: 0, label: '$a°'),
+      AngleWedgeLabel(
+        rayIndex: 1,
+        label: '?',
+        mark: wholeFound ? DiagramMark.asking : DiagramMark.none,
+      ),
+      AngleWedgeLabel(
+        rayIndex: 0,
+        toRayIndex: 2,
+        label: wholeFound ? '$total°' : '',
+        mark: wholeFound ? DiagramMark.worked : DiagramMark.asking,
+      ),
+    ],
+  );
   return GeneratedQuestion(
     conceptId: 'adjacent_angles',
     prompt:
@@ -180,6 +199,34 @@ GeneratedQuestion adjacentAngles(Random rand) {
       'The two angles together equal $total°.',
       '$total − $a = $correct.',
     ],
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'The two angles together make a $figure. '
+            'How many degrees is that?',
+        answer: '$total',
+        distractors: stepDistractors([
+          if (isRight) 180 else 90,
+          360,
+          100,
+        ], answer: total),
+        diagram: picture(wholeFound: false),
+      ),
+      WalkthroughStep(
+        prompt: 'Take $a° away from $total°. How big is the other angle?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          // Gave the known angle back.
+          a,
+          // Slipped a ten in the subtraction.
+          correct + 10,
+          if (correct > 10) correct - 10,
+          // Added instead of taking away.
+          total + a,
+        ], answer: correct),
+        diagram: picture(wholeFound: true),
+      ),
+    ],
   );
 }
 
@@ -200,6 +247,28 @@ GeneratedQuestion exteriorAngleTriangle(Random rand) {
   } while (a + b < 30 || a + b > 170);
   final correct = a + b;
   final third = 180 - a - b;
+  TriangleAnglesSpec triangle({
+    String? caption,
+    String labelC = '',
+    String? exteriorLabel = '?',
+    DiagramMark known = DiagramMark.none,
+    DiagramMark markC = DiagramMark.none,
+    DiagramMark exterior = DiagramMark.none,
+  }) => TriangleAnglesSpec(
+    angleDegA: a,
+    angleDegB: b,
+    angleDegC: third,
+    labelA: '$a°',
+    labelB: '$b°',
+    labelC: labelC,
+    showExteriorAtC: true,
+    exteriorLabelC: exteriorLabel,
+    markA: known,
+    markB: known,
+    markC: markC,
+    exteriorMarkC: exterior,
+    caption: caption,
+  );
   return GeneratedQuestion(
     conceptId: 'exterior_angle_triangle',
     prompt:
@@ -227,6 +296,62 @@ GeneratedQuestion exteriorAngleTriangle(Random rand) {
     explanation: [
       'Exterior angle = sum of the two remote interior angles.',
       '$a + $b = $correct.',
+    ],
+    // The long way round, so the rule is seen rather than told: the two
+    // known angles leave C, and C leaves the exterior angle, which comes
+    // out as the sum from the first step (still on the picture).
+    steps: [
+      WalkthroughStep(
+        // Names the numbers: in a thin triangle the two labels crowd.
+        prompt: 'Add the two angles you know. What is $a° + $b°?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          // Slipped a ten in the addition.
+          correct + 10,
+          correct - 10,
+          // Took one from the other.
+          (a - b).abs(),
+        ], answer: correct),
+        diagram: triangle(known: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'All three angles add up to 180°. How big is angle C?',
+        answer: '$third',
+        distractors: stepDistractors([
+          // Gave the sum back.
+          correct,
+          // Slipped a ten in the subtraction.
+          third + 10,
+          if (third > 10) third - 10,
+          180 - a,
+        ], answer: third),
+        diagram: triangle(
+          caption: '$correct° + C = 180°',
+          labelC: '?',
+          exteriorLabel: null,
+          markC: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'C and the ? angle make a straight line (180°). '
+            'How big is the ? angle?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          // Gave angle C back.
+          third,
+          // Slipped a ten in the subtraction.
+          correct + 10,
+          correct - 10,
+          180 + third,
+        ], answer: correct),
+        diagram: triangle(
+          caption: 'A + B = $correct°',
+          labelC: '$third°',
+          markC: DiagramMark.worked,
+          exterior: DiagramMark.asking,
+        ),
+      ),
     ],
   );
 }

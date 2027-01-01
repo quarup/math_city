@@ -17,6 +17,88 @@ import 'package:math_city/domain/questions/generated_question.dart';
 /// Angle drawn to the nearest 5°, in [15, 165] so the kid can't guess
 /// "90 or 180" trivially. Misconception distractor: read the wrong scale
 /// (180 − a, since protractors carry both directions of tick labels).
+/// Walk-through for reading an angle of [a]° off the protractor: the flat
+/// ray sits on 0, follow the scale to the last printed number before the
+/// other ray (numbers are printed every 20°), then count on by 5s along
+/// the ticks. Shared by both protractor concepts, which show the same
+/// picture.
+List<WalkthroughStep> _protractorSteps(int a) {
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+  final last = a - a % 20;
+  final first = WalkthroughStep(
+    prompt: 'What number on the scale is the flat ray on?',
+    answer: '0',
+    distractors: stepDistractors([180, 90, a], answer: 0),
+    diagram: ProtractorSpec(angleDeg: a, baseRayMark: asking),
+  );
+  List<String> finalChoices(Iterable<int> slips) => stepDistractors([
+    ...slips,
+    // Read the scale from the other end.
+    180 - a,
+    a + 5,
+    a - 5,
+  ], answer: a);
+  if (last == a) {
+    // The ray points straight at a printed number.
+    return [
+      first,
+      WalkthroughStep(
+        prompt:
+            'Go along the scale from 0 to the other ray. '
+            'What number is that ray on?',
+        answer: '$a',
+        distractors: finalChoices([a + 20, a - 20]),
+        diagram: ProtractorSpec(
+          angleDeg: a,
+          baseRayMark: worked,
+          rayMark: asking,
+          scaleMarks: const {0: worked},
+        ),
+      ),
+    ];
+  }
+  final countOn = WalkthroughStep(
+    prompt:
+        'Count on from $last by 5s, one for each tick, up to the ray. '
+        'Where do you stop?',
+    answer: '$a',
+    distractors: finalChoices([
+      // Counted each tick as 1.
+      last + (a - last) ~/ 5,
+      // Jumped to the next printed number.
+      last + 20,
+    ]),
+    diagram: ProtractorSpec(
+      angleDeg: a,
+      baseRayMark: worked,
+      rayMark: asking,
+      scaleMarks: {0: worked, last: worked},
+      countFromDeg: last,
+    ),
+  );
+  // Under 20° there is no printed number to pass: count on from 0.
+  if (last == 0) return [first, countOn];
+  return [
+    first,
+    WalkthroughStep(
+      prompt:
+          'Go along the scale from 0 to the other ray. '
+          'What is the last number you pass?',
+      answer: '$last',
+      // Read off the scale: four choices would give it away.
+      entry: StepEntry.keypad,
+      diagram: ProtractorSpec(
+        angleDeg: a,
+        baseRayMark: worked,
+        rayMark: asking,
+        scaleMarks: const {0: worked},
+      ),
+    ),
+    countOn,
+  ];
+}
+
 GeneratedQuestion measureAngleProtractor(Random rand) {
   int a;
   do {
@@ -35,6 +117,7 @@ GeneratedQuestion measureAngleProtractor(Random rand) {
       misconception: 180 - a,
     ),
     explanation: ['The second ray crosses the $a° tick.'],
+    steps: _protractorSteps(a),
   );
 }
 
@@ -77,5 +160,6 @@ GeneratedQuestion drawAngleProtractor(Random rand) {
       'One ray points at 0°; the other crosses the scale at $a°.',
       scaleWarning,
     ],
+    steps: _protractorSteps(a),
   );
 }

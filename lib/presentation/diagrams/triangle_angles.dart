@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [TriangleAnglesSpec] as a triangle with three labelled
 /// vertex angles. Vertex positions are computed from the angle measures
@@ -73,16 +74,20 @@ class _TrianglePainter extends CustomPainter {
     final maxY = [aMath.y, bMath.y, cMath.y].reduce(math.max);
     final spanX = maxX - minX;
     final spanY = maxY - minY;
+    // A walk-through caption takes a band along the bottom; without one
+    // the triangle has the whole canvas, as before.
+    final caption = spec.caption;
+    final figureH = size.height - (caption == null ? 0 : _captionBand);
     final scale = math.min(
       (size.width - 2 * margin) / spanX,
-      (size.height - 2 * margin) / spanY,
+      (figureH - 2 * margin) / spanY,
     );
 
     // Convert math-space to canvas-space (y flipped, centered).
     final usedW = spanX * scale;
     final usedH = spanY * scale;
     final offsetX = (size.width - usedW) / 2 - minX * scale;
-    final offsetY = (size.height - usedH) / 2 + maxY * scale;
+    final offsetY = (figureH - usedH) / 2 + maxY * scale;
 
     Offset canvasOf(({double x, double y}) p) =>
         Offset(p.x * scale + offsetX, offsetY - p.y * scale);
@@ -95,6 +100,11 @@ class _TrianglePainter extends CustomPainter {
       ..color = edgeColor
       ..strokeWidth = 2
       ..style = PaintingStyle.stroke;
+
+    // Walk-through: an arc in each marked corner, under the edges.
+    _drawCornerArc(canvas, aPt, bPt, cPt, spec.markA);
+    _drawCornerArc(canvas, bPt, cPt, aPt, spec.markB);
+    _drawCornerArc(canvas, cPt, aPt, bPt, spec.markC);
 
     final path = Path()
       ..moveTo(aPt.dx, aPt.dy)
@@ -113,12 +123,19 @@ class _TrianglePainter extends CustomPainter {
       const extLen = 48.0;
       final extEnd = cPt + dir * extLen;
       _drawDashed(canvas, cPt, extEnd, dashColor);
+      _drawCornerArc(canvas, cPt, extEnd, aPt, spec.exteriorMarkC);
       final label = spec.exteriorLabelC;
       if (label != null) {
         final toA = (aPt - cPt) / (aPt - cPt).distance;
         final bisector = dir + toA;
         final bisDir = bisector / bisector.distance;
-        _drawLabel(canvas, label, cPt + bisDir * 26);
+        _drawLabel(
+          canvas,
+          label,
+          cPt + bisDir * 26,
+          mark: spec.exteriorMarkC,
+          bounds: size,
+        );
       }
     }
 
@@ -129,9 +146,61 @@ class _TrianglePainter extends CustomPainter {
 
     // Interior angle labels: place inside each vertex, along the
     // bisector of the two incident edges.
-    _drawInteriorLabel(canvas, aPt, bPt, cPt, spec.labelA);
-    _drawInteriorLabel(canvas, bPt, aPt, cPt, spec.labelB);
-    _drawInteriorLabel(canvas, cPt, aPt, bPt, spec.labelC);
+    _drawInteriorLabel(canvas, aPt, bPt, cPt, spec.labelA, spec.markA);
+    _drawInteriorLabel(canvas, bPt, aPt, cPt, spec.labelB, spec.markB);
+    _drawInteriorLabel(canvas, cPt, aPt, bPt, spec.labelC, spec.markC);
+
+    if (caption != null) {
+      _drawLabel(
+        canvas,
+        caption,
+        Offset(size.width / 2, size.height - _captionBand / 2 - 2),
+        mark: spec.captionMark,
+        bounds: size,
+        big: true,
+      );
+    }
+  }
+
+  /// Height kept free under the triangle for [TriangleAnglesSpec.caption].
+  static const _captionBand = 30.0;
+
+  /// The arc of the angle at [v] between the directions to [p] and [q],
+  /// in the color of [mark]; nothing for [DiagramMark.none].
+  void _drawCornerArc(
+    Canvas canvas,
+    Offset v,
+    Offset p,
+    Offset q,
+    DiagramMark mark,
+  ) {
+    final stroke = markStroke(mark);
+    if (stroke == null) return;
+    final start = (p - v).direction;
+    var sweep = (q - v).direction - start;
+    // The angle of a triangle corner is the short way round.
+    if (sweep > math.pi) sweep -= 2 * math.pi;
+    if (sweep < -math.pi) sweep += 2 * math.pi;
+    final rect = Rect.fromCircle(center: v, radius: 15);
+    if (mark == DiagramMark.asking) {
+      canvas.drawArc(
+        rect,
+        start,
+        sweep,
+        true,
+        Paint()..color = kStepAskingSoft,
+      );
+    }
+    canvas.drawArc(
+      rect,
+      start,
+      sweep,
+      false,
+      Paint()
+        ..color = stroke
+        ..strokeWidth = 3
+        ..style = PaintingStyle.stroke,
+    );
   }
 
   void _drawDashed(Canvas canvas, Offset from, Offset to, Color color) {
@@ -158,12 +227,13 @@ class _TrianglePainter extends CustomPainter {
     Offset p,
     Offset q,
     String label,
+    DiagramMark mark,
   ) {
     final centroid = Offset((v.dx + p.dx + q.dx) / 3, (v.dy + p.dy + q.dy) / 3);
     final toCentroid = centroid - v;
     final dir = toCentroid / toCentroid.distance;
     final pos = v + dir * 28;
-    _drawLabel(canvas, label, pos);
+    _drawLabel(canvas, label, pos, mark: mark);
   }
 
   Offset _offsetLabel(
@@ -179,15 +249,71 @@ class _TrianglePainter extends CustomPainter {
     return away - away2c * dist;
   }
 
-  void _drawLabel(Canvas canvas, String text, Offset center) {
-    final tp = TextPainter(
-      text: TextSpan(text: text, style: textStyle),
+  void _drawLabel(
+    Canvas canvas,
+    String text,
+    Offset center, {
+    DiagramMark mark = DiagramMark.none,
+    Size? bounds,
+    bool big = false,
+  }) {
+    final ink = markInk(mark);
+    var style = textStyle;
+    if (ink != null) {
+      style = style.copyWith(color: ink, fontWeight: FontWeight.bold);
+    }
+    if (big) style = style.copyWith(fontSize: 16);
+    const padX = 5.0;
+    const padY = 1.0;
+    var tp = TextPainter(
+      text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(
-      canvas,
-      Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),
-    );
+    // A caption wider than the picture is set smaller rather than cut off.
+    final room = bounds == null ? null : bounds.width - 2 * padX;
+    if (room != null && room > 0 && tp.width > room) {
+      final fontSize = (style.fontSize ?? 14) * room / tp.width;
+      tp = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: style.copyWith(fontSize: fontSize),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+    }
+    var topLeft = Offset(center.dx - tp.width / 2, center.dy - tp.height / 2);
+    if (ink != null && text.isNotEmpty) {
+      // A marked label sits on a chip so it reads over an edge, and is
+      // kept inside the picture.
+      if (bounds != null) {
+        topLeft = Offset(
+          topLeft.dx.clamp(
+            padX,
+            math.max(padX, bounds.width - tp.width - padX),
+          ),
+          topLeft.dy.clamp(
+            padY,
+            math.max(padY, bounds.height - tp.height - padY),
+          ),
+        );
+      }
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(
+            topLeft.dx - padX,
+            topLeft.dy - padY,
+            tp.width + 2 * padX,
+            tp.height + 2 * padY,
+          ),
+          const Radius.circular(8),
+        ),
+        Paint()
+          ..color = mark == DiagramMark.asking
+              ? kStepAskingSoft
+              : kStepWorkedSoft,
+      );
+    }
+    tp.paint(canvas, topLeft);
   }
 
   @override

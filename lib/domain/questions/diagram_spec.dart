@@ -837,6 +837,10 @@ class ProtractorSpec extends DiagramSpec {
   const ProtractorSpec({
     required this.angleDeg,
     this.showAngleLabel = false,
+    this.baseRayMark = DiagramMark.none,
+    this.rayMark = DiagramMark.none,
+    this.scaleMarks = const {},
+    this.countFromDeg,
   }) : assert(angleDeg >= 0 && angleDeg <= 180, 'angleDeg in 0..180');
 
   /// Angle between the two rays, in degrees (0..180).
@@ -845,6 +849,21 @@ class ProtractorSpec extends DiagramSpec {
   /// If true, render `${angleDeg}°` inside the wedge — used as a hint
   /// for the "draw angle" task (the kid is shown the target angle).
   final bool showAngleLabel;
+
+  /// Walk-through state of the flat ray along 0°.
+  final DiagramMark baseRayMark;
+
+  /// Walk-through state of the ray at [angleDeg].
+  final DiagramMark rayMark;
+
+  /// Walk-through state of numbers printed on the scale, by their value
+  /// (`{0: DiagramMark.worked}`): the number is drawn bold on a chip.
+  /// Only the printed numbers (every 20°) can be marked.
+  final Map<int, DiagramMark> scaleMarks;
+
+  /// When set, the ticks after this scale number up to the ray are drawn
+  /// as "asking": the ones the step has the kid count along.
+  final int? countFromDeg;
 }
 
 /// A horizontal ruler showing a marked object measuring some fraction
@@ -1009,11 +1028,25 @@ enum CoordinatePlanePolygonStyle {
 /// `rayIndex` and `rayIndex + 1` (mod `rayAnglesDeg.length`), and shows
 /// [label] inside the arc.
 class AngleWedgeLabel {
-  const AngleWedgeLabel({required this.rayIndex, required this.label})
-    : assert(rayIndex >= 0, 'rayIndex must be >= 0');
+  const AngleWedgeLabel({
+    required this.rayIndex,
+    required this.label,
+    this.toRayIndex,
+    this.mark = DiagramMark.none,
+  }) : assert(rayIndex >= 0, 'rayIndex must be >= 0');
 
   final int rayIndex;
   final String label;
+
+  /// The ray the arc ends at, when it is not the next one: an arc over
+  /// several wedges (the whole straight line, both parts of a split
+  /// angle). Drawn further out than the single wedges so it reads as
+  /// "all of this together". Null means `rayIndex + 1`.
+  final int? toRayIndex;
+
+  /// Walk-through state of the wedge: its arc and label take the asking
+  /// or worked color, and the label sits on a chip.
+  final DiagramMark mark;
 }
 
 /// A figure made of rays emerging from a single vertex, with optional
@@ -1054,6 +1087,12 @@ class TriangleAnglesSpec extends DiagramSpec {
     required this.labelC,
     this.showExteriorAtC = false,
     this.exteriorLabelC,
+    this.markA = DiagramMark.none,
+    this.markB = DiagramMark.none,
+    this.markC = DiagramMark.none,
+    this.exteriorMarkC = DiagramMark.none,
+    this.caption,
+    this.captionMark = DiagramMark.worked,
   }) : assert(
          angleDegA > 0 && angleDegB > 0 && angleDegC > 0,
          'all three interior angles must be positive',
@@ -1084,6 +1123,24 @@ class TriangleAnglesSpec extends DiagramSpec {
   /// dashed extension), e.g. `"?"` when the exterior angle is the unknown.
   /// Only rendered when [showExteriorAtC] is true.
   final String? exteriorLabelC;
+
+  /// Walk-through state of the interior angle at A, B, C: an arc in the
+  /// corner and the label on a chip, in the asking or worked color.
+  final DiagramMark markA;
+  final DiagramMark markB;
+  final DiagramMark markC;
+
+  /// Walk-through state of the exterior angle at C.
+  final DiagramMark exteriorMarkC;
+
+  /// One short line under the triangle for something that belongs to the
+  /// whole figure rather than one corner (`A + B + C = 180°`). Only used
+  /// in walk-throughs; the triangle is drawn a little smaller to make
+  /// room for it.
+  final String? caption;
+
+  /// Color of the [caption]: asking or worked.
+  final DiagramMark captionMark;
 }
 
 /// A 2-D coordinate plane spanning `[minX, maxX] × [minY, maxY]` (inclusive

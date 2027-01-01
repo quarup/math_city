@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [ProtractorSpec] as a semicircular protractor (0° to 180°)
 /// with minor ticks every 5°, longer ticks every 10°, numeric labels every
@@ -29,6 +30,7 @@ class Protractor extends StatelessWidget {
         painter: _ProtractorPainter(
           spec: spec,
           edgeColor: theme.colorScheme.outline,
+          surfaceColor: theme.colorScheme.surface,
           rayColor: theme.colorScheme.primary,
           arcColor: theme.colorScheme.secondary,
           labelStyle:
@@ -46,6 +48,7 @@ class _ProtractorPainter extends CustomPainter {
   _ProtractorPainter({
     required this.spec,
     required this.edgeColor,
+    required this.surfaceColor,
     required this.rayColor,
     required this.arcColor,
     required this.labelStyle,
@@ -54,6 +57,7 @@ class _ProtractorPainter extends CustomPainter {
 
   final ProtractorSpec spec;
   final Color edgeColor;
+  final Color surfaceColor;
   final Color rayColor;
   final Color arcColor;
   final TextStyle labelStyle;
@@ -94,13 +98,26 @@ class _ProtractorPainter extends CustomPainter {
     final tickPaint = Paint()
       ..color = edgeColor
       ..strokeWidth = 1;
+    // Walk-through: the ticks a step has the kid count along, from just
+    // after `countFromDeg` up to the ray.
+    final countFrom = spec.countFromDeg;
+    final countPaint = Paint()
+      ..color = kStepAsking
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
     for (var d = 0; d <= 180; d += 5) {
       final tickLen = d % 10 == 0 ? 10.0 : 6.0;
       final outer = pointAt(d, radius);
       final inner = pointAt(d, radius - tickLen);
-      canvas.drawLine(outer, inner, tickPaint);
+      final counted = countFrom != null && d > countFrom && d <= spec.angleDeg;
+      canvas.drawLine(outer, inner, counted ? countPaint : tickPaint);
       if (d % 20 == 0) {
-        _drawLabel(canvas, '$d', pointAt(d, radius - 22), labelStyle);
+        final mark = spec.scaleMarks[d] ?? DiagramMark.none;
+        final at = pointAt(d, radius - 22);
+        // Marked numbers are drawn last, over the rays.
+        if (mark == DiagramMark.none) {
+          _drawLabel(canvas, '$d', at, labelStyle);
+        }
       }
     }
 
@@ -108,11 +125,43 @@ class _ProtractorPainter extends CustomPainter {
     final rayPaint = Paint()
       ..color = rayColor
       ..strokeWidth = 2.4;
+    Paint rayPaintFor(DiagramMark mark) {
+      final stroke = markStroke(mark);
+      if (stroke == null) return rayPaint;
+      return Paint()
+        ..color = stroke
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round;
+    }
+
     canvas
-      ..drawLine(vertex, pointAt(0, radius + 4), rayPaint)
-      ..drawLine(vertex, pointAt(spec.angleDeg, radius + 4), rayPaint)
+      ..drawLine(vertex, pointAt(0, radius + 4), rayPaintFor(spec.baseRayMark))
+      ..drawLine(
+        vertex,
+        pointAt(spec.angleDeg, radius + 4),
+        rayPaintFor(spec.rayMark),
+      )
       // Vertex dot.
       ..drawCircle(vertex, 3, Paint()..color = rayColor);
+
+    // Walk-through: the scale numbers a step marks, on top of the rays (0
+    // sits right on the flat ray).
+    for (final MapEntry(key: d, value: mark) in spec.scaleMarks.entries) {
+      if (mark == DiagramMark.none || d % 20 != 0 || d < 0 || d > 180) continue;
+      _drawMarkedLabel(canvas, '$d', pointAt(d, radius - 22), mark);
+    }
+
+    // Walk-through: a marked ray is thick, and when it points straight at
+    // a printed number it would strike that number out, so the number is
+    // drawn again on top of it.
+    if (spec.rayMark != DiagramMark.none &&
+        spec.angleDeg % 20 == 0 &&
+        (spec.scaleMarks[spec.angleDeg] ?? DiagramMark.none) ==
+            DiagramMark.none) {
+      final at = pointAt(spec.angleDeg, radius - 22);
+      canvas.drawCircle(at, 10, Paint()..color = surfaceColor);
+      _drawLabel(canvas, '${spec.angleDeg}', at, labelStyle);
+    }
 
     // Arc inside the angle.
     final arcPaint = Paint()
@@ -143,6 +192,45 @@ class _ProtractorPainter extends CustomPainter {
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
     )..layout();
+    tp.paint(
+      canvas,
+      Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),
+    );
+  }
+
+  /// A scale number a walk-through step marks: bold, in the mark's color,
+  /// on a chip so it stands out from its neighbors.
+  void _drawMarkedLabel(
+    Canvas canvas,
+    String text,
+    Offset center,
+    DiagramMark mark,
+  ) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: labelStyle.copyWith(
+          color: markInk(mark),
+          fontWeight: FontWeight.bold,
+          fontSize: (labelStyle.fontSize ?? 10) + 2,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: center,
+          width: tp.width + 8,
+          height: tp.height + 2,
+        ),
+        const Radius.circular(7),
+      ),
+      Paint()
+        ..color = mark == DiagramMark.asking
+            ? kStepAskingSoft
+            : kStepWorkedSoft,
+    );
     tp.paint(
       canvas,
       Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),
