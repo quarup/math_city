@@ -188,6 +188,7 @@ List<String> _otherFractions(int top, int bottom, List<(int, int)> slips) {
   final out = <String>[];
   for (final (n, d) in [
     ...slips,
+    (top, bottom * 2),
     for (var k = 1; k <= 4; k++) (top, bottom + k),
   ]) {
     if (out.length == 3) break;
@@ -263,8 +264,7 @@ List<String> _otherFractions(int top, int bottom, List<(int, int)> slips) {
           diagram: board(const [], '$quantity = ? hundreds', quantityLit),
         ),
         WalkthroughStep(
-          prompt:
-              '$rate% takes $rate from each of the $hundreds hundreds. $ask',
+          prompt: '$rate% is $rate for each hundred. $ask',
           answer: '$result',
           distractors: stepDistractors([
             rate,
@@ -505,8 +505,8 @@ GeneratedQuestion findWholeFromPartPercent(Random rand) {
       ),
       WalkthroughStep(
         prompt:
-            'Each group of $percent came from 100. So what is the whole '
-            'number?',
+            'Each group of $percent came from 100. So how big is the '
+            'whole?',
         answer: correct,
         distractors: stepDistractors([part, 100 + part, 100], answer: whole),
         diagram: _board([
@@ -575,7 +575,9 @@ GeneratedQuestion percentChange(Random rand) {
   final changed = _done('change = $delta');
   final overStart = _done('change ÷ start = $delta/$original');
   final simplified = _done('$delta/$original = $top/$bottom');
-  final fractionLines = [changed, overStart, if (common > 1) simplified];
+  // The change itself is the top of the fraction by now; leaving its line
+  // out keeps the board readable above the number pad.
+  final fractionLines = [overStart, if (common > 1) simplified];
   final steps = [
     WalkthroughStep(
       prompt: 'How much did the value go ${isIncrease ? 'up' : 'down'}?',
@@ -1145,10 +1147,12 @@ List<WalkthroughStep> _convertSteps({
       WalkthroughStep(
         prompt: 'What is the biggest number that divides $percent and 100?',
         answer: '$times',
+        // A number that divides both but is not the biggest, then one
+        // that divides only the 100.
         distractors: stepDistractors([
-          if (times != 5) 5,
-          if (times != 10) 10,
-          if (times >= 20) times ~/ 10 else times * 2,
+          for (final d in const [10, 5, 2, 4])
+            if (times % d == 0) d,
+          ...const [10, 20, 25, 4],
         ], answer: times),
         diagram: board([over], 'divide both by ?'),
       ),
