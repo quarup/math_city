@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [ScatterPlotSpec] as a coordinate plot tuned for scatter
 /// data: light grid, integer tick labels, optional axis labels along
@@ -11,6 +12,13 @@ import 'package:math_city/domain/questions/diagram_spec.dart';
 /// Visually distinct from the coordinate-plane widget — the grid is
 /// fainter, the axes are heavier, and dots are filled circles without
 /// per-point captions.
+///
+/// Walk-through states (plan.md Phase 15), all off by default: a point may
+/// carry a [DiagramMark] and a label (placed where it covers nothing), or
+/// be an open ring for a place that is not a data dot; the line of fit may
+/// be marked and carry its equation; and marked horizontal or vertical
+/// stretches (rise, run, a guide up from an x value) may be laid over the
+/// plot.
 class ScatterPlot extends StatelessWidget {
   const ScatterPlot({
     required this.spec,
@@ -63,6 +71,7 @@ class ScatterPlot extends StatelessWidget {
               axisColor: theme.colorScheme.onSurface,
               pointColor: theme.colorScheme.primary,
               fitLineColor: theme.colorScheme.tertiary,
+              haloColor: theme.colorScheme.surface,
               labelStyle:
                   theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11),
               axisLabelStyle:
@@ -88,6 +97,7 @@ class _ScatterPlotPainter extends CustomPainter {
     required this.axisColor,
     required this.pointColor,
     required this.fitLineColor,
+    required this.haloColor,
     required this.labelStyle,
     required this.axisLabelStyle,
   });
@@ -102,6 +112,7 @@ class _ScatterPlotPainter extends CustomPainter {
   final Color axisColor;
   final Color pointColor;
   final Color fitLineColor;
+  final Color haloColor;
   final TextStyle labelStyle;
   final TextStyle axisLabelStyle;
 
@@ -192,27 +203,302 @@ class _ScatterPlotPainter extends CustomPainter {
       canvas.restore();
     }
 
+    // Places the labels must keep clear of: every dot, and points along
+    // the line of fit and the walk-through stretches.
+    final busy = <Offset>[for (final p in spec.points) _pixel(p.x, p.y)];
+    final plotRect = Rect.fromPoints(
+      _pixel(spec.minX, spec.maxY),
+      _pixel(spec.maxX, spec.minY),
+    );
+
     final fit = spec.lineOfFit;
+    (Offset, Offset)? fitVisible;
     if (fit != null) {
-      final plotRect = Rect.fromLTRB(
-        _pixel(spec.minX, spec.maxY).dx,
-        _pixel(spec.minX, spec.maxY).dy,
-        _pixel(spec.maxX, spec.minY).dx,
-        _pixel(spec.maxX, spec.minY).dy,
-      );
-      final visible = _clipLineToRect(fit, plotRect);
-      if (visible != null) {
+      fitVisible = _clipLineToRect(fit, plotRect);
+      if (fitVisible != null) {
         final paint = Paint()
-          ..color = fitLineColor
-          ..strokeWidth = 2.4;
-        _drawDashed(canvas, visible.$1, visible.$2, paint);
+          ..color = markStroke(fit.mark) ?? fitLineColor
+          ..strokeWidth = fit.mark == DiagramMark.none ? 2.4 : 3;
+        _drawDashed(canvas, fitVisible.$1, fitVisible.$2, paint);
+        _sample(fitVisible.$1, fitVisible.$2, busy);
       }
     }
 
+    // Walk-through stretches. One with a value (rise, run) is a thick
+    // solid stroke with the value beside it, on the side away from the
+    // line of fit; one without is a dashed guide.
+    final placed = <Rect>[];
+    final markStyle = axisLabelStyle.copyWith(
+      fontSize: 15,
+      fontWeight: FontWeight.w700,
+    );
+    for (final seg in spec.segments) {
+      final a = _pixel(seg.x1, seg.y1);
+      final b = _pixel(seg.x2, seg.y2);
+      final color = markStroke(seg.mark) ?? axisColor;
+      final label = seg.label;
+      if (label == null) {
+        _drawDashed(
+          canvas,
+          a,
+          b,
+          Paint()
+            ..color = color
+            ..strokeWidth = 2.5,
+        );
+        _sample(a, b, busy);
+        continue;
+      }
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..color = color
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round,
+      );
+      _sample(a, b, busy);
+      final mid = (a + b) / 2;
+      final vertical = seg.x1 == seg.x2;
+      // Which side of the stretch the line of fit passes on.
+      var side = 1.0;
+      if (fitVisible != null) {
+        final f1 = fitVisible.$1;
+        final f2 = fitVisible.$2;
+        if (vertical && (f2.dy - f1.dy).abs() > 1e-6) {
+          final t = (mid.dy - f1.dy) / (f2.dy - f1.dy);
+          if (f1.dx + t * (f2.dx - f1.dx) > mid.dx) side = -1;
+        } else if (!vertical && (f2.dx - f1.dx).abs() > 1e-6) {
+          final t = (mid.dx - f1.dx) / (f2.dx - f1.dx);
+          if (f1.dy + t * (f2.dy - f1.dy) > mid.dy) side = -1;
+        }
+      }
+      final style = markStyle.copyWith(color: markInk(seg.mark) ?? axisColor);
+      final tp = _layout(label, style);
+      final centre = vertical
+          ? mid + Offset(side * (tp.width / 2 + 9), 0)
+          : mid + Offset(0, side * (tp.height / 2 + 6));
+      _drawHaloText(canvas, label, centre, style);
+      placed.add(
+        Rect.fromCenter(center: centre, width: tp.width, height: tp.height),
+      );
+    }
+
+    // Data dots first, then the marked points over them.
     final pointPaint = Paint()..color = pointColor;
     for (final p in spec.points) {
-      canvas.drawCircle(_pixel(p.x, p.y), 5, pointPaint);
+      if (p.mark == DiagramMark.none && !p.ring) {
+        canvas.drawCircle(_pixel(p.x, p.y), 5, pointPaint);
+      }
     }
+    for (final p in spec.points) {
+      if (p.mark == DiagramMark.none && !p.ring) continue;
+      final centre = _pixel(p.x, p.y);
+      final stroke = markStroke(p.mark) ?? axisColor;
+      if (p.ring) {
+        canvas
+          ..drawCircle(
+            centre,
+            7,
+            Paint()
+              ..color = switch (p.mark) {
+                DiagramMark.none => haloColor,
+                DiagramMark.asking => kStepAskingSoft,
+                DiagramMark.worked => kStepWorkedSoft,
+              },
+          )
+          ..drawCircle(
+            centre,
+            7,
+            Paint()
+              ..color = stroke
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 2.5,
+          );
+      } else {
+        if (p.mark == DiagramMark.asking) {
+          canvas.drawCircle(
+            centre,
+            11,
+            Paint()
+              ..color = kStepAsking
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3,
+          );
+        }
+        canvas.drawCircle(centre, 5.5, Paint()..color = stroke);
+      }
+    }
+
+    // Point labels, marked points first so they get the best spots.
+    final labelled = [
+      for (final p in spec.points)
+        if (p.label != null && p.mark != DiagramMark.none) p,
+      for (final p in spec.points)
+        if (p.label != null && p.mark == DiagramMark.none) p,
+    ];
+    for (final p in labelled) {
+      final style = markStyle.copyWith(color: markInk(p.mark) ?? axisColor);
+      final tp = _layout(p.label!, style);
+      final rect = _placeLabel(
+        _pixel(p.x, p.y),
+        Size(tp.width, tp.height),
+        busy,
+        placed,
+        Offset.zero & size,
+        plotRect.left,
+      );
+      placed.add(rect);
+      _drawHaloText(canvas, p.label!, rect.center, style);
+    }
+
+    // The line's equation, in the corner of the plot with most room.
+    final fitLabel = fit?.label;
+    if (fit != null && fitLabel != null) {
+      final style = markStyle.copyWith(
+        fontSize: 16,
+        color: markInk(fit.labelMark) ?? axisColor,
+      );
+      final tp = _layout(fitLabel, style);
+      final w = tp.width + 12;
+      final h = tp.height + 6;
+      final inner = plotRect.deflate(4);
+      Rect? best;
+      var bestScore = double.negativeInfinity;
+      for (final corner in [
+        Rect.fromLTWH(inner.left, inner.top, w, h),
+        Rect.fromLTWH(inner.right - w, inner.top, w, h),
+        Rect.fromLTWH(inner.right - w, inner.bottom - h, w, h),
+        Rect.fromLTWH(inner.left, inner.bottom - h, w, h),
+      ]) {
+        final score = _clearance(corner, busy, placed);
+        if (score > bestScore) {
+          bestScore = score;
+          best = corner;
+        }
+      }
+      final box = RRect.fromRectAndRadius(best!, const Radius.circular(6));
+      final mark = fit.labelMark;
+      canvas
+        ..drawRRect(
+          box,
+          Paint()
+            ..color = switch (mark) {
+              DiagramMark.none => haloColor,
+              DiagramMark.asking => kStepAskingSoft,
+              DiagramMark.worked => kStepWorkedSoft,
+            },
+        )
+        ..drawRRect(
+          box,
+          Paint()
+            ..color = markStroke(mark) ?? markStroke(fit.mark) ?? fitLineColor
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5,
+        );
+      _drawText(canvas, fitLabel, best.center, style);
+    }
+  }
+
+  /// Adds points every few pixels along a–b to [into].
+  void _sample(Offset a, Offset b, List<Offset> into) {
+    final n = math.max(1, ((b - a).distance / 8).ceil());
+    for (var i = 0; i <= n; i++) {
+      into.add(Offset.lerp(a, b, i / n)!);
+    }
+  }
+
+  /// How far [rect] is from everything in [busy], minus a heavy penalty
+  /// for covering a label already in [placed].
+  double _clearance(Rect rect, List<Offset> busy, List<Rect> placed) {
+    var score = double.infinity;
+    for (final o in busy) {
+      final dx = math.max(0, math.max(rect.left - o.dx, o.dx - rect.right));
+      final dy = math.max(0, math.max(rect.top - o.dy, o.dy - rect.bottom));
+      score = math.min(score, math.sqrt(dx * dx + dy * dy));
+    }
+    // Past a comfortable gap more room is no better, so the first
+    // (nearest) spot wins ties.
+    score = math.min(score, 12);
+    for (final r in placed) {
+      if (rect.inflate(2).overlaps(r)) score -= 100;
+    }
+    return score;
+  }
+
+  /// The best spot for a label of [label] size beside the point at
+  /// [centre]: clear of dots, lines and other labels, inside [bounds] and
+  /// right of the y axis at [axisX].
+  Rect _placeLabel(
+    Offset centre,
+    Size label,
+    List<Offset> busy,
+    List<Rect> placed,
+    Rect bounds,
+    double axisX,
+  ) {
+    final dx = label.width / 2 + 12;
+    final dy = label.height / 2 + 10;
+    final others = [
+      for (final o in busy)
+        if ((o - centre).distance > 1) o,
+    ];
+    Rect? best;
+    var bestScore = double.negativeInfinity;
+    for (final offset in [
+      Offset(dx, -dy * 0.7),
+      Offset(-dx, -dy * 0.7),
+      Offset(dx, dy * 0.7),
+      Offset(-dx, dy * 0.7),
+      Offset(0, -dy - 2),
+      Offset(0, dy + 2),
+      Offset(dx + 2, 0),
+      Offset(-dx - 2, 0),
+    ]) {
+      final rect = Rect.fromCenter(
+        center: centre + offset,
+        width: label.width,
+        height: label.height,
+      );
+      var score = _clearance(rect, others, placed);
+      if (rect.left < bounds.left ||
+          rect.right > bounds.right ||
+          rect.top < bounds.top ||
+          rect.bottom > bounds.bottom) {
+        score -= 200;
+      }
+      // Not over the y-axis numbers either.
+      if (rect.left < axisX + 2) score -= 50;
+      if (score > bestScore) {
+        bestScore = score;
+        best = rect;
+      }
+    }
+    return best!;
+  }
+
+  TextPainter _layout(String text, TextStyle style) => TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+  )..layout();
+
+  /// Text with a surface-colored halo behind it, so it stays legible over
+  /// the grid and the dashed line.
+  void _drawHaloText(
+    Canvas canvas,
+    String text,
+    Offset centre,
+    TextStyle style,
+  ) {
+    final halo = style.copyWith(
+      foreground: Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeJoin = StrokeJoin.round
+        ..color = haloColor,
+    );
+    _drawText(canvas, text, centre, halo);
+    _drawText(canvas, text, centre, style);
   }
 
   int _tickStepFor(int span) {
@@ -297,5 +583,6 @@ class _ScatterPlotPainter extends CustomPainter {
       old.gridColor != gridColor ||
       old.axisColor != axisColor ||
       old.pointColor != pointColor ||
-      old.fitLineColor != fitLineColor;
+      old.fitLineColor != fitLineColor ||
+      old.haloColor != haloColor;
 }

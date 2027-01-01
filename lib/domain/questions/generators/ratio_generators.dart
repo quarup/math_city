@@ -413,6 +413,92 @@ GeneratedQuestion proportionalRelationship(Random rand) {
   final maxY = ys.reduce((a, b) => a > b ? a : b);
   final roundedMaxY = ((maxY / 5).ceil()) * 5;
 
+  // Walk-through: y ÷ x at the first dot, what y that makes at x = 3,
+  // then whether the dot at x = 3 is there. The plot grows to hold the
+  // expected point when the real dot falls short of it, and sideways to
+  // leave room for what was found: the line where y ÷ x stays the same.
+  final k = ys.first;
+  final expected = k * 3;
+  final stepMaxY = expected > roundedMaxY
+      ? ((expected / 5).ceil()) * 5
+      : roundedMaxY;
+  ScatterPlotSpec stepPlot({
+    required DiagramMark first,
+    bool guide = false,
+    bool check = false,
+  }) => ScatterPlotSpec(
+    minX: 0,
+    maxX: 7,
+    minY: 0,
+    maxY: stepMaxY,
+    points: [
+      ScatterPlotPoint(
+        x: 1,
+        y: k,
+        mark: first,
+        label: first == DiagramMark.asking ? '(1, $k)' : null,
+      ),
+      ScatterPlotPoint(x: 2, y: ys[1]),
+      if (check)
+        ScatterPlotPoint(
+          x: 3,
+          y: expected,
+          mark: DiagramMark.worked,
+          label: '$k × 3 = $expected',
+          ring: true,
+        ),
+      ScatterPlotPoint(
+        x: 3,
+        y: ys[2],
+        mark: check ? DiagramMark.asking : DiagramMark.none,
+        label: check ? '(3, ${ys[2]})' : null,
+      ),
+    ],
+    lineOfFit: first == DiagramMark.worked
+        ? ScatterPlotLineOfFit(
+            x1: 0,
+            y1: 0,
+            x2: 1,
+            y2: k,
+            mark: DiagramMark.worked,
+            label: 'y ÷ x = $k',
+            labelMark: DiagramMark.worked,
+          )
+        : null,
+    segments: [
+      if (guide) ScatterPlotSegment(x1: 3, y1: 0, x2: 3, y2: stepMaxY),
+    ],
+  );
+  List<String> wrong(int answer, List<int> slips) => [
+    for (final s in slips.toSet())
+      if (s != answer && s > 0) '$s',
+  ].take(3).toList();
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: 'What is y ÷ x for the orange dot?',
+      answer: '$k',
+      distractors: wrong(k, [k + 1, k - 1, 1, k * 2]),
+      // Choices, not auto: the question itself is never typed.
+      entry: StepEntry.choices,
+      diagram: stepPlot(first: DiagramMark.asking),
+    ),
+    WalkthroughStep(
+      prompt: 'If y ÷ x is always $k, what is y when x is 3?',
+      answer: '$expected',
+      distractors: wrong(expected, [k + 3, k, k * 2, k * 4]),
+      entry: StepEntry.choices,
+      diagram: stepPlot(first: DiagramMark.worked, guide: true),
+    ),
+    WalkthroughStep(
+      prompt: 'Is y proportional to x?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: stepPlot(first: DiagramMark.worked, check: true),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'proportional_relationship',
     prompt: 'x: $tableX; y: $tableY. Is y proportional to x?',
@@ -436,6 +522,7 @@ GeneratedQuestion proportionalRelationship(Random rand) {
         'y ÷ x changes across rows — so it is not proportional.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

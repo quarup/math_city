@@ -226,6 +226,107 @@ GeneratedQuestion informalLineOfFit(Random rand) {
     '0',
   ];
 
+  // Walk-through: two points on the dashed line, the rise and the run
+  // between them, then rise ÷ run.
+  final rise = p2.y - p1.y;
+  const run = 2;
+  ScatterPlotSpec stepPlot({
+    required DiagramMark riseMark,
+    DiagramMark runMark = DiagramMark.none,
+  }) => ScatterPlotSpec(
+    minX: -6,
+    maxX: 6,
+    minY: -6,
+    maxY: 6,
+    points: [
+      ...points,
+      ScatterPlotPoint(x: p1.x, y: p1.y, label: 'A', ring: true),
+      ScatterPlotPoint(x: p2.x, y: p2.y, label: 'B', ring: true),
+    ],
+    lineOfFit: ScatterPlotLineOfFit(
+      x1: p1.x,
+      y1: p1.y,
+      x2: p2.x,
+      y2: p2.y,
+    ),
+    segments: [
+      // The run along A's height, then the rise up (or down) to B.
+      if (runMark != DiagramMark.none)
+        ScatterPlotSegment(
+          x1: p1.x,
+          y1: p1.y,
+          x2: p2.x,
+          y2: p1.y,
+          mark: runMark,
+          label: runMark == DiagramMark.worked ? '$run' : '?',
+        ),
+      ScatterPlotSegment(
+        x1: p2.x,
+        y1: p1.y,
+        x2: p2.x,
+        y2: p2.y,
+        mark: riseMark,
+        label: riseMark == DiagramMark.worked ? _signed(rise) : '?',
+      ),
+    ],
+  );
+  final steps = <WalkthroughStep>[
+    if (rise > 0)
+      WalkthroughStep(
+        prompt: 'From A to B, how far up do you go?',
+        answer: '$rise',
+        distractors: ['${rise * 2}', '${rise + 1}', '${rise - 1}'],
+        // Choices here and for the run: the number pad would shrink the
+        // plot too far to count squares on.
+        entry: StepEntry.choices,
+        diagram: stepPlot(riseMark: DiagramMark.asking),
+      )
+    else
+      WalkthroughStep(
+        // Going down is a negative rise: the step says which way and
+        // asks for the sign.
+        prompt: 'From A to B you go down ${-rise}. What is the rise?',
+        answer: _signed(rise),
+        distractors: _distinctStrings(_signed(rise), [
+          _signed(-rise),
+          _signed(run),
+          _signed(rise - 1),
+          _signed(rise + 1),
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: stepPlot(riseMark: DiagramMark.asking),
+      ),
+    WalkthroughStep(
+      prompt: 'From A to B, how far across do you go?',
+      answer: '$run',
+      distractors: [if (rise.abs() != run) '${rise.abs()}' else '4', '1', '3'],
+      entry: StepEntry.choices,
+      diagram: stepPlot(
+        riseMark: DiagramMark.worked,
+        runMark: DiagramMark.asking,
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Slope is rise ÷ run. What is the slope?',
+      answer: correct,
+      distractors: _distinctStrings(correct, [
+        // Slips: did not divide, lost the sign, took the run.
+        _signed(rise),
+        _signed(-m),
+        _signed(run),
+        _signed(m + 1),
+        _signed(m - 1),
+      ]),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: stepPlot(
+        riseMark: DiagramMark.worked,
+        runMark: DiagramMark.worked,
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'informal_line_of_fit',
     prompt: 'What is the slope of the dashed line of best fit?',
@@ -249,6 +350,7 @@ GeneratedQuestion informalLineOfFit(Random rand) {
       'Slope = (${m + b} − ${-m + b}) / (1 − ${-1}) = ${2 * m} / 2 = $m.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

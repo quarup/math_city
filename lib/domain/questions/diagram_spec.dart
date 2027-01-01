@@ -1204,10 +1204,53 @@ class ColumnCell {
 /// One point on a [ScatterPlotSpec]. Parallel to [CoordinatePlanePoint]
 /// but without a per-point label — scatter plots show un-named dots.
 class ScatterPlotPoint {
-  const ScatterPlotPoint({required this.x, required this.y});
+  const ScatterPlotPoint({
+    required this.x,
+    required this.y,
+    this.mark = DiagramMark.none,
+    this.label,
+    this.ring = false,
+  });
 
   final int x;
   final int y;
+
+  /// Walk-through state: the dot a step asks about (orange, ringed) or
+  /// one already read (green).
+  final DiagramMark mark;
+
+  /// Text written beside the point during a walk-through (its
+  /// coordinates, a letter, `?`), in the mark's color. Null draws none.
+  final String? label;
+
+  /// Draws an open ring instead of a filled dot: a place on the plot that
+  /// is not one of the data points (a point picked on the line, where a
+  /// dot should be).
+  final bool ring;
+}
+
+/// A horizontal or vertical stretch between two grid points of a
+/// [ScatterPlotSpec], drawn during a walk-through: the run and the rise
+/// between two points of the line (with [label]), or a guide up from an
+/// x value (without).
+class ScatterPlotSegment {
+  const ScatterPlotSegment({
+    required this.x1,
+    required this.y1,
+    required this.x2,
+    required this.y2,
+    this.mark = DiagramMark.asking,
+    this.label,
+  }) : assert(x1 == x2 || y1 == y2, 'a segment is horizontal or vertical');
+
+  final int x1;
+  final int y1;
+  final int x2;
+  final int y2;
+  final DiagramMark mark;
+
+  /// The value written beside the stretch (`?` while asked about).
+  final String? label;
 }
 
 /// Dashed best-fit line anchored at two distinct points. Used by
@@ -1219,6 +1262,9 @@ class ScatterPlotLineOfFit {
     required this.y1,
     required this.x2,
     required this.y2,
+    this.mark = DiagramMark.none,
+    this.label,
+    this.labelMark = DiagramMark.none,
   }) : assert(
          x1 != x2 || y1 != y2,
          'line-of-fit anchor points must differ',
@@ -1228,6 +1274,16 @@ class ScatterPlotLineOfFit {
   final int y1;
   final int x2;
   final int y2;
+
+  /// Walk-through state of the line itself.
+  final DiagramMark mark;
+
+  /// The line's equation (or the working on it, `y = 28 + 8`), written in
+  /// the emptiest corner of the plot during a walk-through.
+  final String? label;
+
+  /// Walk-through state of [label].
+  final DiagramMark labelMark;
 }
 
 /// A scatter plot — a coordinate-plane variant tuned for displaying
@@ -1248,6 +1304,7 @@ class ScatterPlotSpec extends DiagramSpec {
     this.lineOfFit,
     this.xAxisLabel,
     this.yAxisLabel,
+    this.segments = const [],
   }) : assert(maxX > minX, 'maxX must be > minX'),
        assert(maxY > minY, 'maxY must be > minY');
 
@@ -1266,6 +1323,9 @@ class ScatterPlotSpec extends DiagramSpec {
   /// Optional axis label drawn to the left of the y-axis, rotated 90°
   /// (e.g. "Score").
   final String? yAxisLabel;
+
+  /// Walk-through stretches drawn over the plot (rise, run, a guide).
+  final List<ScatterPlotSegment> segments;
 }
 
 /// A regular polygon parameterized by side count. Distinct from

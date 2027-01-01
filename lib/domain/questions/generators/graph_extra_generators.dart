@@ -325,6 +325,63 @@ GeneratedQuestion interpretSlopeInterceptData(Random rand) {
   // Show the best-fit line as a dashed overlay.
   final askX = rand.nextInt(5) + 10; // 10..14 (extrapolation)
   final correct = m * askX + b;
+
+  // Walk-through: the plot stretches out to the x asked about, the line
+  // carries its equation, and the two sums are m × x, then + b. The
+  // first prompt repeats the equation because beside the number pad the
+  // plot is too small to read it from.
+  final product = m * askX;
+  ScatterPlotSpec stepPlot({required bool multiplied}) => ScatterPlotSpec(
+    minX: 0,
+    maxX: 15,
+    minY: 0,
+    maxY: m * 15 + b + 2,
+    points: [
+      ...points,
+      ScatterPlotPoint(
+        x: askX,
+        y: correct,
+        mark: DiagramMark.asking,
+        label: '?',
+        ring: true,
+      ),
+    ],
+    lineOfFit: ScatterPlotLineOfFit(
+      x1: 0,
+      y1: b,
+      x2: 8,
+      y2: m * 8 + b,
+      label: multiplied ? 'y = $product + $b' : 'y = ${m}x + $b',
+      labelMark: multiplied ? DiagramMark.worked : DiagramMark.none,
+    ),
+    segments: [
+      ScatterPlotSegment(x1: askX, y1: 0, x2: askX, y2: correct),
+    ],
+  );
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: 'y = ${m}x + $b, and x is $askX. What is $m × $askX?',
+      answer: '$product',
+      distractors: stepDistractors([
+        m + askX,
+        m * (askX - 1),
+        m * 10,
+      ], answer: product),
+      diagram: stepPlot(multiplied: false),
+    ),
+    WalkthroughStep(
+      prompt: 'Now add $b. What is y?',
+      answer: '$correct',
+      distractors: stepDistractors([
+        // Slips: forgot the intercept, took it away.
+        product,
+        product - b,
+        correct + 10,
+      ], answer: correct),
+      diagram: stepPlot(multiplied: true),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'interpret_slope_intercept_data',
     prompt:
@@ -354,6 +411,7 @@ GeneratedQuestion interpretSlopeInterceptData(Random rand) {
       'y = ${m}x + $b at x = $askX:',
       '$m × $askX + $b = $correct.',
     ],
+    steps: steps,
   );
 }
 

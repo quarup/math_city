@@ -73,6 +73,69 @@ GeneratedQuestion scatterPlotConstruct(Random rand) {
 
   final tableRows = pairs.map((p) => '(${p[0]}, ${p[1]})').join('; ');
 
+  // Walk-through: count the dots (one short), read one dot, then with
+  // every dot read, find the listed pair that has none.
+  final read = plotted.first;
+  ScatterPlotSpec stepPlot(DiagramMark firstDot, {bool allRead = false}) =>
+      ScatterPlotSpec(
+        minX: 0,
+        maxX: 11,
+        minY: 0,
+        maxY: 11,
+        points: [
+          for (final p in plotted)
+            if (allRead)
+              ScatterPlotPoint(
+                x: p.x,
+                y: p.y,
+                mark: DiagramMark.worked,
+                label: _coord(p.x, p.y),
+              )
+            else if (p == read)
+              ScatterPlotPoint(
+                x: p.x,
+                y: p.y,
+                mark: firstDot,
+                label: firstDot == DiagramMark.asking ? '?' : null,
+              )
+            else
+              p,
+        ],
+      );
+  final readChoices = <String>{
+    // Slip: x and y swapped.
+    _coord(read.y, read.x),
+    _coord(mx, my),
+    for (final p in plotted.skip(1)) _coord(p.x, p.y),
+  }.take(3).toList();
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: '5 pairs are listed. How many dots are on the plot?',
+      answer: '4',
+      distractors: const ['5', '3', '6'],
+      // Choices: the number pad would shrink the plot too far to count on.
+      entry: StepEntry.choices,
+      diagram: stepPlot(DiagramMark.none),
+    ),
+    WalkthroughStep(
+      prompt: 'Which pair is the orange dot?',
+      answer: _coord(read.x, read.y),
+      distractors: readChoices,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: stepPlot(DiagramMark.asking),
+      practices: 'read_first_quadrant',
+    ),
+    WalkthroughStep(
+      prompt: 'List: $tableRows. Which pair has no dot?',
+      answer: _coord(mx, my),
+      distractors: distractorPairs.map((p) => _coord(p[0], p[1])).toList(),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: stepPlot(DiagramMark.worked, allRead: true),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'scatter_plot_construct',
     prompt:
@@ -92,6 +155,7 @@ GeneratedQuestion scatterPlotConstruct(Random rand) {
       "It's ${_coord(mx, my)}.",
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 
