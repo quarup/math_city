@@ -195,7 +195,8 @@ final correctAnswerCountsProvider = FutureProvider<Map<String, int>>((
 // (introduced ∩ generator-registered), split into the frontier tier
 // (challenging / comfortable) and the review tier (mastered, not outgrown).
 // Always `kWheelSegments` when the tiers allow, with at least `kMinRotation`
-// segments changed since the wheel the player last saw.
+// segments changed since the wheel the player last saw, and never the concept
+// the last spin landed on.
 //
 // The provider rebuilds whenever proficiency or the introduced set changes —
 // once per answered question — so the sample the summary screen's "Spin
@@ -216,6 +217,26 @@ final lastWheelProvider = NotifierProvider<LastWheelNotifier, Set<String>>(
   LastWheelNotifier.new,
 );
 
+/// The concept the active player's last spin landed on, or null before this
+/// session's first spin. `SpinOverlay` records it; `wheelConceptsProvider`
+/// watches it, so the next wheel leaves that concept off even when the
+/// player backed out without answering.
+class LastLandedConceptNotifier extends Notifier<String?> {
+  @override
+  String? build() {
+    ref.watch(activePlayerIdProvider); // another player starts afresh
+    return null;
+  }
+
+  String? get landed => state;
+  set landed(String? conceptId) => state = conceptId;
+}
+
+final lastLandedConceptProvider =
+    NotifierProvider<LastLandedConceptNotifier, String?>(
+      LastLandedConceptNotifier.new,
+    );
+
 final wheelConceptsProvider = FutureProvider<List<Concept>>((ref) async {
   final profMap = await ref.watch(proficiencyProvider.future);
   final introduced = await ref.watch(introducedConceptsProvider.future);
@@ -223,6 +244,10 @@ final wheelConceptsProvider = FutureProvider<List<Concept>>((ref) async {
   final player = await ref.watch(activePlayerProvider.future);
   final engine = ref.watch(dagEngineProvider);
   final effectiveGrade = engine.effectiveGradeFor(player.gradeLevel);
+  // After a restart, the saved answers say what was played last.
+  final justPlayed =
+      ref.watch(lastLandedConceptProvider) ??
+      await ref.watch(appDatabaseProvider).lastAnsweredConceptId(player.id);
 
   bool playable(Concept c) =>
       introduced.contains(c.id) && registry.isImplemented(c.id);
@@ -261,7 +286,9 @@ final wheelConceptsProvider = FutureProvider<List<Concept>>((ref) async {
   // Fallback: everything introduced is outgrown. Keep the wheel spinning on
   // whatever is playable rather than showing nothing.
   if (frontier.isEmpty && review.isEmpty) {
-    return allConcepts.where(playable).toList()..sort(compareConceptDifficulty);
+    final all = allConcepts.where(playable).toList();
+    return (all.length > 1 ? withoutConcept(all, justPlayed) : all)
+      ..sort(compareConceptDifficulty);
   }
 
   return selectWheelConcepts(
@@ -269,6 +296,7 @@ final wheelConceptsProvider = FutureProvider<List<Concept>>((ref) async {
     review: review,
     previous: ref.read(lastWheelProvider),
     random: Random(),
+    justPlayed: justPlayed,
   );
 });
 

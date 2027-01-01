@@ -202,6 +202,33 @@ void main() {
       }
     });
 
+    test('the concept just played is never on the next wheel', () {
+      for (final played in ['f0', 'r0']) {
+        for (var seed = 0; seed < 50; seed++) {
+          final wheel = selectWheelConcepts(
+            frontier: frontier12,
+            review: review5,
+            previous: const {},
+            random: Random(seed),
+            justPlayed: played,
+          );
+          expect(wheel, hasLength(kWheelSegments));
+          expect(_ids(wheel), isNot(contains(played)));
+        }
+      }
+    });
+
+    test('a sole candidate stays on even when just played', () {
+      final wheel = selectWheelConcepts(
+        frontier: _many('f', 1),
+        review: const [],
+        previous: const {'f0'},
+        random: Random(1),
+        justPlayed: 'f0',
+      );
+      expect(_ids(wheel), {'f0'});
+    });
+
     test('output is sorted by difficulty and deterministic per seed', () {
       final a = selectWheelConcepts(
         frontier: frontier12,

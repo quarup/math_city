@@ -104,6 +104,7 @@ class _SpinOverlayState extends ConsumerState<SpinOverlay> {
   void _onConceptSelected(String conceptId) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      ref.read(lastLandedConceptProvider.notifier).landed = conceptId;
       final profMap = ref.read(proficiencyProvider).asData?.value ?? {};
       if (_neverPlayed(conceptId, profMap)) {
         setState(() => _celebrating = conceptId);

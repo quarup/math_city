@@ -1243,6 +1243,17 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// The concept the player answered most recently, or null if none yet.
+  Future<String?> lastAnsweredConceptId(int playerId) async {
+    final row =
+        await (select(conceptProficiencies)
+              ..where((t) => t.playerId.equals(playerId))
+              ..orderBy([(t) => OrderingTerm.desc(t.lastUpdatedAt)])
+              ..limit(1))
+            .getSingleOrNull();
+    return row?.conceptId;
+  }
+
   // ---- Introduced-concept helpers ----
 
   Future<Set<String>> introducedConceptIdsForPlayer(int playerId) async {

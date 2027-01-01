@@ -128,8 +128,51 @@ void main() {
       final container = await _setupContainer(db, pid);
       addTearDown(container.dispose);
 
+      // All but the one answered last.
       final wheel = await container.read(wheelConceptsProvider.future);
-      expect(wheel, hasLength(6));
+      expect(wheel, hasLength(5));
+    });
+
+    test('the concept just landed on is off the next wheel', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final pid = await _seedFrontierPlayer(db);
+      final container = await _setupContainer(db, pid);
+      addTearDown(container.dispose);
+
+      var wheel = await container.read(wheelConceptsProvider.future);
+      for (var i = 0; i < 20; i++) {
+        final landed = wheel[i % wheel.length].id;
+        container.read(lastLandedConceptProvider.notifier).landed = landed;
+        // Every other spin is abandoned without an answer.
+        if (i.isEven) {
+          await container
+              .read(proficiencyProvider.notifier)
+              .recordAnswer(landed, correct: true, usesKeypad: false);
+        }
+        // The overlay builds from `asData`: it must not see the old wheel.
+        expect(container.read(wheelConceptsProvider).asData, isNull);
+        wheel = await container.read(wheelConceptsProvider.future);
+        expect(wheel.map((c) => c.id), isNot(contains(landed)));
+      }
+    });
+
+    test('after a restart the last answered concept is still off', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final pid = await _seedFrontierPlayer(db);
+      final before = await _setupContainer(db, pid);
+      final wheel = await before.read(wheelConceptsProvider.future);
+      final played = wheel.first.id;
+      await before
+          .read(proficiencyProvider.notifier)
+          .recordAnswer(played, correct: false, usesKeypad: false);
+      before.dispose();
+
+      for (var i = 0; i < 20; i++) {
+        final after = await _setupContainer(db, pid);
+        final next = await after.read(wheelConceptsProvider.future);
+        expect(next.map((c) => c.id), isNot(contains(played)));
+        after.dispose();
+      }
     });
 
     test('mastered concepts fill at most kReviewSlots review slots', () async {
@@ -215,6 +258,10 @@ void main() {
 
         final container = await _setupContainer(db, pid);
         addTearDown(container.dispose);
+        // The just-played concept is off the wheel anyway; make it the
+        // retired one so it can't hide the others.
+        container.read(lastLandedConceptProvider.notifier).landed =
+            'add_within_5';
 
         final wheel = await container.read(wheelConceptsProvider.future);
         final ids = wheel.map((c) => c.id).toSet();

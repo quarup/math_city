@@ -56,10 +56,13 @@ WheelTier wheelTierFor({
 ///
 /// [frontier] and [review] are the playable concepts in each tier;
 /// [previous] is the set of concept IDs the player last saw on the wheel
-/// (empty for the first spin). Returns up to [kWheelSegments] concepts sorted
-/// by difficulty so the layout stays readable.
+/// (empty for the first spin); [justPlayed] is the concept the last spin
+/// landed on (null when there was none). Returns up to [kWheelSegments]
+/// concepts sorted by difficulty so the layout stays readable.
 ///
 /// Slot rules:
+///   - [justPlayed] stays off, so no concept comes up twice in a row; only
+///     when it is the sole candidate does it stay on;
 ///   - review gets `min(kReviewSlots, review.length)` slots, frontier the
 ///     rest; if frontier can't fill its share, review fills the remainder
 ///     (and vice versa), so the wheel is only short when both tiers are;
@@ -71,22 +74,27 @@ List<Concept> selectWheelConcepts({
   required List<Concept> review,
   required Set<String> previous,
   required Random random,
+  String? justPlayed,
 }) {
-  var reviewCount = min(kReviewSlots, review.length);
-  final frontierCount = min(kWheelSegments - reviewCount, frontier.length);
+  final leaveOff = frontier.length + review.length > 1 ? justPlayed : null;
+  final learning = withoutConcept(frontier, leaveOff);
+  final mastered = withoutConcept(review, leaveOff);
+
+  var reviewCount = min(kReviewSlots, mastered.length);
+  final frontierCount = min(kWheelSegments - reviewCount, learning.length);
   if (frontierCount + reviewCount < kWheelSegments) {
-    reviewCount = min(kWheelSegments - frontierCount, review.length);
+    reviewCount = min(kWheelSegments - frontierCount, mastered.length);
   }
 
   final frontierPick = _pickTier(
-    frontier,
+    learning,
     count: frontierCount,
     freshQuota: kMinRotation,
     previous: previous,
     random: random,
   );
   final reviewPick = _pickTier(
-    review,
+    mastered,
     count: reviewCount,
     freshQuota: kMinRotation - frontierPick.freshTaken,
     previous: previous,
@@ -96,6 +104,12 @@ List<Concept> selectWheelConcepts({
   return [...frontierPick.picks, ...reviewPick.picks]
     ..sort(compareConceptDifficulty);
 }
+
+/// [concepts] minus the one with [conceptId] (all of them when it is null).
+List<Concept> withoutConcept(List<Concept> concepts, String? conceptId) => [
+  for (final c in concepts)
+    if (c.id != conceptId) c,
+];
 
 class _TierPick {
   const _TierPick(this.picks, this.freshTaken);
