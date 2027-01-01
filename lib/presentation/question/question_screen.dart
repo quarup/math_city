@@ -964,7 +964,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
         onKey: _onStepKey,
         extraChars: step.entry == StepEntry.inPlace
             ? const []
-            : _extraCharsFor(question),
+            : stepKeypadCharsFor(step, question),
         fill: fill,
       );
     }
@@ -1502,6 +1502,37 @@ List<String> extraKeypadCharsFor(GeneratedQuestion q) {
 
 List<String> _extraCharsFor(GeneratedQuestion q) => extraKeypadCharsFor(q);
 
+/// The extra keys of a walk-through step's pad: what the step's own
+/// answer can need, not the question's. A whole-number step inside a
+/// fraction question gets no "/" key, and a fraction step inside a
+/// whole-number question gets one. The key set follows the step's
+/// format and its choices, never the answer alone, and the minus key
+/// shows whenever the question has one, so it cannot give a sign away.
+///
+/// Exposed for unit tests.
+List<String> stepKeypadCharsFor(WalkthroughStep step, GeneratedQuestion q) {
+  const order = ['−', '+', '.', '/', ' ', ':', 'R'];
+  final present = <String>{
+    ...switch (step.answerFormat) {
+      AnswerFormat.fraction => const ['/'],
+      AnswerFormat.mixedNumber => const ['/', ' '],
+      AnswerFormat.decimal => const ['.'],
+      _ => const <String>[],
+    },
+    if (extraKeypadCharsFor(q).contains('−')) '−',
+  };
+  for (final choice in [step.answer, ...step.distractors]) {
+    for (final raw in choice.split('')) {
+      final c = raw == '-' ? '−' : raw;
+      if (order.contains(c)) present.add(c);
+    }
+  }
+  return [
+    for (final c in order)
+      if (present.contains(c)) c,
+  ];
+}
+
 // ---------------------------------------------------------------------------
 // Celebration overlays
 // ---------------------------------------------------------------------------
@@ -1724,8 +1755,11 @@ class _PromptCard extends StatelessWidget {
           ),
         ),
         Positioned(
-          top: -12,
-          left: -10,
+          // A step's card is slimmer, so its speaker sits further out:
+          // at the question's offsets it covered the first letter of a
+          // prompt whose first line filled the card.
+          top: step ? -18 : -12,
+          left: step ? -16 : -10,
           child: SpeakerChip(
             items: [SpeechItem('prompt', prompt)],
             tooltip: 'Hear the question',

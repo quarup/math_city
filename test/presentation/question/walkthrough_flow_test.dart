@@ -148,7 +148,14 @@ void main() {
 
   Future<void> type(WidgetTester tester, String text) async {
     for (final c in text.split('')) {
-      await tester.tap(key(c == '-' ? '−' : c));
+      // `.last`: the pad's own answer field can show the same text as a
+      // key (after typing one 6, "6" is there twice); the keys come last.
+      final label = switch (c) {
+        '-' => '−',
+        ' ' => 'and',
+        _ => c,
+      };
+      await tester.tap(key(label).last);
       await tester.pump();
     }
   }
@@ -188,7 +195,10 @@ void main() {
     required bool right,
   }) async {
     final answer = right ? q.correctAnswer : q.distractors.first;
-    final usesPad = keypad && formatSupportsKeypad(q.answerFormat);
+    final usesPad =
+        keypad &&
+        !q.multipleChoiceOnly &&
+        formatSupportsKeypad(q.answerFormat);
     // A scratch-pad question on a phone folds its keypad behind Answer.
     final open = find.text('Answer');
     if (usesPad && open.evaluate().isNotEmpty) {
@@ -206,7 +216,8 @@ void main() {
       await type(tester, d);
       await tester.tap(check);
     } else {
-      await type(tester, answer);
+      // The pad has no comma key; "70,000" is typed as 70000.
+      await type(tester, answer.replaceAll(',', ''));
       await tester.tap(check);
     }
     for (var i = 0; i < 6; i++) {
