@@ -89,8 +89,8 @@ GeneratedQuestion twoPatternRelationships(Random rand) {
     steps: [
       WalkthroughStep(
         prompt:
-            'Pattern $pattern adds $step each step. '
-            'What is $askStep\u00A0×\u00A0$step?',
+            'Pattern $pattern adds $step each step. At step $askStep, '
+            'what is $askStep\u00A0×\u00A0$step?',
         answer: '$value',
         distractors: stepDistractors([
           otherValue,
@@ -216,6 +216,9 @@ GeneratedQuestion graphProportionalSlope(Random rand) {
     explanation: [
       'When x = 1, y = $k. So the slope is $k.',
     ],
+    // Always answered from choices (see multipleChoiceOnly below), so the
+    // format says so too: nothing then expects a number pad here.
+    answerFormat: AnswerFormat.string,
     steps: [
       WalkthroughStep(
         // Going down is a negative rise: say which way and ask for it.

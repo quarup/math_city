@@ -143,6 +143,10 @@ class _CoordinatePlanePainter extends CustomPainter {
       _drawLabel(canvas, '0', _pixel(0, 0) + const Offset(-8, 8));
     }
 
+    // The polygon edges, lines and axes: what a walk-through label should
+    // not sit on when it has the choice.
+    final strokes = <(Offset, Offset)>[];
+
     // Polygons (drawn first, beneath lines and points). Each polygon is
     // auto-closed (last vertex → first).
     for (final poly in spec.polygons) {
@@ -157,6 +161,11 @@ class _CoordinatePlanePainter extends CustomPainter {
         }
       }
       path.close();
+      for (var i = 0; i < poly.vertices.length; i++) {
+        final a = poly.vertices[i];
+        final b = poly.vertices[(i + 1) % poly.vertices.length];
+        strokes.add((_pixel(a.x, a.y), _pixel(b.x, b.y)));
+      }
       switch (poly.style) {
         case CoordinatePlanePolygonStyle.solid:
           final fillPaint = Paint()
@@ -195,6 +204,7 @@ class _CoordinatePlanePainter extends CustomPainter {
     for (final line in spec.lines) {
       final visible = _clipLineToRect(line, plotRect);
       if (visible == null) continue;
+      strokes.add(visible);
       final paint = Paint()
         ..color = line.style == CoordinatePlaneLineStyle.solid
             ? solidLineColor
@@ -224,6 +234,64 @@ class _CoordinatePlanePainter extends CustomPainter {
         ),
     ];
     final segmentLabelStyle = pointLabelStyle.copyWith(fontSize: 16);
+    // Strokes as rows of small boxes (a slanted one has no useful
+    // bounding box), plus the `0` at the origin.
+    final soft = <Rect>[];
+    if (walking) {
+      final hasX = spec.minY <= 0 && 0 <= spec.maxY;
+      final hasY = spec.minX <= 0 && 0 <= spec.maxX;
+      if (hasX) strokes.add((_pixel(spec.minX, 0), _pixel(spec.maxX, 0)));
+      if (hasY) strokes.add((_pixel(0, spec.minY), _pixel(0, spec.maxY)));
+      if (hasX && hasY) {
+        soft.add(
+          Rect.fromCenter(
+            center: _pixel(0, 0) + const Offset(-8, 8),
+            width: 10,
+            height: 12,
+          ),
+        );
+      }
+      for (final (a, b) in strokes) {
+        final length = (b - a).distance;
+        if (length < 1) continue;
+        for (var d = 0.0; d <= length; d += 5) {
+          soft.add(
+            Rect.fromCircle(center: a + (b - a) * (d / length), radius: 1.5),
+          );
+        }
+      }
+    }
+    // How bad a label at [r] is: on a dot, a walk-through stroke or
+    // another label is far worse than on a line of the picture.
+    double cost(Rect r, {int? ownDot}) {
+      var c = 0.0;
+      for (final t in taken) {
+        if (r.overlaps(t)) c += 100;
+      }
+      for (final (j, dot) in dots.indexed) {
+        if (j != ownDot && r.overlaps(dot)) c += 100;
+      }
+      for (final t in soft) {
+        if (r.overlaps(t)) c += 3;
+      }
+      return c;
+    }
+
+    // The cheapest of [spots] (earlier ones win a tie), and whether it
+    // still lies on a line of the picture and needs a plate behind it.
+    (Offset, bool) best(Iterable<Offset> spots, Size box, {int? ownDot}) {
+      Offset? pick;
+      var least = double.infinity;
+      for (final (i, o) in spots.indexed) {
+        final c = cost((o & box).inflate(2), ownDot: ownDot) + i * 0.5;
+        if (c < least) {
+          least = c;
+          pick = o;
+        }
+      }
+      final onLine = soft.any((pick! & box).overlaps);
+      return (pick, onLine);
+    }
 
     // Walk-through segments (rise, run, a side, the way to a point): a
     // thick stroke, with its value (or `?`) beside it on a halo so it
@@ -291,11 +359,6 @@ class _CoordinatePlanePainter extends CustomPainter {
           o.dx + tp.width <= size.width &&
           o.dy >= 0 &&
           o.dy + tp.height <= plotRect.bottom + 2;
-      bool clear(Offset o) {
-        final r = o & tp.size;
-        return !dots.any(r.overlaps) && !taken.any(r.overlaps);
-      }
-
       // The middle of the usual side, unless a dot or another label is
       // there or it leaves the plot: then the other side, then along.
       final spots = [
@@ -306,11 +369,12 @@ class _CoordinatePlanePainter extends CustomPainter {
         spot(0.3, usual: false),
         spot(0.7, usual: false),
       ];
-      final fitting = spots.where(fits);
-      final topLeft =
-          fitting.where(clear).firstOrNull ??
-          fitting.firstOrNull ??
-          spots.first;
+      final fitting = spots.where(fits).toList();
+      final (topLeft, onLine) = best(
+        fitting.isEmpty ? [spots.first] : fitting,
+        tp.size,
+      );
+      if (onLine) _paintPlate(canvas, topLeft & tp.size);
       _paintHaloText(canvas, tp, label, style, topLeft);
       taken.add(topLeft & tp.size);
     }
@@ -376,33 +440,37 @@ class _CoordinatePlanePainter extends CustomPainter {
         Offset(centre.dx - 8 - tp.width, down),
         Offset(centre.dx - tp.width / 2, up - 10),
         Offset(centre.dx - tp.width / 2, down + 10),
+        Offset(centre.dx + 12, centre.dy - tp.height / 2),
+        Offset(centre.dx - 12 - tp.width, centre.dy - tp.height / 2),
       ];
       bool onPlot(Offset o) =>
           o.dx >= plotRect.left &&
           o.dx + tp.width <= size.width &&
           o.dy >= 0 &&
           o.dy + tp.height <= plotRect.bottom + 2;
-      bool clear(Offset o) {
-        final r = (o & tp.size).inflate(2);
-        if (taken.any(r.overlaps)) return false;
-        for (final (j, dot) in dots.indexed) {
-          if (j != i && r.overlaps(dot)) return false;
-        }
-        return true;
-      }
-
-      final onPlotSpots = spots.where(onPlot);
-      final topLeft =
-          onPlotSpots.where(clear).firstOrNull ??
-          onPlotSpots.firstOrNull ??
-          spots.first;
+      final onPlotSpots = spots.where(onPlot).toList();
+      final (topLeft, onLine) = best(
+        onPlotSpots.isEmpty ? [spots.first] : onPlotSpots,
+        tp.size,
+        ownDot: i,
+      );
       if (p.mark == DiagramMark.none) {
         tp.paint(canvas, topLeft);
       } else {
+        if (onLine) _paintPlate(canvas, topLeft & tp.size);
         _paintHaloText(canvas, tp, label, style, topLeft);
       }
       taken.add(topLeft & tp.size);
     }
+  }
+
+  /// A surface-colored plate behind a walk-through label that has to sit
+  /// on a line of the picture, so the line does not strike it through.
+  void _paintPlate(Canvas canvas, Rect box) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(box.inflate(2), const Radius.circular(4)),
+      Paint()..color = haloColor.withValues(alpha: 0.9),
+    );
   }
 
   /// [text] at [topLeft] with a surface-colored halo behind it. [tp] is

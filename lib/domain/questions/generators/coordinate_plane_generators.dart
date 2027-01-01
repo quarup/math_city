@@ -173,6 +173,15 @@ GeneratedQuestion plotFirstQuadrant(Random rand) {
     y2: 10,
     mark: DiagramMark.asking,
   );
+  // The steps up that were found: the way ends on the point.
+  final wentUp = CoordinatePlaneSegment(
+    x1: x,
+    y1: 0,
+    x2: x,
+    y2: y,
+    mark: DiagramMark.worked,
+    label: '$y',
+  );
 
   return GeneratedQuestion(
     conceptId: 'plot_first_quadrant',
@@ -214,9 +223,7 @@ GeneratedQuestion plotFirstQuadrant(Random rand) {
         ]),
       ),
       WalkthroughStep(
-        prompt:
-            'The point is at ${_coord(x, y)}. You went $x across. '
-            'How far up do you go?',
+        prompt: 'The point is at ${_coord(x, y)}. How far up do you go?',
         answer: '$y',
         distractors: _planeStepChoices('$y', [
           '$x',
@@ -232,7 +239,7 @@ GeneratedQuestion plotFirstQuadrant(Random rand) {
         distractors: labels.where((l) => l != correctLabel).toList(),
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
-        diagram: plane([across, lookUp]),
+        diagram: plane([across, wentUp]),
       ),
     ],
   );
@@ -419,6 +426,8 @@ GeneratedQuestion plotFourQuadrants(Random rand) {
     y2: 0,
     mark: DiagramMark.worked,
     label: signed(x),
+    // Over the axis when the way then goes down.
+    labelFlipped: y < 0,
   );
   final lookAlong = CoordinatePlaneSegment(
     x1: x,
@@ -426,6 +435,16 @@ GeneratedQuestion plotFourQuadrants(Random rand) {
     x2: x,
     y2: 5,
     mark: DiagramMark.asking,
+  );
+  // The steps up or down that were found: the way ends on the point.
+  final wentAlong = CoordinatePlaneSegment(
+    x1: x,
+    y1: 0,
+    x2: x,
+    y2: y,
+    mark: DiagramMark.worked,
+    label: signed(y),
+    labelFlipped: x < 0,
   );
 
   return GeneratedQuestion(
@@ -467,7 +486,7 @@ GeneratedQuestion plotFourQuadrants(Random rand) {
       ),
       WalkthroughStep(
         prompt:
-            'The point is at ${_coord(x, y)}. You went ${x.abs()} $wayX. '
+            'The point is at ${_coord(x, y)}. '
             'Which way do you go for the ${signed(y)}?',
         answer: wayY,
         distractors: ways.where((w) => w != wayY).toList(),
@@ -483,7 +502,7 @@ GeneratedQuestion plotFourQuadrants(Random rand) {
         distractors: labels.where((l) => l != correctLabel).toList(),
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
-        diagram: plane([across, lookAlong]),
+        diagram: plane([across, wentAlong]),
       ),
     ],
   );
