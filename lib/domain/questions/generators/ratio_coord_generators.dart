@@ -44,6 +44,56 @@ GeneratedQuestion ratioToCoordinatePairs(Random rand) {
     '${a + b}:$b',
   ];
 
+  // Walk-through picture: the way from 0 to the first point, across and
+  // then up.
+  CoordinatePlaneSpec plane({
+    required DiagramMark across,
+    DiagramMark up = DiagramMark.none,
+  }) => CoordinatePlaneSpec(
+    minX: 0,
+    maxX: 3 * a + 2,
+    minY: 0,
+    maxY: 3 * b + 2,
+    points: [
+      CoordinatePlanePoint(
+        x: a,
+        y: b,
+        mark: DiagramMark.asking,
+        guides: false,
+      ),
+      CoordinatePlanePoint(x: 2 * a, y: 2 * b),
+      CoordinatePlanePoint(x: 3 * a, y: 3 * b),
+    ],
+    segments: [
+      CoordinatePlaneSegment(
+        x1: 0,
+        y1: 0,
+        x2: a,
+        y2: 0,
+        mark: across,
+        label: across == DiagramMark.worked ? '$a' : '?',
+      ),
+      if (up != DiagramMark.none)
+        CoordinatePlaneSegment(
+          x1: a,
+          y1: 0,
+          x2: a,
+          y2: b,
+          mark: up,
+          label: up == DiagramMark.worked ? '$b' : '?',
+        ),
+    ],
+  );
+  List<String> numberChoices(int right, List<int> wrong) {
+    final out = <String>[];
+    for (final w in wrong) {
+      if (w != right && !out.contains('$w') && out.length < 3) out.add('$w');
+    }
+    return out;
+  }
+
+  final questionDistractors = _distinctStrings(correct, candidates);
+
   return GeneratedQuestion(
     conceptId: 'ratio_to_coordinate_pairs',
     prompt:
@@ -57,12 +107,36 @@ GeneratedQuestion ratioToCoordinatePairs(Random rand) {
       points: points,
     ),
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, candidates),
+    distractors: questionDistractors,
     explanation: [
       'Read any plotted point: x = $a, y = $b.',
       'So the ratio of x to y is $a:$b.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      WalkthroughStep(
+        prompt: 'Look at the circled point. How far across from 0 is it?',
+        answer: '$a',
+        distractors: numberChoices(a, [b, 2 * a, a + 1, a - 1]),
+        entry: StepEntry.choices,
+        diagram: plane(across: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'From there, how far up is the circled point?',
+        answer: '$b',
+        distractors: numberChoices(b, [a, 2 * b, b + 1, b - 1]),
+        entry: StepEntry.choices,
+        diagram: plane(across: DiagramMark.worked, up: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'So x is $a and y is $b. What is the ratio of x to y?',
+        answer: correct,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(across: DiagramMark.worked, up: DiagramMark.worked),
+      ),
+    ],
   );
 }
 

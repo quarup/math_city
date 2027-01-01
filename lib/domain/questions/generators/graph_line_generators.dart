@@ -73,6 +73,61 @@ GeneratedQuestion graphLinearEquation(Random rand) {
     if (b != m && b != 0) _equation(b, m),
   ];
 
+  // Walk-through picture: the crossing point on the y-axis, then one step
+  // right (the run) and the rise back to the line.
+  CoordinatePlaneSpec plane({
+    required DiagramMark crossing,
+    DiagramMark riseMark = DiagramMark.none,
+  }) => CoordinatePlaneSpec(
+    minX: -6,
+    maxX: 6,
+    minY: -6,
+    maxY: 6,
+    points: [
+      CoordinatePlanePoint(
+        x: 0,
+        y: b,
+        label: crossing == DiagramMark.worked ? '(0, ${_signed(b)})' : null,
+        mark: crossing,
+        guides: false,
+      ),
+    ],
+    lines: [
+      CoordinatePlaneLine(x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y),
+    ],
+    segments: [
+      if (riseMark != DiagramMark.none) ...[
+        CoordinatePlaneSegment(
+          x1: 0,
+          y1: b,
+          x2: 1,
+          y2: b,
+          mark: DiagramMark.worked,
+          label: '1',
+          labelFlipped: m < 0,
+        ),
+        CoordinatePlaneSegment(
+          x1: 1,
+          y1: b,
+          x2: 1,
+          y2: b + m,
+          mark: riseMark,
+          label: riseMark == DiagramMark.worked ? _signed(m) : '?',
+        ),
+      ],
+    ],
+  );
+  List<String> numberChoices(int right, List<int> wrong) {
+    final out = <String>[];
+    for (final w in wrong) {
+      final s = _signed(w);
+      if (w != right && !out.contains(s) && out.length < 3) out.add(s);
+    }
+    return out;
+  }
+
+  final questionDistractors = _distinctStrings(correct, candidates);
+
   return GeneratedQuestion(
     conceptId: 'graph_linear_equation',
     prompt: 'Which equation does the line on this plane represent?',
@@ -91,13 +146,51 @@ GeneratedQuestion graphLinearEquation(Random rand) {
       ],
     ),
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, candidates),
+    distractors: questionDistractors,
     explanation: [
       'The line rises by $m for every step right (slope m = $m).',
       'It crosses the y-axis at $b (intercept b = $b).',
       'So y = mx + b = $correct.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      WalkthroughStep(
+        prompt: 'At what y does the line cross the y-axis?',
+        answer: _signed(b),
+        distractors: numberChoices(b, [-b, b + 1, b - 1, m]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(crossing: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        // Going down is a negative slope: say which way and ask for it.
+        prompt: m > 0
+            ? 'From there go 1 to the right. How far up is the line?'
+            : 'Go 1 to the right and the line is ${-m} down. '
+                  'What is the slope?',
+        answer: _signed(m),
+        distractors: numberChoices(m, [-m, b, m + 1, m - 1]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(
+          crossing: DiagramMark.worked,
+          riseMark: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The slope is ${_signed(m)} and the line crosses the y-axis at '
+            '${_signed(b)}. Which equation is it?',
+        answer: correct,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(
+          crossing: DiagramMark.worked,
+          riseMark: DiagramMark.worked,
+        ),
+      ),
+    ],
   );
 }
 

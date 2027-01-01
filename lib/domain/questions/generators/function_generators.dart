@@ -286,6 +286,98 @@ GeneratedQuestion linearFunctionConstruct(Random rand) {
     eqn(m, b - 2),
   ];
 
+  final rise = y2 - y1;
+  // The line crosses the y-axis at (0, b). When that is off the plot
+  // (b > 8) the steps work b out from point A instead of reading it.
+  final crossingOnPlot = b >= -8 && b <= 8;
+  CoordinatePlaneSpec plane({
+    DiagramMark riseMark = DiagramMark.none,
+    DiagramMark runMark = DiagramMark.none,
+    DiagramMark crossing = DiagramMark.none,
+  }) {
+    String name(String letter, int x, int y) => x == 0 && crossingOnPlot
+        ? switch (crossing) {
+            DiagramMark.worked => '$letter ${_coord(x, y)}',
+            _ => letter,
+          }
+        : letter;
+    DiagramMark markOf(int x) =>
+        x == 0 && crossingOnPlot ? crossing : DiagramMark.none;
+    return CoordinatePlaneSpec(
+      minX: -8,
+      maxX: 8,
+      minY: -8,
+      maxY: 8,
+      points: [
+        CoordinatePlanePoint(
+          x: x1,
+          y: y1,
+          label: name('A', x1, y1),
+          mark: markOf(x1),
+          guides: false,
+        ),
+        CoordinatePlanePoint(
+          x: x2,
+          y: y2,
+          label: name('B', x2, y2),
+          mark: markOf(x2),
+          guides: false,
+        ),
+        if (crossing != DiagramMark.none &&
+            crossingOnPlot &&
+            x1 != 0 &&
+            x2 != 0)
+          CoordinatePlanePoint(
+            x: 0,
+            y: b,
+            label: crossing == DiagramMark.worked ? _coord(0, b) : null,
+            mark: crossing,
+            guides: false,
+          ),
+      ],
+      lines: [
+        CoordinatePlaneLine(x1: x1, y1: y1, x2: x2, y2: y2),
+      ],
+      segments: [
+        // The run along A's height, then the rise up (or down) to B.
+        if (runMark != DiagramMark.none)
+          CoordinatePlaneSegment(
+            x1: x1,
+            y1: y1,
+            x2: x2,
+            y2: y1,
+            mark: runMark,
+            label: runMark == DiagramMark.worked ? '$run' : '?',
+            // Over the run when the line falls, to stay outside the
+            // triangle.
+            labelFlipped: rise < 0,
+          ),
+        if (riseMark != DiagramMark.none)
+          CoordinatePlaneSegment(
+            x1: x2,
+            y1: y1,
+            x2: x2,
+            y2: y2,
+            mark: riseMark,
+            label: riseMark == DiagramMark.worked ? _signed(rise) : '?',
+          ),
+      ],
+    );
+  }
+
+  List<String> numberChoices(int right, List<int> wrong) => _uniqueDistractors(
+    _signed(right),
+    [for (final w in wrong) _signed(w)],
+    [_signed(right + 2), _signed(right - 2), _signed(right + 3)],
+  );
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+  final questionDistractors = _uniqueDistractors(correct, candidates, fallback);
+  final mTimesX = m * x1;
+  final x1Shown = x1 < 0 ? '(${_signed(x1)})' : '$x1';
+  // "3x" with the 1 dropped, as in the answer.
+  final mx = eqn(m, 0).substring(4);
+
   return GeneratedQuestion(
     conceptId: 'linear_function_construct',
     prompt:
@@ -305,7 +397,7 @@ GeneratedQuestion linearFunctionConstruct(Random rand) {
       ],
     ),
     correctAnswer: correct,
-    distractors: _uniqueDistractors(correct, candidates, fallback),
+    distractors: questionDistractors,
     explanation: [
       'Slope: m = Δy ÷ Δx = ${_signed(y2 - y1)} ÷ ${_signed(run)}.',
       'So m = ${_signed(m)}.',
@@ -313,6 +405,109 @@ GeneratedQuestion linearFunctionConstruct(Random rand) {
       'Equation: $correct.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      WalkthroughStep(
+        prompt: rise > 0
+            ? 'From A to B, how far up do you go?'
+            : 'From A to B you go down ${-rise}. What is the rise?',
+        answer: _signed(rise),
+        distractors: numberChoices(rise, [
+          if (rise < 0) -rise,
+          if (run != rise) run,
+          rise + 1,
+          rise - 1,
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(riseMark: asking),
+      ),
+      WalkthroughStep(
+        prompt: 'From A to B, how far across do you go?',
+        answer: '$run',
+        distractors: numberChoices(run, [
+          if (rise != run) rise,
+          run + 1,
+          run - 1,
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(riseMark: worked, runMark: asking),
+      ),
+      WalkthroughStep(
+        // No-break spaces: the division never wraps mid-way.
+        prompt:
+            'Slope is rise ÷ run. What is '
+            '${_signed(rise)}\u00A0÷\u00A0$run?',
+        answer: _signed(m),
+        distractors: numberChoices(m, [
+          -m,
+          if (rise - run != m) rise - run,
+          m + 1,
+          m - 1,
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(riseMark: worked, runMark: worked),
+        practices: 'slope_from_two_points',
+      ),
+      if (crossingOnPlot)
+        WalkthroughStep(
+          prompt: 'At what y does the line cross the y-axis?',
+          answer: _signed(b),
+          distractors: numberChoices(b, [
+            if (b != 0) -b,
+            if (y1 != b) y1,
+            if (y2 != b) y2,
+            b + 1,
+            b - 1,
+          ]),
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.string,
+          diagram: plane(riseMark: worked, runMark: worked, crossing: asking),
+        )
+      else ...[
+        WalkthroughStep(
+          prompt:
+              'So y = $mx + b. At A, x is ${_signed(x1)}. What is '
+              '${_signed(m)}\u00A0×\u00A0$x1Shown?',
+          answer: _signed(mTimesX),
+          distractors: numberChoices(mTimesX, [
+            -mTimesX,
+            m + x1,
+            mTimesX + m,
+          ]),
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.string,
+          diagram: plane(riseMark: worked, runMark: worked),
+        ),
+        WalkthroughStep(
+          prompt:
+              'At A, y is ${_signed(y1)}. So '
+              '${_signed(y1)}\u00A0=\u00A0${_signed(mTimesX)}\u00A0+\u00A0b. '
+              'What is b?',
+          answer: _signed(b),
+          distractors: numberChoices(b, [
+            y1 + mTimesX,
+            y1,
+            -b,
+            b + 1,
+          ]),
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.string,
+          diagram: plane(riseMark: worked, runMark: worked),
+        ),
+      ],
+      WalkthroughStep(
+        prompt:
+            'The slope is ${_signed(m)} and the line crosses the y-axis at '
+            '${_signed(b)}. Which equation is it?',
+        answer: correct,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(riseMark: worked, runMark: worked, crossing: worked),
+      ),
+    ],
   );
 }
 

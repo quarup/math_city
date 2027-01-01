@@ -198,6 +198,7 @@ class CoordinatePlanePoint {
     required this.y,
     this.label,
     this.mark = DiagramMark.none,
+    this.guides = true,
   });
 
   final int x;
@@ -211,6 +212,11 @@ class CoordinatePlanePoint {
   /// dashed guides to both axes; [DiagramMark.worked] draws its label in
   /// green (put the coordinates the kid found in the label: `A (2, 3)`).
   final DiagramMark mark;
+
+  /// Whether an asking point drops its dashed guides to the axes. Turn
+  /// off when the step only points at the dot (a crossing, an image
+  /// point) and a [CoordinatePlaneSegment] shows the way to it.
+  final bool guides;
 }
 
 /// Walk-through state of one part of a diagram. Shared by every widget's
@@ -229,9 +235,11 @@ enum DiagramMark {
   worked,
 }
 
-/// A labelled horizontal or vertical stretch between two grid points on a
-/// coordinate plane: the rise and the run of a slope, a side length. Only
-/// drawn in walk-throughs.
+/// A labelled stretch between two grid points on a coordinate plane: the
+/// rise and the run of a slope, a side length, the steps across and up to
+/// a point, a whole grid line to look along. Usually horizontal or
+/// vertical; a slanted one (the distance between two points) works too.
+/// Only drawn in walk-throughs. A stretch of no length draws nothing.
 class CoordinatePlaneSegment {
   const CoordinatePlaneSegment({
     required this.x1,
@@ -240,6 +248,7 @@ class CoordinatePlaneSegment {
     required this.y2,
     required this.mark,
     this.label,
+    this.labelFlipped = false,
   });
 
   final int x1;
@@ -248,11 +257,19 @@ class CoordinatePlaneSegment {
   final int y2;
 
   /// [DiagramMark.asking] (orange) or [DiagramMark.worked] (green).
+  /// [DiagramMark.none] draws a thinner dark stroke: a stretch that is
+  /// part of the picture but neither asked about nor found yet.
   final DiagramMark mark;
 
   /// The value beside the segment: `?` while asked, the number once
   /// worked. Null draws the segment alone.
   final String? label;
+
+  /// Where the label sits. By default right of a vertical stretch, under
+  /// a horizontal one and above a slanted one; flipped puts it on the
+  /// other side (for the side of a shape whose inside is that way). The
+  /// widget still moves a label that would leave the plot.
+  final bool labelFlipped;
 }
 
 /// One five-number summary (min / Q1 / median / Q3 / max) for one box

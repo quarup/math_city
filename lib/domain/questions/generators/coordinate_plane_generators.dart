@@ -94,6 +94,16 @@ List<List<int>> _pickDistractorPoints(
   return out.take(3).toList();
 }
 
+/// Up to three wrong choices for a walk-through step on the plane: the
+/// [slips] in order, without repeats and without the [right] answer.
+List<String> _planeStepChoices(String right, Iterable<String> slips) {
+  final out = <String>[];
+  for (final s in slips) {
+    if (s != right && !out.contains(s) && out.length < 3) out.add(s);
+  }
+  return out;
+}
+
 // ─────────────────────────────────────────────────────────────────────────
 // plot_first_quadrant (Grade 5)
 // ─────────────────────────────────────────────────────────────────────────
@@ -138,6 +148,32 @@ GeneratedQuestion plotFirstQuadrant(Random rand) {
     if (order[i] == 0) correctLabel = label;
   }
 
+  CoordinatePlaneSpec plane(List<CoordinatePlaneSegment> segments) =>
+      CoordinatePlaneSpec(
+        minX: 0,
+        maxX: 10,
+        minY: 0,
+        maxY: 10,
+        points: points,
+        segments: segments,
+      );
+  // The steps across that were found, and the grid line to look up along.
+  final across = CoordinatePlaneSegment(
+    x1: 0,
+    y1: 0,
+    x2: x,
+    y2: 0,
+    mark: DiagramMark.worked,
+    label: '$x',
+  );
+  final lookUp = CoordinatePlaneSegment(
+    x1: x,
+    y1: 0,
+    x2: x,
+    y2: 10,
+    mark: DiagramMark.asking,
+  );
+
   return GeneratedQuestion(
     conceptId: 'plot_first_quadrant',
     prompt: 'Which point is at ${_coord(x, y)}?',
@@ -155,6 +191,50 @@ GeneratedQuestion plotFirstQuadrant(Random rand) {
       'Point $correctLabel is at ${_coord(x, y)}.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'The point is at ${_coord(x, y)}. Start at 0. '
+            'How far across do you go?',
+        answer: '$x',
+        distractors: _planeStepChoices('$x', [
+          '$y',
+          '${x + y}',
+          '${x + 1}',
+        ]),
+        entry: StepEntry.choices,
+        diagram: plane([
+          const CoordinatePlaneSegment(
+            x1: 0,
+            y1: 0,
+            x2: 10,
+            y2: 0,
+            mark: DiagramMark.asking,
+          ),
+        ]),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The point is at ${_coord(x, y)}. You went $x across. '
+            'How far up do you go?',
+        answer: '$y',
+        distractors: _planeStepChoices('$y', [
+          '$x',
+          '${x + y}',
+          '${y + 1}',
+        ]),
+        entry: StepEntry.choices,
+        diagram: plane([across, lookUp]),
+      ),
+      WalkthroughStep(
+        prompt: '$x across, then $y up. Which point is there?',
+        answer: correctLabel,
+        distractors: labels.where((l) => l != correctLabel).toList(),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane([across, lookUp]),
+      ),
+    ],
   );
 }
 
@@ -183,6 +263,46 @@ GeneratedQuestion readFirstQuadrant(Random rand) {
     maxY: 10,
   );
 
+  CoordinatePlaneSpec plane({
+    required DiagramMark across,
+    DiagramMark up = DiagramMark.none,
+    bool guides = false,
+  }) => CoordinatePlaneSpec(
+    minX: 0,
+    maxX: 10,
+    minY: 0,
+    maxY: 10,
+    points: [
+      CoordinatePlanePoint(
+        x: x,
+        y: y,
+        label: 'A',
+        mark: DiagramMark.asking,
+        guides: guides,
+      ),
+    ],
+    segments: [
+      CoordinatePlaneSegment(
+        x1: 0,
+        y1: 0,
+        x2: x,
+        y2: 0,
+        mark: across,
+        label: across == DiagramMark.worked ? '$x' : '?',
+      ),
+      if (up != DiagramMark.none)
+        CoordinatePlaneSegment(
+          x1: x,
+          y1: 0,
+          x2: x,
+          y2: y,
+          mark: up,
+          label: up == DiagramMark.worked ? '$y' : '?',
+        ),
+    ],
+  );
+  final coordChoices = distractorPoints.map((p) => _coord(p[0], p[1])).toList();
+
   return GeneratedQuestion(
     conceptId: 'read_first_quadrant',
     prompt: 'What are the coordinates of point A?',
@@ -201,6 +321,30 @@ GeneratedQuestion readFirstQuadrant(Random rand) {
       'So A = ${_coord(x, y)}.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      WalkthroughStep(
+        prompt: 'Start at 0. How far across is point A?',
+        answer: '$x',
+        distractors: _planeStepChoices('$x', ['$y', '${x + 1}', '${x - 1}']),
+        entry: StepEntry.choices,
+        diagram: plane(across: DiagramMark.asking, guides: true),
+      ),
+      WalkthroughStep(
+        prompt: 'From there, how far up is point A?',
+        answer: '$y',
+        distractors: _planeStepChoices('$y', ['$x', '${y + 1}', '${y - 1}']),
+        entry: StepEntry.choices,
+        diagram: plane(across: DiagramMark.worked, up: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'Across comes first, then up. What are the coordinates of A?',
+        answer: _coord(x, y),
+        distractors: coordChoices,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(across: DiagramMark.worked, up: DiagramMark.worked),
+      ),
+    ],
   );
 }
 
@@ -254,6 +398,36 @@ GeneratedQuestion plotFourQuadrants(Random rand) {
     if (order[i] == 0) correctLabel = label;
   }
 
+  CoordinatePlaneSpec plane(List<CoordinatePlaneSegment> segments) =>
+      CoordinatePlaneSpec(
+        minX: -5,
+        maxX: 5,
+        minY: -5,
+        maxY: 5,
+        points: points,
+        segments: segments,
+      );
+  String signed(int n) => n >= 0 ? '$n' : '$_minus${-n}';
+  final wayX = x > 0 ? 'right' : 'left';
+  final wayY = y > 0 ? 'up' : 'down';
+  const ways = ['left', 'right', 'up', 'down'];
+  // The steps across that were found, and the grid line to look along.
+  final across = CoordinatePlaneSegment(
+    x1: 0,
+    y1: 0,
+    x2: x,
+    y2: 0,
+    mark: DiagramMark.worked,
+    label: signed(x),
+  );
+  final lookAlong = CoordinatePlaneSegment(
+    x1: x,
+    y1: -5,
+    x2: x,
+    y2: 5,
+    mark: DiagramMark.asking,
+  );
+
   return GeneratedQuestion(
     conceptId: 'plot_four_quadrants',
     prompt: 'Which point is at ${_coord(x, y)}?',
@@ -272,6 +446,46 @@ GeneratedQuestion plotFourQuadrants(Random rand) {
       'Point $correctLabel is at ${_coord(x, y)}.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'The point is at ${_coord(x, y)}. Start at 0. '
+            'Which way do you go for the ${signed(x)}?',
+        answer: wayX,
+        distractors: ways.where((w) => w != wayX).toList(),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane([
+          const CoordinatePlaneSegment(
+            x1: -5,
+            y1: 0,
+            x2: 5,
+            y2: 0,
+            mark: DiagramMark.asking,
+          ),
+        ]),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The point is at ${_coord(x, y)}. You went ${x.abs()} $wayX. '
+            'Which way do you go for the ${signed(y)}?',
+        answer: wayY,
+        distractors: ways.where((w) => w != wayY).toList(),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane([across, lookAlong]),
+      ),
+      WalkthroughStep(
+        prompt:
+            '${x.abs()} $wayX, then ${y.abs()} $wayY. '
+            'Which point is there?',
+        answer: correctLabel,
+        distractors: labels.where((l) => l != correctLabel).toList(),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane([across, lookAlong]),
+      ),
+    ],
   );
 }
 
@@ -329,6 +543,50 @@ GeneratedQuestion coordDistanceSameLine(Random rand) {
       '|${v2 < 0 ? "−${-v2}" : "$v2"} − '
       '${v1 < 0 ? "(−${-v1})" : "$v1"}| = $correct.';
 
+  CoordinatePlaneSpec plane({
+    DiagramMark a = DiagramMark.none,
+    DiagramMark b = DiagramMark.none,
+    bool gap = false,
+  }) => CoordinatePlaneSpec(
+    minX: -5,
+    maxX: 5,
+    minY: -5,
+    maxY: 5,
+    points: [
+      CoordinatePlanePoint(
+        x: ax,
+        y: ay,
+        label: a == DiagramMark.worked ? 'A ${_coord(ax, ay)}' : 'A',
+        mark: a,
+      ),
+      CoordinatePlanePoint(
+        x: bx,
+        y: by,
+        label: b == DiagramMark.worked ? 'B ${_coord(bx, by)}' : 'B',
+        mark: b,
+      ),
+    ],
+    segments: [
+      if (gap)
+        CoordinatePlaneSegment(
+          x1: ax,
+          y1: ay,
+          x2: bx,
+          y2: by,
+          mark: DiagramMark.asking,
+          label: '?',
+        ),
+    ],
+  );
+  List<String> pointChoices(int x, int y) => _planeStepChoices(_coord(x, y), [
+    _coord(y, x),
+    _coord(x + 1, y),
+    _coord(x, y + 1),
+    _coord(x - 1, y),
+  ]);
+  String signed(int n) => n >= 0 ? '$n' : '$_minus${-n}';
+  final questionDistractors = _distinctIntStrings(correct, candidates);
+
   return GeneratedQuestion(
     conceptId: 'coord_distance_same_line',
     prompt: 'What is the distance from A to B?',
@@ -343,13 +601,47 @@ GeneratedQuestion coordDistanceSameLine(Random rand) {
       ],
     ),
     correctAnswer: '$correct',
-    distractors: _distinctIntStrings(correct, candidates),
+    distractors: questionDistractors,
     explanation: [
       if (sameX)
         'A and B have the same x — measure the gap on the y-axis.'
       else
         'A and B have the same y — measure the gap on the x-axis.',
       distanceLine,
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Where is point A?',
+        answer: _coord(ax, ay),
+        distractors: pointChoices(ax, ay),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(a: DiagramMark.asking),
+        practices: 'plot_four_quadrants',
+      ),
+      WalkthroughStep(
+        prompt: 'Where is point B?',
+        answer: _coord(bx, by),
+        distractors: pointChoices(bx, by),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(a: DiagramMark.worked, b: DiagramMark.asking),
+        practices: 'plot_four_quadrants',
+      ),
+      WalkthroughStep(
+        prompt:
+            'Both have ${sameX ? 'x' : 'y'} = ${signed(shared)}. How far is '
+            'it from ${sameX ? 'y' : 'x'} = ${signed(v1)} to '
+            '${sameX ? 'y' : 'x'} = ${signed(v2)}?',
+        answer: '$correct',
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        diagram: plane(
+          a: DiagramMark.worked,
+          b: DiagramMark.worked,
+          gap: true,
+        ),
+      ),
     ],
   );
 }
@@ -406,6 +698,65 @@ GeneratedQuestion pythagoreanDistanceCoords(Random rand) {
     '${correct - 1}',
   ];
 
+  // The right triangle under the line from A to B: its corner is below
+  // the line, so the side labels sit outside the triangle.
+  final cornerY = ay < by ? ay : by;
+  final leftX = ax < bx ? ax : bx;
+  final rightX = ax < bx ? bx : ax;
+  final risesRight = (dx > 0) == (dy > 0);
+  final cornerX = risesRight ? rightX : leftX;
+  CoordinatePlaneSpec plane({
+    DiagramMark bottom = DiagramMark.none,
+    DiagramMark side = DiagramMark.none,
+    DiagramMark slant = DiagramMark.none,
+  }) => CoordinatePlaneSpec(
+    minX: lo,
+    maxX: hi,
+    minY: lo,
+    maxY: hi,
+    points: [
+      CoordinatePlanePoint(x: ax, y: ay, label: 'A'),
+      CoordinatePlanePoint(x: bx, y: by, label: 'B'),
+    ],
+    segments: [
+      CoordinatePlaneSegment(
+        x1: ax,
+        y1: ay,
+        x2: bx,
+        y2: by,
+        mark: slant,
+        label: slant == DiagramMark.asking ? '?' : null,
+      ),
+      CoordinatePlaneSegment(
+        x1: leftX,
+        y1: cornerY,
+        x2: rightX,
+        y2: cornerY,
+        mark: bottom,
+        label: switch (bottom) {
+          DiagramMark.none => null,
+          DiagramMark.asking => '?',
+          DiagramMark.worked => '$absDx',
+        },
+      ),
+      CoordinatePlaneSegment(
+        x1: cornerX,
+        y1: cornerY,
+        x2: cornerX,
+        y2: cornerY + absDy,
+        mark: side,
+        label: switch (side) {
+          DiagramMark.none => null,
+          DiagramMark.asking => '?',
+          DiagramMark.worked => '$absDy',
+        },
+        labelFlipped: !risesRight,
+      ),
+    ],
+  );
+  final sumOfSquares = absDx * absDx + absDy * absDy;
+  final questionDistractors = _distinctIntStrings(correct, candidates);
+
   return GeneratedQuestion(
     conceptId: 'pythagorean_distance_coords',
     prompt: 'What is the distance from A to B?',
@@ -420,11 +771,74 @@ GeneratedQuestion pythagoreanDistanceCoords(Random rand) {
       ],
     ),
     correctAnswer: '$correct',
-    distractors: _distinctIntStrings(correct, candidates),
+    distractors: questionDistractors,
     explanation: [
       'Horizontal leg: $absDx. Vertical leg: $absDy.',
       'a² + b² = ${absDx * absDx + absDy * absDy} = $correct².',
       'Distance = $correct.',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Make a right triangle. How long is its bottom side?',
+        answer: '$absDx',
+        distractors: _planeStepChoices('$absDx', [
+          '$absDy',
+          '${absDx + 1}',
+          '${absDx - 1}',
+        ]),
+        entry: StepEntry.choices,
+        diagram: plane(bottom: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'How long is the side that goes up?',
+        answer: '$absDy',
+        distractors: _planeStepChoices('$absDy', [
+          '$absDx',
+          '${absDy + 1}',
+          '${absDy - 1}',
+        ]),
+        entry: StepEntry.choices,
+        diagram: plane(bottom: DiagramMark.worked, side: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Square both sides. $absDx² is ${absDx * absDx}. '
+            'What is $absDy²?',
+        answer: '${absDy * absDy}',
+        distractors: _planeStepChoices('${absDy * absDy}', [
+          '${2 * absDy}',
+          '${absDx * absDy}',
+          '${absDy * absDy + absDy}',
+        ]),
+        entry: StepEntry.choices,
+        diagram: plane(bottom: DiagramMark.worked, side: DiagramMark.worked),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Add the squares. What is '
+            '${absDx * absDx}\u00A0+\u00A0${absDy * absDy}?',
+        answer: '$sumOfSquares',
+        distractors: _planeStepChoices('$sumOfSquares', [
+          '${sumOfSquares + 10}',
+          '${sumOfSquares - 10}',
+          '${sumOfSquares + 1}',
+        ]),
+        entry: StepEntry.choices,
+        diagram: plane(bottom: DiagramMark.worked, side: DiagramMark.worked),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The distance times itself is $sumOfSquares. '
+            'What is the distance?',
+        answer: '$correct',
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        diagram: plane(
+          bottom: DiagramMark.worked,
+          side: DiagramMark.worked,
+          slant: DiagramMark.asking,
+        ),
+      ),
     ],
   );
 }

@@ -48,6 +48,25 @@ GeneratedQuestion twoPatternRelationships(Random rand) {
   final pattern = askA ? 'A' : 'B';
   final step = askA ? stepA : stepB;
   final correct = '($askStep, ${askStep * step})';
+  final value = askStep * step;
+  final otherValue = askStep * (askA ? stepB : stepA);
+  final top = 5 * (stepA > stepB ? stepA : stepB);
+  CoordinatePlaneSpec plane(List<CoordinatePlaneSegment> segments) =>
+      CoordinatePlaneSpec(
+        minX: 0,
+        maxX: 5,
+        minY: 0,
+        maxY: top,
+        points: [...pointsA, ...pointsB],
+        segments: segments,
+      );
+  final questionDistractors = _distinctStrings(correct, [
+    // The OTHER pattern at the same step.
+    '($askStep, ${askStep * (askA ? stepB : stepA)})',
+    '(${askStep + 1}, ${(askStep + 1) * step})',
+    '(${askStep - 1}, ${(askStep - 1) * step})',
+    '(${askStep * step}, $askStep)', // swapped coords
+  ]);
   return GeneratedQuestion(
     conceptId: 'two_pattern_relationships',
     prompt:
@@ -61,18 +80,63 @@ GeneratedQuestion twoPatternRelationships(Random rand) {
       points: [...pointsA, ...pointsB],
     ),
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, [
-      // The OTHER pattern at the same step.
-      '($askStep, ${askStep * (askA ? stepB : stepA)})',
-      '(${askStep + 1}, ${(askStep + 1) * step})',
-      '(${askStep - 1}, ${(askStep - 1) * step})',
-      '(${askStep * step}, $askStep)', // swapped coords
-    ]),
+    distractors: questionDistractors,
     explanation: [
       'At step $askStep: $askStep × $step = ${askStep * step}.',
       'So the point is ($askStep, ${askStep * step}).',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'Pattern $pattern adds $step each step. '
+            'What is $askStep\u00A0×\u00A0$step?',
+        answer: '$value',
+        distractors: stepDistractors([
+          otherValue,
+          askStep + step,
+          value + step,
+          value - step,
+        ], answer: value),
+        entry: StepEntry.choices,
+        diagram: plane([
+          CoordinatePlaneSegment(
+            x1: askStep,
+            y1: 0,
+            x2: askStep,
+            y2: top,
+            mark: DiagramMark.asking,
+          ),
+        ]),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Step $askStep is $askStep across. Pattern $pattern is $value '
+            'up. What is the point?',
+        answer: correct,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane([
+          CoordinatePlaneSegment(
+            x1: 0,
+            y1: 0,
+            x2: askStep,
+            y2: 0,
+            mark: DiagramMark.worked,
+            label: '$askStep',
+          ),
+          CoordinatePlaneSegment(
+            x1: askStep,
+            y1: 0,
+            x2: askStep,
+            y2: value,
+            mark: DiagramMark.worked,
+            label: '$value',
+          ),
+        ]),
+      ),
+    ],
   );
 }
 
@@ -90,6 +154,43 @@ GeneratedQuestion graphProportionalSlope(Random rand) {
   // Two-point line: origin and (1, k) — for negative k extend to (-1, -k)
   // so the line is centered in the plane and clearly through the origin.
   const range = 6;
+  // Walk-through picture: one step right from the origin (the run), then
+  // the rise back to the line.
+  CoordinatePlaneSpec plane(DiagramMark riseMark) => CoordinatePlaneSpec(
+    minX: -range,
+    maxX: range,
+    minY: -range,
+    maxY: range,
+    lines: [
+      CoordinatePlaneLine(x1: -1, y1: -k, x2: 1, y2: k),
+    ],
+    segments: [
+      CoordinatePlaneSegment(
+        x1: 0,
+        y1: 0,
+        x2: 1,
+        y2: 0,
+        mark: DiagramMark.worked,
+        label: '1',
+        labelFlipped: isNeg,
+      ),
+      CoordinatePlaneSegment(
+        x1: 1,
+        y1: 0,
+        x2: 1,
+        y2: k,
+        mark: riseMark,
+        label: riseMark == DiagramMark.worked ? '$k' : '?',
+      ),
+    ],
+  );
+  final questionDistractors = _distinctStrings('$k', [
+    '${-k}', // sign flip
+    '${k + 1}',
+    '${k - 1}',
+    '$magnitude', // dropped sign
+    '0',
+  ]);
   // Build a 4-quadrant plane.
   return GeneratedQuestion(
     conceptId: 'graph_proportional_slope',
@@ -111,15 +212,34 @@ GeneratedQuestion graphProportionalSlope(Random rand) {
       ],
     ),
     correctAnswer: '$k',
-    distractors: _distinctStrings('$k', [
-      '${-k}', // sign flip
-      '${k + 1}',
-      '${k - 1}',
-      '$magnitude', // dropped sign
-      '0',
-    ]),
+    distractors: questionDistractors,
     explanation: [
       'When x = 1, y = $k. So the slope is $k.',
+    ],
+    steps: [
+      WalkthroughStep(
+        // Going down is a negative rise: say which way and ask for it.
+        prompt: isNeg
+            ? 'From 0, go 1 to the right. The line is $magnitude down. '
+                  'What is the rise?'
+            : 'From 0, go 1 to the right. How far up is the line?',
+        answer: '$k',
+        distractors: stepDistractors([
+          -k,
+          1,
+          k + 1,
+          k - 1,
+        ], answer: k),
+        entry: StepEntry.choices,
+        diagram: plane(DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'The slope k is rise ÷ run. What is $k\u00A0÷\u00A01?',
+        answer: '$k',
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        diagram: plane(DiagramMark.worked),
+      ),
     ],
     // The graph is the ONLY source of the slope, and the keypad band
     // leaves too little vertical space to render it readably — MC keeps

@@ -57,6 +57,16 @@ List<String> _distinctIntStrings(int correct, List<String> candidates) {
   return out.take(3).toList();
 }
 
+/// Up to three wrong choices for a walk-through step on the plane: the
+/// [slips] in order, without repeats and without the [right] answer.
+List<String> _planeStepChoices(String right, Iterable<String> slips) {
+  final out = <String>[];
+  for (final s in slips) {
+    if (s != right && !out.contains(s) && out.length < 3) out.add(s);
+  }
+  return out;
+}
+
 // ─────────────────────────────────────────────────────────────────────────
 // polygon_on_coordinate_plane (Grade 6)
 // ─────────────────────────────────────────────────────────────────────────
@@ -98,6 +108,63 @@ GeneratedQuestion polygonOnCoordinatePlane(Random rand) {
     '${w * h + (w + h)}',
   ];
 
+  // Walk-through picture: the sides measured so far. The labels sit
+  // outside the rectangle (AB under it, BC right, CD over it, DA left).
+  CoordinatePlaneSpec plane({
+    required DiagramMark ab,
+    DiagramMark bc = DiagramMark.none,
+    bool allFour = false,
+  }) => CoordinatePlaneSpec(
+    minX: -6,
+    maxX: 6,
+    minY: -6,
+    maxY: 6,
+    points: vertices,
+    polygons: [
+      CoordinatePlanePolygon(vertices: vertices),
+    ],
+    segments: [
+      CoordinatePlaneSegment(
+        x1: lx,
+        y1: ly,
+        x2: lx + w,
+        y2: ly,
+        mark: ab,
+        label: ab == DiagramMark.worked ? '$w' : '?',
+      ),
+      if (bc != DiagramMark.none)
+        CoordinatePlaneSegment(
+          x1: lx + w,
+          y1: ly,
+          x2: lx + w,
+          y2: ly + h,
+          mark: bc,
+          label: bc == DiagramMark.worked ? '$h' : '?',
+        ),
+      if (allFour) ...[
+        CoordinatePlaneSegment(
+          x1: lx,
+          y1: ly + h,
+          x2: lx + w,
+          y2: ly + h,
+          mark: DiagramMark.worked,
+          label: '$w',
+          labelFlipped: true,
+        ),
+        CoordinatePlaneSegment(
+          x1: lx,
+          y1: ly,
+          x2: lx,
+          y2: ly + h,
+          mark: DiagramMark.worked,
+          label: '$h',
+          labelFlipped: true,
+        ),
+      ],
+    ],
+  );
+  final questionDistractors = _distinctIntStrings(correct, candidates);
+
   return GeneratedQuestion(
     conceptId: 'polygon_on_coordinate_plane',
     prompt: prompt,
@@ -114,7 +181,7 @@ GeneratedQuestion polygonOnCoordinatePlane(Random rand) {
       ],
     ),
     correctAnswer: '$correct',
-    distractors: _distinctIntStrings(correct, candidates),
+    distractors: questionDistractors,
     explanation: askArea
         ? [
             'Width = $w (from A to B); height = $h (from B to C).',
@@ -124,6 +191,138 @@ GeneratedQuestion polygonOnCoordinatePlane(Random rand) {
             'Width = $w (from A to B); height = $h (from B to C).',
             'Perimeter = 2(w + h) = 2($w + $h) = $perimeter.',
           ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Count the squares from A to B. How long is that side?',
+        answer: '$w',
+        distractors: _planeStepChoices('$w', [
+          '$h',
+          '${w + 1}',
+          '${w - 1}',
+        ]),
+        entry: StepEntry.choices,
+        diagram: plane(ab: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'Count the squares from B to C. How long is that side?',
+        answer: '$h',
+        distractors: _planeStepChoices('$h', [
+          '$w',
+          '${h + 1}',
+          '${h - 1}',
+        ]),
+        entry: StepEntry.choices,
+        diagram: plane(ab: DiagramMark.worked, bc: DiagramMark.asking),
+      ),
+      if (askArea)
+        WalkthroughStep(
+          prompt:
+              'Area is one side times the other. What is '
+              '$w\u00A0×\u00A0$h?',
+          answer: '$area',
+          distractors: questionDistractors,
+          entry: StepEntry.choices,
+          diagram: plane(ab: DiagramMark.worked, bc: DiagramMark.worked),
+        )
+      else ...[
+        WalkthroughStep(
+          prompt: 'Add the two sides you found. What is $w\u00A0+\u00A0$h?',
+          answer: '${w + h}',
+          distractors: _planeStepChoices('${w + h}', [
+            '$area',
+            '${w + h + 1}',
+            '${w + h - 1}',
+          ]),
+          entry: StepEntry.choices,
+          diagram: plane(ab: DiagramMark.worked, bc: DiagramMark.worked),
+        ),
+        WalkthroughStep(
+          prompt:
+              'The other two sides match, so that is half the way around. '
+              'What is 2\u00A0×\u00A0${w + h}?',
+          answer: '$perimeter',
+          distractors: questionDistractors,
+          entry: StepEntry.choices,
+          diagram: plane(
+            ab: DiagramMark.worked,
+            bc: DiagramMark.worked,
+            allFour: true,
+          ),
+        ),
+      ],
+    ],
+  );
+}
+
+/// The walk-through picture of a `transformations_*` question: the
+/// triangle with the asked vertex (index [asked]) marked, whatever
+/// [segments] the step shows, and the image point once it is on the plot.
+CoordinatePlaneSpec _transformPlane({
+  required int bound,
+  required List<List<int>> pre,
+  required int asked,
+  required DiagramMark mark,
+  List<CoordinatePlaneSegment> segments = const [],
+  List<int>? image,
+}) {
+  const labels = ['A', 'B', 'C'];
+  final points = [
+    for (var i = 0; i < 3; i++)
+      CoordinatePlanePoint(
+        x: pre[i][0],
+        y: pre[i][1],
+        label: i == asked && mark == DiagramMark.worked
+            ? '${labels[i]} ${_coord(pre[i][0], pre[i][1])}'
+            : labels[i],
+        mark: i == asked ? mark : DiagramMark.none,
+      ),
+  ];
+  return CoordinatePlaneSpec(
+    minX: -bound,
+    maxX: bound,
+    minY: -bound,
+    maxY: bound,
+    points: [
+      ...points,
+      if (image != null)
+        CoordinatePlanePoint(
+          x: image[0],
+          y: image[1],
+          label: "${labels[asked]}'",
+          mark: DiagramMark.asking,
+          guides: false,
+        ),
+    ],
+    polygons: [
+      CoordinatePlanePolygon(
+        vertices: [
+          for (var i = 0; i < 3; i++)
+            CoordinatePlanePoint(x: pre[i][0], y: pre[i][1]),
+        ],
+      ),
+    ],
+    segments: segments,
+  );
+}
+
+/// The first walk-through step of every `transformations_*` question:
+/// read the asked vertex off the plane.
+WalkthroughStep _whereIsVertex(String label, List<int> p, DiagramSpec plane) {
+  final x = p[0];
+  final y = p[1];
+  return WalkthroughStep(
+    prompt: 'Where is point $label?',
+    answer: _coord(x, y),
+    distractors: _planeStepChoices(_coord(x, y), [
+      _coord(y, x),
+      _coord(x + 1, y),
+      _coord(x, y + 1),
+      _coord(x - 1, y),
+    ]),
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: plane,
+    practices: 'plot_four_quadrants',
   );
 }
 
@@ -188,6 +387,44 @@ GeneratedQuestion transformationsTranslation(Random rand) {
       CoordinatePlanePoint(x: pre[i][0], y: pre[i][1], label: labels[i]),
   ];
 
+  final iv = image[askIdx];
+  CoordinatePlaneSpec plane(
+    DiagramMark mark, {
+    DiagramMark across = DiagramMark.none,
+    DiagramMark up = DiagramMark.none,
+    bool showImage = false,
+  }) => _transformPlane(
+    bound: 8,
+    pre: pre,
+    asked: askIdx,
+    mark: mark,
+    image: showImage ? iv : null,
+    segments: [
+      // The slide across, then the slide up (or down), from the vertex.
+      if (across != DiagramMark.none)
+        CoordinatePlaneSegment(
+          x1: pv[0],
+          y1: pv[1],
+          x2: iv[0],
+          y2: pv[1],
+          mark: across,
+          label: across == DiagramMark.worked ? _signed(iv[0]) : '?',
+          labelFlipped: dy < 0,
+        ),
+      if (up != DiagramMark.none)
+        CoordinatePlaneSegment(
+          x1: iv[0],
+          y1: pv[1],
+          x2: iv[0],
+          y2: iv[1],
+          mark: up,
+          label: up == DiagramMark.worked ? _signed(iv[1]) : '?',
+          labelFlipped: dx < 0,
+        ),
+    ],
+  );
+  final questionDistractors = _distinctStrings(correct, candidates);
+
   return GeneratedQuestion(
     conceptId: 'transformations_translation',
     prompt:
@@ -206,12 +443,66 @@ GeneratedQuestion transformationsTranslation(Random rand) {
       ],
     ),
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, candidates),
+    distractors: questionDistractors,
     explanation: [
       'Translating: add $dx to x, add $dy to y.',
       '${_coord(pv[0], pv[1])} → ${_coord(pv[0] + dx, pv[1] + dy)}.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      _whereIsVertex(askedLabel, pv, plane(DiagramMark.asking)),
+      WalkthroughStep(
+        prompt:
+            'The rule says x ${_pmComponent(dx)}. The x of $askedLabel is '
+            '${_signed(pv[0])}. What is the new x?',
+        answer: _signed(iv[0]),
+        distractors: _planeStepChoices(_signed(iv[0]), [
+          _signed(pv[0] - dx),
+          _signed(pv[0] + dy),
+          _signed(iv[1]),
+          _signed(iv[0] + 1),
+          _signed(iv[0] - 1),
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(DiagramMark.worked, across: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The rule says y ${_pmComponent(dy)}. The y of $askedLabel is '
+            '${_signed(pv[1])}. What is the new y?',
+        answer: _signed(iv[1]),
+        distractors: _planeStepChoices(_signed(iv[1]), [
+          _signed(pv[1] - dy),
+          _signed(pv[1] + dx),
+          _signed(iv[0]),
+          _signed(iv[1] + 1),
+          _signed(iv[1] - 1),
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(
+          DiagramMark.worked,
+          across: DiagramMark.worked,
+          up: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The new x is ${_signed(iv[0])} and the new y is '
+            "${_signed(iv[1])}. What are the coordinates of $askedLabel'?",
+        answer: correct,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(
+          DiagramMark.worked,
+          across: DiagramMark.worked,
+          up: DiagramMark.worked,
+          showImage: true,
+        ),
+      ),
+    ],
   );
 }
 
@@ -299,6 +590,48 @@ GeneratedQuestion transformationsReflection(Random rand) {
   ];
   final axisName = acrossX ? 'x-axis' : 'y-axis';
 
+  // How far the vertex is from the mirror line, and the foot of the
+  // straight path from it to that line.
+  final gap = acrossX ? pv[1].abs() : pv[0].abs();
+  final foot = acrossX ? [pv[0], 0] : [0, pv[1]];
+  CoordinatePlaneSpec plane(
+    DiagramMark mark, {
+    DiagramMark toAxis = DiagramMark.none,
+    DiagramMark beyond = DiagramMark.none,
+    bool showImage = false,
+  }) => _transformPlane(
+    bound: 6,
+    pre: pre,
+    asked: askIdx,
+    mark: mark,
+    image: showImage ? iv : null,
+    segments: [
+      if (toAxis != DiagramMark.none)
+        CoordinatePlaneSegment(
+          x1: pv[0],
+          y1: pv[1],
+          x2: foot[0],
+          y2: foot[1],
+          mark: toAxis,
+          label: toAxis == DiagramMark.worked ? '$gap' : '?',
+        ),
+      if (beyond != DiagramMark.none)
+        CoordinatePlaneSegment(
+          x1: foot[0],
+          y1: foot[1],
+          x2: iv[0],
+          y2: iv[1],
+          mark: beyond,
+          label: beyond == DiagramMark.worked ? '$gap' : '?',
+        ),
+    ],
+  );
+  final moved = acrossX ? 'y' : 'x';
+  final kept = acrossX ? 'x' : 'y';
+  final movedNow = acrossX ? iv[1] : iv[0];
+  final keptNow = acrossX ? iv[0] : iv[1];
+  final questionDistractors = _distinctStrings(correct, candidates);
+
   return GeneratedQuestion(
     conceptId: 'transformations_reflection',
     prompt:
@@ -317,7 +650,7 @@ GeneratedQuestion transformationsReflection(Random rand) {
       ],
     ),
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, candidates),
+    distractors: questionDistractors,
     explanation: [
       if (acrossX)
         'Reflecting across the x-axis flips the SIGN of y; x stays.'
@@ -326,6 +659,55 @@ GeneratedQuestion transformationsReflection(Random rand) {
       '${_coord(pv[0], pv[1])} → ${_coord(iv[0], iv[1])}.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      _whereIsVertex(askedLabel, pv, plane(DiagramMark.asking)),
+      WalkthroughStep(
+        prompt: 'The $axisName is the mirror. How far from it is $askedLabel?',
+        answer: '$gap',
+        distractors: _planeStepChoices('$gap', [
+          '${keptNow.abs()}',
+          '${gap + 1}',
+          '${gap - 1}',
+          '${2 * gap}',
+        ]),
+        entry: StepEntry.choices,
+        diagram: plane(DiagramMark.worked, toAxis: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt:
+            "$askedLabel' is $gap from the mirror on the other side. "
+            'What is its $moved?',
+        answer: _signed(movedNow),
+        distractors: _planeStepChoices(_signed(movedNow), [
+          _signed(-movedNow),
+          _signed(keptNow),
+          _signed(-keptNow),
+          '0',
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(
+          DiagramMark.worked,
+          toAxis: DiagramMark.worked,
+          beyond: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The $kept stays ${_signed(keptNow)} and the $moved is now '
+            "${_signed(movedNow)}. What are the coordinates of $askedLabel'?",
+        answer: correct,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(
+          DiagramMark.worked,
+          toAxis: DiagramMark.worked,
+          beyond: DiagramMark.worked,
+          showImage: true,
+        ),
+      ),
+    ],
   );
 }
 
@@ -403,6 +785,67 @@ GeneratedQuestion transformationsRotation(Random rand) {
       CoordinatePlanePoint(x: pre[i][0], y: pre[i][1], label: labels[i]),
   ];
 
+  // Walk-through picture: the arm from the origin to the vertex, and at
+  // the end the arm to its image, so the turn can be seen.
+  CoordinatePlaneSpec plane(DiagramMark mark, {bool showImage = false}) =>
+      _transformPlane(
+        bound: 6,
+        pre: pre,
+        asked: askIdx,
+        mark: mark,
+        image: showImage ? iv : null,
+        segments: [
+          CoordinatePlaneSegment(
+            x1: 0,
+            y1: 0,
+            x2: pv[0],
+            y2: pv[1],
+            mark: DiagramMark.none,
+          ),
+          if (showImage)
+            CoordinatePlaneSegment(
+              x1: 0,
+              y1: 0,
+              x2: iv[0],
+              y2: iv[1],
+              mark: DiagramMark.asking,
+            ),
+        ],
+      );
+  final questionDistractors = _distinctStrings(correct, candidates);
+  final ruleArrow = switch (degrees) {
+    90 => '(x, y) → (−y, x)',
+    180 => '(x, y) → (−x, −y)',
+    _ => '(x, y) → (y, −x)',
+  };
+  // One step per coordinate the rule changes the sign of.
+  WalkthroughStep flipStep(String name, int old) => WalkthroughStep(
+    prompt:
+        'The rule is $ruleArrow. The $name of $askedLabel is '
+        '${_signed(old)}. What is −$name?',
+    answer: _signed(-old),
+    distractors: _planeStepChoices(_signed(-old), [
+      _signed(old),
+      _signed(name == 'x' ? pv[1] : pv[0]),
+      _signed(name == 'x' ? -pv[1] : -pv[0]),
+      _signed(-old + 1),
+    ]),
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: plane(DiagramMark.worked),
+  );
+  final lastPrompt = switch (degrees) {
+    90 =>
+      'The new x is −y, so ${_signed(iv[0])}. The new y is the old x. '
+          "What are the coordinates of $askedLabel'?",
+    180 =>
+      'The new x is ${_signed(iv[0])} and the new y is ${_signed(iv[1])}. '
+          "What are the coordinates of $askedLabel'?",
+    _ =>
+      'The new x is the old y. The new y is −x, so ${_signed(iv[1])}. '
+          "What are the coordinates of $askedLabel'?",
+  };
+
   return GeneratedQuestion(
     conceptId: 'transformations_rotation',
     prompt:
@@ -421,12 +864,25 @@ GeneratedQuestion transformationsRotation(Random rand) {
       ],
     ),
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, candidates),
+    distractors: questionDistractors,
     explanation: [
       _rotationRule(degrees),
       '${_coord(pv[0], pv[1])} → ${_coord(iv[0], iv[1])}.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      _whereIsVertex(askedLabel, pv, plane(DiagramMark.asking)),
+      if (degrees != 90) flipStep('x', pv[0]),
+      if (degrees != 270) flipStep('y', pv[1]),
+      WalkthroughStep(
+        prompt: lastPrompt,
+        answer: correct,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(DiagramMark.worked, showImage: true),
+      ),
+    ],
   );
 }
 
@@ -499,6 +955,25 @@ GeneratedQuestion transformationsDilation(Random rand) {
       CoordinatePlanePoint(x: pre[i][0], y: pre[i][1], label: labels[i]),
   ];
 
+  CoordinatePlaneSpec plane(DiagramMark mark) =>
+      _transformPlane(bound: 4, pre: pre, asked: askIdx, mark: mark);
+  final questionDistractors = _distinctStrings(correct, candidates);
+  WalkthroughStep timesStep(String name, int old) => WalkthroughStep(
+    prompt:
+        'Factor $k means times $k. The $name of $askedLabel is '
+        '${_signed(old)}. What is the new $name?',
+    answer: _signed(k * old),
+    distractors: _planeStepChoices(_signed(k * old), [
+      _signed(old + k),
+      _signed(-k * old),
+      _signed((k + 1) * old),
+      _signed(old),
+    ]),
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: plane(DiagramMark.worked),
+  );
+
   return GeneratedQuestion(
     conceptId: 'transformations_dilation',
     prompt:
@@ -517,12 +992,27 @@ GeneratedQuestion transformationsDilation(Random rand) {
       ],
     ),
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, candidates),
+    distractors: questionDistractors,
     explanation: [
       'Dilating by k centred at origin: (x, y) → (k·x, k·y).',
       '${_coord(pv[0], pv[1])} → ${_coord(iv[0], iv[1])}.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      _whereIsVertex(askedLabel, pv, plane(DiagramMark.asking)),
+      timesStep('x', pv[0]),
+      timesStep('y', pv[1]),
+      WalkthroughStep(
+        prompt:
+            'The new x is ${_signed(iv[0])} and the new y is '
+            "${_signed(iv[1])}. What are the coordinates of $askedLabel'?",
+        answer: correct,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(DiagramMark.worked),
+      ),
+    ],
   );
 }
 

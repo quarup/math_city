@@ -152,6 +152,61 @@ GeneratedQuestion solveSystemByGraphing(Random rand) {
     'No solution',
   ];
 
+  // Walk-through picture: a ring on the crossing, then the way to it
+  // from 0, across and up (or down).
+  CoordinatePlaneSpec plane({
+    required DiagramMark across,
+    DiagramMark up = DiagramMark.none,
+  }) => CoordinatePlaneSpec(
+    minX: -6,
+    maxX: 6,
+    minY: -6,
+    maxY: 6,
+    points: [
+      CoordinatePlanePoint(
+        x: a,
+        y: b,
+        mark: DiagramMark.asking,
+        guides: false,
+      ),
+    ],
+    lines: [
+      lineFor(m1, bInt1),
+      lineFor(m2, bInt2),
+    ],
+    segments: [
+      CoordinatePlaneSegment(
+        x1: 0,
+        y1: 0,
+        x2: a,
+        y2: 0,
+        mark: across,
+        label: across == DiagramMark.worked ? _signed(a) : '?',
+        labelFlipped: b < 0,
+      ),
+      if (up != DiagramMark.none)
+        CoordinatePlaneSegment(
+          x1: a,
+          y1: 0,
+          x2: a,
+          y2: b,
+          mark: up,
+          label: up == DiagramMark.worked ? _signed(b) : '?',
+          labelFlipped: a < 0,
+        ),
+    ],
+  );
+  List<String> numberChoices(int right, List<int> wrong) {
+    final out = <String>[];
+    for (final w in wrong) {
+      final s = _signed(w);
+      if (w != right && !out.contains(s) && out.length < 3) out.add(s);
+    }
+    return out;
+  }
+
+  final questionDistractors = _distinctStrings(correct, candidates);
+
   return GeneratedQuestion(
     conceptId: 'solve_system_by_graphing',
     prompt: 'At what point do the two lines intersect?',
@@ -166,12 +221,49 @@ GeneratedQuestion solveSystemByGraphing(Random rand) {
       ],
     ),
     correctAnswer: correct,
-    distractors: _distinctStrings(correct, candidates),
+    distractors: questionDistractors,
     explanation: [
       'Trace each line. They both pass through ${_coord(a, b)}.',
       'That is the solution to the system.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      WalkthroughStep(
+        // Left of 0 is a negative x: say which way and ask for it.
+        prompt: a > 0
+            ? 'Find where the lines cross. How far right of 0 is it?'
+            : a < 0
+            ? 'The lines cross ${-a} to the left of 0. What is x there?'
+            : 'The lines cross on the y-axis. What is x there?',
+        answer: _signed(a),
+        distractors: numberChoices(a, [-a, b, a + 1, a - 1]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(across: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: b > 0
+            ? 'From there, how far up is the crossing?'
+            : b < 0
+            ? 'From there the crossing is ${-b} down. What is y there?'
+            : 'The crossing is on the x-axis. What is y there?',
+        answer: _signed(b),
+        distractors: numberChoices(b, [-b, a, b + 1, b - 1]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(across: DiagramMark.worked, up: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt:
+            'x is ${_signed(a)} and y is ${_signed(b)}. x comes first. '
+            'At what point do the lines cross?',
+        answer: correct,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(across: DiagramMark.worked, up: DiagramMark.worked),
+      ),
+    ],
   );
 }
 
