@@ -1,15 +1,18 @@
+import 'dart:io';
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:math_city/data/database.dart';
 import 'package:math_city/domain/proficiency/proficiency_band.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/generator_registry.dart';
-import 'package:math_city/domain/questions/walkthrough.dart';
 import 'package:math_city/presentation/question/fraction_boxes.dart';
 import 'package:math_city/presentation/question/number_pad_widget.dart';
 import 'package:math_city/presentation/question/question_screen.dart';
@@ -32,6 +35,52 @@ const _sizes = <String, Size>{
 const _together = "Let's work it out together";
 const _solo = 'Now you try. All by yourself.';
 const _again = 'Not quite. Have another look.';
+
+/// Pictures of walk-throughs without a device, for whoever is writing
+/// steps. Off unless `WALK_SHOTS_OUT` names a folder:
+///
+/// ```sh
+/// WALK_SHOTS_OUT=/tmp/shots WALK_SHOTS_CONCEPTS=slope_from_two_points,x \
+///   flutter test test/presentation/question/walkthrough_flow_test.dart \
+///   --plain-name 'walk-through pictures'
+/// ```
+///
+/// Writes `<id>__question.png`, `__stepN.png`, `__ghost.png` and
+/// `__redo.png` at iPhone size (`WALK_SHOTS_SEED` picks the question,
+/// `WALK_SHOTS_KEYPAD=1` a typing block). The pictures use Roboto, not the
+/// device's font, so they show layout and content; the simulator sweep
+/// stays the check of record.
+final String? _shotsOut = Platform.environment['WALK_SHOTS_OUT'];
+final GlobalKey _shotKey = GlobalKey();
+
+Future<void> _loadFonts() async {
+  final root = Platform.environment['FLUTTER_ROOT']!;
+  final dir = '$root/bin/cache/artifacts/material_fonts';
+  Future<ByteData> read(String name) async =>
+      ByteData.sublistView(await File('$dir/$name').readAsBytes());
+  final roboto = FontLoader('Roboto')
+    ..addFont(read('Roboto-Regular.ttf'))
+    ..addFont(read('Roboto-Medium.ttf'))
+    ..addFont(read('Roboto-Bold.ttf'))
+    ..addFont(read('Roboto-Black.ttf'));
+  final icons = FontLoader('MaterialIcons')
+    ..addFont(read('MaterialIcons-Regular.otf'));
+  await roboto.load();
+  await icons.load();
+}
+
+Future<void> _shot(WidgetTester tester, String name) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(_shotKey),
+  );
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 1.5);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    File('$_shotsOut/$name.png')
+      ..createSync(recursive: true)
+      ..writeAsBytesSync(bytes!.buffer.asUint8List());
+  });
+}
 
 void main() {
   setUp(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
@@ -60,22 +109,25 @@ void main() {
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          // A fresh navigator per question: the last one ended on its
-          // result screen.
-          key: UniqueKey(),
-          theme: AppTheme.light,
-          home: QuestionScreen(
-            conceptId: q.conceptId,
-            band: keypad
-                ? ProficiencyBand.comfortable
-                : ProficiencyBand.challenging,
-            debugMode: true,
-            question: q,
-            seed: 7,
-            debugTrack: track,
+      RepaintBoundary(
+        key: _shotKey,
+        child: UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            // A fresh navigator per question: the last one ended on its
+            // result screen.
+            key: UniqueKey(),
+            theme: AppTheme.light,
+            home: QuestionScreen(
+              conceptId: q.conceptId,
+              band: keypad
+                  ? ProficiencyBand.comfortable
+                  : ProficiencyBand.challenging,
+              debugMode: true,
+              question: q,
+              seed: 7,
+              debugTrack: track,
+            ),
           ),
         ),
       ),
@@ -167,6 +219,7 @@ void main() {
     GeneratedQuestion q, {
     required bool keypad,
     bool missFirst = false,
+    Future<void> Function(String name)? shot,
   }) async {
     final steps = q.steps!;
     for (final (i, step) in steps.indexed) {
@@ -176,6 +229,7 @@ void main() {
         isNull,
         reason: 'step ${i + 1} layout ${q.conceptId}',
       );
+      await shot?.call('step${i + 1}');
       if (missFirst && i == 0) {
         await answerStep(tester, step, keypad: keypad, right: false);
         expect(find.text('Try again'), findsOneWidget);
@@ -185,6 +239,7 @@ void main() {
           isNull,
           reason: 'ghost layout ${q.conceptId}',
         );
+        await shot?.call('ghost');
         // Copying the ghost goes on without Check for typed steps.
         final entry = step.resolvedEntry(questionUsesKeypad: keypad);
         if (entry == StepEntry.choices) {
@@ -202,7 +257,46 @@ void main() {
       isNull,
       reason: 'redo layout ${q.conceptId}',
     );
+    await shot?.call('redo');
   }
+
+  testWidgets('walk-through pictures', skip: _shotsOut == null, (tester) async {
+    await tester.runAsync(_loadFonts);
+    final env = Platform.environment;
+    final wanted = env['WALK_SHOTS_CONCEPTS']?.split(',') ?? concepts;
+    final seed = int.parse(env['WALK_SHOTS_SEED'] ?? '3');
+    final keypad = env['WALK_SHOTS_KEYPAD'] == '1';
+    for (final id in wanted) {
+      final q = registry.generate(id, random: Random(seed));
+      if (q.steps == null) {
+        fail('$id has no steps for seed $seed');
+      }
+      Future<void> shot(String name) => _shot(tester, '${id}__$name');
+      // The question as it is first met, then the walk-through.
+      await pump(
+        tester,
+        _sizes['iPhone']!,
+        q,
+        keypad: keypad,
+        track: DebugTrack.newInMode,
+      );
+      await shot('question');
+      await pump(
+        tester,
+        _sizes['iPhone']!,
+        q,
+        keypad: keypad,
+        track: DebugTrack.intro,
+      );
+      await walkAllSteps(
+        tester,
+        q,
+        keypad: keypad,
+        missFirst: true,
+        shot: shot,
+      );
+    }
+  });
 
   for (final MapEntry(key: name, value: size) in _sizes.entries) {
     for (final keypad in [false, true]) {

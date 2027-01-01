@@ -12,7 +12,6 @@ import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/scratch_pad.dart';
 import 'package:math_city/domain/questions/spoken_text.dart';
-import 'package:math_city/domain/questions/walkthrough.dart';
 import 'package:math_city/domain/questions/walkthrough_rules.dart';
 import 'package:math_city/presentation/block/block_recap.dart';
 import 'package:math_city/presentation/diagrams/diagram_renderer.dart';
@@ -1220,7 +1219,8 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   /// concepts is twelve characters, which fits a half-width button.
   Widget _choiceGrid(GeneratedQuestion question) {
     Widget choice(int i) => Expanded(child: _choiceButton(i, expand: true));
-    final n = _shuffledChoices.length;
+    // A step may offer two or three choices ("17 + 2" or "17 − 2").
+    final n = _choices.length;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

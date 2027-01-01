@@ -138,15 +138,78 @@ GeneratedQuestion addSub2stepWordProblems(Random rand) {
   // it should have been add then sub).
   final bothFirstOp = ctx1.op == WordProblemOp.add ? a + b1 + b2 : a - b1 - b2;
 
+  final distractors = integerDistractorsWith(
+    correct,
+    rand,
+    misconception: bothFirstOp,
+  );
+
+  // Walk-through: for each action, first choose what to do with the two
+  // numbers, then do it. The story stays on the board with the action in
+  // question lit up; each finished sum stays under it.
+  String sum(int x, WordProblemOp op, int y) =>
+      '$x ${op == WordProblemOp.add ? '+' : '−'} $y';
+  WalkthroughStep choose(int x, WordProblemContext ctx, int y, String lit) {
+    final done = [
+      if (x != a)
+        WorkLine('${sum(a, ctx1.op, b1)} = $x', mark: DiagramMark.worked),
+    ];
+    return WalkthroughStep(
+      prompt: x == a
+          ? 'Look at the orange part. What do you do with $x and $y?'
+          : 'Now the next part. What do you do with $x and $y?',
+      answer: sum(x, ctx.op, y),
+      distractors: [
+        sum(
+          x,
+          ctx.op == WordProblemOp.add ? WordProblemOp.sub : WordProblemOp.add,
+          y,
+        ),
+        '$x × $y',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: prompt,
+        storyHighlights: [lit],
+        lines: done,
+      ),
+    );
+  }
+
+  WalkthroughStep work(int x, WordProblemContext ctx, int y, int result) =>
+      WalkthroughStep(
+        // The sum is on the board; the prompt says what it means.
+        prompt: ctx.op == WordProblemOp.add
+            ? '$y more. How many $items now?'
+            : '$y fewer. How many $items now?',
+        answer: '$result',
+        distractors: stepDistractors([x, y], answer: result),
+        diagram: WorkBoardSpec(
+          story: prompt,
+          lines: [
+            if (x != a)
+              WorkLine(
+                '${sum(a, ctx1.op, b1)} = $x',
+                mark: DiagramMark.worked,
+              ),
+            WorkLine('${sum(x, ctx.op, y)} = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      );
+  final steps = [
+    choose(a, ctx1, b1, fillAction(ctx1, b1)),
+    work(a, ctx1, b1, intermediate),
+    choose(intermediate, ctx2, b2, fillAction(ctx2, b2)),
+    work(intermediate, ctx2, b2, correct),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'add_sub_2step_word_problems',
     prompt: prompt,
     correctAnswer: correct.toString(),
-    distractors: integerDistractorsWith(
-      correct,
-      rand,
-      misconception: bothFirstOp,
-    ),
+    distractors: distractors,
+    steps: steps,
     explanation: [
       'Start with $a $items.',
       if (ctx1.op == WordProblemOp.add)

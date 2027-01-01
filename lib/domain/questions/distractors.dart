@@ -144,3 +144,23 @@ List<String> fractionDistractors(
   }
   return out.take(3).toList();
 }
+
+/// Three wrong choices for a walk-through step whose answer is the integer
+/// [answer]: the [candidates] worth offering (the slips a kid would make),
+/// minus repeats and the answer itself, topped up with near misses. Draws
+/// nothing from a `Random`, so adding steps to a generator never changes
+/// the question it makes for a seed.
+List<String> stepDistractors(Iterable<int> candidates, {required int answer}) {
+  final out = <int>[];
+  for (final c in candidates) {
+    if (c != answer && !out.contains(c)) out.add(c);
+  }
+  for (var k = 1; out.length < 3; k++) {
+    for (final c in [answer + k, answer - k]) {
+      if (out.length < 3 && !out.contains(c) && (c >= 0 || answer < 0)) {
+        out.add(c);
+      }
+    }
+  }
+  return [for (final c in out.take(3)) '$c'];
+}

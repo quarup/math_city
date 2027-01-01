@@ -31,6 +31,7 @@ import 'package:math_city/presentation/diagrams/tape_diagram.dart';
 import 'package:math_city/presentation/diagrams/tree_diagram.dart';
 import 'package:math_city/presentation/diagrams/triangle_angles.dart';
 import 'package:math_city/presentation/diagrams/two_way_table.dart';
+import 'package:math_city/presentation/diagrams/work_board.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 import 'package:math_city/presentation/widgets/speech.dart';
 
@@ -86,6 +87,7 @@ class DiagramRenderer extends StatelessWidget {
     ),
     final BaseTenBlocksSpec s => BaseTenBlocks(spec: s),
     final TapeDiagramSpec s => TapeDiagram(spec: s),
+    final WorkBoardSpec s => WorkBoard(spec: s),
     final DoubleNumberLineSpec s => DoubleNumberLine(spec: s),
     final LineFigureSpec s => LineFigure(spec: s),
     final LengthBarsSpec s => LengthBars(spec: s),

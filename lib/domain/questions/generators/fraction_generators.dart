@@ -4,7 +4,6 @@ import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/fraction.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
-import 'package:math_city/domain/questions/walkthrough.dart';
 import 'package:math_city/domain/questions/word_problems/word_problem_framework.dart';
 
 // ---------------------------------------------------------------------------
@@ -521,11 +520,110 @@ GeneratedQuestion addFractionsUnlikeDenom(Random rand) {
     ],
     rand,
   );
+  // Walk-through: common bottom, each fraction rewritten, the sum, and a
+  // last step to simplify only when there is something to simplify. Every
+  // line worked out stays on the board.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('$n1/$d1 + $n2/$d2');
+  final unreduced = '$sumNum/$common';
+  final rewritten = WorkLine(
+    '$scaled1/$common + $scaled2/$common',
+    mark: worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'The bottoms must match. What is the smallest number both '
+          '$d1 and $d2 go into?',
+      answer: '$common',
+      distractors: stepDistractors([
+        d1 + d2,
+        if (d1 * d2 != common) d1 * d2 else common * 2,
+        if (max(d1, d2) != common) max(d1, d2) else common + 1,
+      ], answer: common),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('bottom = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Change $n1/$d1 so its bottom is $common. What goes on top?',
+      answer: '$scaled1',
+      distractors: stepDistractors([
+        n1,
+        common ~/ d1,
+        scaled1 + 1,
+      ], answer: scaled1),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$n1/$d1 = ?/$common', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Change $n2/$d2 so its bottom is $common. What goes on top?',
+      answer: '$scaled2',
+      distractors: stepDistractors([
+        n2,
+        common ~/ d2,
+        scaled2 + 1,
+      ], answer: scaled2),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$n1/$d1 = $scaled1/$common', mark: worked),
+          WorkLine('$n2/$d2 = ?/$common', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Same bottoms now. Add the tops: $scaled1 + $scaled2 = ?',
+      answer: '$sumNum',
+      distractors: stepDistractors([
+        sumNum + 1,
+        sumNum - 1,
+        scaled1 * scaled2,
+      ], answer: sumNum),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          rewritten,
+          WorkLine('= ?/$common', mark: asking),
+        ],
+      ),
+      practices: 'add_within_20',
+    ),
+    WalkthroughStep(
+      prompt: correct == unreduced
+          ? 'So what is $n1/$d1 + $n2/$d2?'
+          : 'Simplify $unreduced to lowest terms.',
+      answer: correct,
+      distractors: fractionDistractors(sumF, [
+        '${n1 + n2}/${d1 + d2}',
+        '$sumNum/${common + 1}',
+        '${sumNum + 1}/$common',
+      ], rand),
+      answerFormat: AnswerFormat.fraction,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          rewritten,
+          WorkLine('= $unreduced', mark: worked),
+          if (correct != unreduced) const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'add_fractions_unlike_denom',
     prompt: '$n1/$d1 + $n2/$d2 = ?\n(Answer in lowest terms.)',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Common bottom is $common (smallest multiple of $d1 and $d2).',
       '$n1/$d1 = $scaled1/$common; $n2/$d2 = $scaled2/$common.',

@@ -1,6 +1,12 @@
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/walkthrough.dart';
 
+// A generator that writes steps needs these alongside the question.
+export 'package:math_city/domain/questions/diagram_spec.dart'
+    show DiagramMark, WorkBoardSpec, WorkLine;
+export 'package:math_city/domain/questions/walkthrough.dart'
+    show FractionSlot, StepEntry, WalkthroughStep;
+
 /// Shape of the player's expected answer. Drives how the question screen
 /// parses the input (keypad extra-chars) and how the answer-checker
 /// compares it against [GeneratedQuestion.correctAnswer].

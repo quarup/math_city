@@ -145,6 +145,23 @@ List<String> walkthroughDefects(GeneratedQuestion q) {
       out.add('$at: prompt is ${s.prompt.length} chars: "${s.prompt}"');
     }
     if (s.answer.trim().isEmpty) out.add('$at: empty answer');
+    final board = s.diagram;
+    if (board is WorkBoardSpec) {
+      // Showing the same sum twice makes the kid look back and forth: the
+      // board carries the maths, the prompt the words.
+      if (board.lines.any((l) => l.text.trim() == s.prompt.trim())) {
+        out.add('$at: the prompt repeats a line of the board: "${s.prompt}"');
+      }
+      final story = board.story;
+      for (final piece in board.storyHighlights) {
+        if (story == null || !story.contains(piece)) {
+          out.add('$at: story highlight "$piece" is not in the story');
+        }
+      }
+      if (board.lines.where((l) => l.mark == DiagramMark.asking).length > 1) {
+        out.add('$at: more than one asking line on the board');
+      }
+    }
     if (s.distractors.toSet().length != s.distractors.length) {
       out.add('$at: duplicate distractors ${s.distractors}');
     }

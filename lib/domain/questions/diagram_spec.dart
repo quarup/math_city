@@ -1350,3 +1350,40 @@ class CoordinatePlaneSpec extends DiagramSpec {
   /// Walk-through only: marked stretches (rise, run) drawn over the lines.
   final List<CoordinatePlaneSegment> segments;
 }
+
+/// One line of working on a [WorkBoardSpec]: a short piece of maths
+/// (`6/8 + 1/8 = ?`, `rise = −4`, `12 × 3 = 36`).
+class WorkLine {
+  const WorkLine(this.text, {this.mark = DiagramMark.none});
+
+  final String text;
+
+  /// [DiagramMark.asking] for the line this step is about (write its
+  /// unknown as `?`), [DiagramMark.worked] for a line an earlier step
+  /// settled, [DiagramMark.none] for what the question gave.
+  final DiagramMark mark;
+}
+
+/// The working of a problem that has no picture of its own, shown during a
+/// guided walk-through (plan.md Phase 15): the problem on top, then one
+/// line per thing worked out so far, then the line being asked about. It
+/// is what a kid would have on paper at that point.
+///
+/// A word problem's walk-through needs its story on screen the whole time
+/// (the step prompt replaces the question's): put it in [story], and name
+/// in [storyHighlights] the pieces of it this step is about (`'17'`,
+/// `'gives away'`), which are drawn in the asking color.
+class WorkBoardSpec extends DiagramSpec {
+  const WorkBoardSpec({
+    this.lines = const [],
+    this.story,
+    this.storyHighlights = const [],
+  }) : assert(lines.length <= 5, 'a work board holds at most 5 lines');
+
+  final List<WorkLine> lines;
+  final String? story;
+
+  /// Exact substrings of [story] to highlight. Each is matched at its
+  /// first whole-word occurrence.
+  final List<String> storyHighlights;
+}

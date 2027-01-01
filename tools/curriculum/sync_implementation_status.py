@@ -65,6 +65,8 @@ WIDGET_TO_FILE = {
     "Polygon": "polygon",
     "Shape": "shape",
     "TapeDiagram": "tape_diagram",
+    # The working shown during a walk-through (plan.md Phase 15).
+    "WorkBoard": "work_board",
     "DoubleNumberLine": "double_number_line",
     "Box3D": "box_3d",
     "Circle": "circle",
