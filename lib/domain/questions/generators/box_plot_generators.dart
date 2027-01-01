@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
 /// Box-plot reading generators (Grade 6–7, `stats` category).
@@ -184,20 +185,138 @@ GeneratedQuestion boxPlotReading(Random rand) {
       throw StateError('unreachable: kind=$kind');
   }
 
+  // Walk-through. The picture of a step is the same plot with some parts
+  // of the box marked.
+  BoxPlotSpec plot([Map<BoxPlotPart, DiagramMark> marks = const {}]) =>
+      BoxPlotSpec(
+        title: theme.title,
+        axisLabel: theme.axisLabel,
+        summaries: [summary.marked(marks: marks)],
+        minX: theme.minX,
+        maxX: theme.maxX,
+        tickStep: theme.tickStep,
+      );
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+
+  // Reading one part: the axis has no fine ticks, so these are always
+  // choices between the plot's own numbers.
+  WalkthroughStep read(
+    String prompt,
+    BoxPlotPart part,
+    List<int> slips, [
+    Map<BoxPlotPart, DiagramMark> found = const {},
+  ]) => WalkthroughStep(
+    prompt: prompt,
+    answer: '${summary.valueAt(part)}',
+    distractors: stepDistractors(slips, answer: summary.valueAt(part)),
+    entry: StepEntry.choices,
+    diagram: plot({...found, part: asking}),
+  );
+
+  // "Which part shows …?", then read that part.
+  List<WalkthroughStep> nameThenRead({
+    required String name,
+    required String partName,
+    required List<String> otherParts,
+    required BoxPlotPart part,
+    required List<int> slips,
+  }) => [
+    WalkthroughStep(
+      prompt: 'Which part of a box plot shows $name?',
+      answer: 'The $partName',
+      distractors: [for (final o in otherParts) 'The $o'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: plot(),
+    ),
+    read('What number is the $partName at?', part, slips),
+  ];
+
+  // Read two parts, then subtract.
+  List<WalkthroughStep> readTwoThenSubtract({
+    required BoxPlotPart low,
+    required String lowPrompt,
+    required BoxPlotPart high,
+    required String highPrompt,
+    required String rule,
+    required List<int> slips,
+  }) {
+    final lo = summary.valueAt(low);
+    final hi = summary.valueAt(high);
+    return [
+      read(lowPrompt, low, [s.median, hi, if (low == BoxPlotPart.q1) s.min]),
+      read(
+        highPrompt,
+        high,
+        [
+          s.median,
+          if (high == BoxPlotPart.q3) s.max else s.q3,
+          lo,
+        ],
+        {low: worked},
+      ),
+      WalkthroughStep(
+        prompt: '$rule What is $hi\u00A0−\u00A0$lo?',
+        answer: '$correct',
+        distractors: stepDistractors(slips, answer: correct),
+        diagram: plot({low: worked, high: worked}),
+      ),
+    ];
+  }
+
+  final steps = switch (kind) {
+    'median' => nameThenRead(
+      name: 'the median',
+      partName: 'line in the box',
+      otherParts: ["box's left edge", "box's right edge"],
+      part: BoxPlotPart.median,
+      slips: [s.q1, s.q3, s.max],
+    ),
+    'Q1' => nameThenRead(
+      name: 'the first quartile, Q1',
+      partName: "box's left edge",
+      otherParts: ["box's right edge", 'line in the box'],
+      part: BoxPlotPart.q1,
+      slips: [s.median, s.q3, s.min],
+    ),
+    'Q3' => nameThenRead(
+      name: 'the third quartile, Q3',
+      partName: "box's right edge",
+      otherParts: ["box's left edge", 'line in the box'],
+      part: BoxPlotPart.q3,
+      slips: [s.median, s.q1, s.max],
+    ),
+    'IQR' => readTwoThenSubtract(
+      low: BoxPlotPart.q1,
+      lowPrompt: 'Q1 is the left edge of the box. What number is it at?',
+      high: BoxPlotPart.q3,
+      highPrompt: 'Q3 is the right edge of the box. What number is it at?',
+      rule: 'The IQR is Q3 − Q1.',
+      slips: [s.q3 + s.q1, s.max - s.min, s.q3 - s.median],
+    ),
+    _ => readTwoThenSubtract(
+      low: BoxPlotPart.min,
+      lowPrompt:
+          'The lowest value is the end of the left whisker. '
+          'What number is it at?',
+      high: BoxPlotPart.max,
+      highPrompt:
+          'The highest value is the end of the right whisker. '
+          'What number is it at?',
+      rule: 'The range is highest − lowest.',
+      slips: [s.max + s.min, s.q3 - s.q1, s.max],
+    ),
+  };
+
   return GeneratedQuestion(
     conceptId: 'box_plot',
     prompt: prompt,
-    diagram: BoxPlotSpec(
-      title: theme.title,
-      axisLabel: theme.axisLabel,
-      summaries: [summary],
-      minX: theme.minX,
-      maxX: theme.maxX,
-      tickStep: theme.tickStep,
-    ),
+    diagram: plot(),
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: explanation,
+    steps: steps,
   );
 }
 
@@ -241,34 +360,105 @@ GeneratedQuestion compareTwoDistributions(Random rand) {
     final correctLabel = aMetric > bMetric ? 'A' : 'B';
     final wrongLabel = correctLabel == 'A' ? 'B' : 'A';
 
+    final groupA = BoxPlotSummary(
+      label: 'A',
+      min: sa.min,
+      q1: sa.q1,
+      median: sa.median,
+      q3: sa.q3,
+      max: sa.max,
+    );
+    final groupB = BoxPlotSummary(
+      label: 'B',
+      min: sb.min,
+      q1: sb.q1,
+      median: sb.median,
+      q3: sb.q3,
+      max: sb.max,
+    );
+    BoxPlotSpec plot(BoxPlotSummary a, BoxPlotSummary b) => BoxPlotSpec(
+      title: theme.title,
+      axisLabel: theme.axisLabel,
+      summaries: [a, b],
+      minX: theme.minX,
+      maxX: theme.maxX,
+      tickStep: theme.tickStep,
+    );
+
+    // Walk-through: the measure for A, the measure for B, then which is
+    // larger. For the median that is one part to read. For the IQR and
+    // the range the two ends are written on the plot and the step is the
+    // subtraction: reading them off is `box_plot`, a concept before this
+    // one, and six readings would be too many steps.
+    const asking = DiagramMark.asking;
+    const worked = DiagramMark.worked;
+    final (low, high) = switch (kind) {
+      'IQR' => (BoxPlotPart.q1, BoxPlotPart.q3),
+      _ => (BoxPlotPart.min, BoxPlotPart.max),
+    };
+    final ends = {low: worked, high: worked};
+    // One group's row while its measure is asked, and once it is found.
+    BoxPlotSummary askingRow(BoxPlotSummary g) => kind == 'median'
+        ? g.marked(marks: {BoxPlotPart.median: asking})
+        : g.marked(marks: ends, note: '$kind = ?', noteMark: asking);
+    BoxPlotSummary foundRow(BoxPlotSummary g, int metric) => kind == 'median'
+        ? g.marked(marks: {BoxPlotPart.median: worked})
+        : g.marked(marks: ends, note: '$kind = $metric', noteMark: worked);
+    final rule = switch (kind) {
+      'median' => 'The median is the line inside the box.',
+      'IQR' => 'The IQR is Q3 − Q1, the length of the box.',
+      _ => 'The range is highest − lowest, end to end.',
+    };
+    WalkthroughStep measure(
+      String prompt,
+      BoxPlotSummary g,
+      int metric,
+      BoxPlotSpec diagram,
+    ) => WalkthroughStep(
+      prompt: prompt,
+      answer: '$metric',
+      distractors: stepDistractors(
+        kind == 'median'
+            ? [g.q1, g.q3, g.max]
+            : [
+                g.valueAt(high) + g.valueAt(low),
+                if (kind == 'IQR') g.max - g.min else g.q3 - g.q1,
+                g.valueAt(high),
+              ],
+        answer: metric,
+      ),
+      // Reading between the ticks is a choice between the plot's own
+      // numbers; a subtraction can be typed.
+      entry: kind == 'median' ? StepEntry.choices : StepEntry.auto,
+      diagram: diagram,
+    );
+    final steps = [
+      measure(
+        "$rule What is group A's $kind?",
+        groupA,
+        aMetric,
+        plot(askingRow(groupA), groupB),
+      ),
+      measure(
+        "What is group B's $kind?",
+        groupB,
+        bMetric,
+        plot(foundRow(groupA, aMetric), askingRow(groupB)),
+      ),
+      WalkthroughStep(
+        prompt: 'Which group has the larger $kind?',
+        answer: correctLabel,
+        distractors: [wrongLabel, 'Both are the same'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plot(foundRow(groupA, aMetric), foundRow(groupB, bMetric)),
+      ),
+    ];
+
     return GeneratedQuestion(
       conceptId: 'compare_two_distributions',
       prompt: prompt,
-      diagram: BoxPlotSpec(
-        title: theme.title,
-        axisLabel: theme.axisLabel,
-        summaries: [
-          BoxPlotSummary(
-            label: 'A',
-            min: sa.min,
-            q1: sa.q1,
-            median: sa.median,
-            q3: sa.q3,
-            max: sa.max,
-          ),
-          BoxPlotSummary(
-            label: 'B',
-            min: sb.min,
-            q1: sb.q1,
-            median: sb.median,
-            q3: sb.q3,
-            max: sb.max,
-          ),
-        ],
-        minX: theme.minX,
-        maxX: theme.maxX,
-        tickStep: theme.tickStep,
-      ),
+      diagram: plot(groupA, groupB),
       correctAnswer: correctLabel,
       // Distractors: the other group, plus "Both are the same" and
       // "Cannot tell from a box plot" — the standard confusable choices.
@@ -282,6 +472,7 @@ GeneratedQuestion compareTwoDistributions(Random rand) {
         'Larger is $correctLabel.',
       ],
       answerFormat: AnswerFormat.string,
+      steps: steps,
     );
   }
 

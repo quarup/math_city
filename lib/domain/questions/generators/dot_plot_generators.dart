@@ -144,22 +144,58 @@ GeneratedQuestion lineplotWhole(Random rand) {
     '$n',
   ];
 
+  final plot = DotPlotSpec(
+    title: theme.title,
+    axisLabel: theme.axisLabel,
+    observationNoun: theme.observationNoun,
+    values: values,
+    minX: minX,
+    maxX: maxX,
+  );
   return GeneratedQuestion(
     conceptId: 'line_plot_whole',
     prompt: theme.exactPrompt(askedV),
-    diagram: DotPlotSpec(
-      title: theme.title,
-      axisLabel: theme.axisLabel,
-      observationNoun: theme.observationNoun,
-      values: values,
-      minX: minX,
-      maxX: maxX,
-    ),
+    diagram: plot,
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: [
       'Find $askedV on the axis.',
       'Count the dots stacked above it: $correct.',
+    ],
+    // Walk-through: which number the stack stands on, then how many dots
+    // are in it.
+    steps: [
+      WalkthroughStep(
+        prompt: 'What number are the orange dots above?',
+        answer: '$askedV',
+        entry: StepEntry.keypad,
+        diagram: plot.marked(
+          columns: [
+            DotPlotColumnMark(
+              askedV,
+              dots: DiagramMark.asking,
+              tick: DiagramMark.asking,
+            ),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Each dot is one ${theme.observationNoun}. '
+            'Count the orange dots.',
+        answer: '$correct',
+        entry: StepEntry.keypad,
+        diagram: plot.marked(
+          columns: [
+            DotPlotColumnMark(
+              askedV,
+              dots: DiagramMark.asking,
+              tick: DiagramMark.worked,
+              label: '?',
+            ),
+          ],
+        ),
+      ),
     ],
   );
 }
@@ -202,22 +238,53 @@ GeneratedQuestion dotPlot(Random rand) {
       '$n',
     ];
 
+    final plot = DotPlotSpec(
+      title: theme.title,
+      axisLabel: theme.axisLabel,
+      observationNoun: theme.observationNoun,
+      values: values,
+      minX: minX,
+      maxX: maxX,
+    );
     return GeneratedQuestion(
       conceptId: 'dot_plot',
       prompt: theme.atLeastPrompt(askedV),
-      diagram: DotPlotSpec(
-        title: theme.title,
-        axisLabel: theme.axisLabel,
-        observationNoun: theme.observationNoun,
-        values: values,
-        minX: minX,
-        maxX: maxX,
-      ),
+      diagram: plot,
       correctAnswer: '$atLeast',
       distractors: _distinctIntStrings(atLeast, candidates),
       explanation: [
         '"At least $askedV" means $askedV or more.',
         'Count all dots from $askedV rightward: $atLeast.',
+      ],
+      // Walk-through: what "at least" takes in, then count those dots.
+      steps: [
+        WalkthroughStep(
+          prompt: '"At least $askedV" means which numbers?',
+          answer: '$askedV or more',
+          distractors: [
+            'more than $askedV',
+            '$askedV or less',
+            'only $askedV',
+          ],
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.string,
+          diagram: plot,
+        ),
+        WalkthroughStep(
+          prompt: 'Count the orange dots: all at $askedV or more.',
+          answer: '$atLeast',
+          entry: StepEntry.keypad,
+          diagram: plot.marked(
+            columns: [
+              for (var v = askedV; v <= maxX; v++)
+                DotPlotColumnMark(
+                  v,
+                  dots: DiagramMark.asking,
+                  tick: v == askedV ? DiagramMark.worked : DiagramMark.none,
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -324,6 +391,24 @@ String _formatInternal(int internal, int denom) =>
 /// Display only — answers keep the plain space the keypad types.
 String _noWrap(String mixed) => mixed.replaceAll(' ', ' ');
 
+/// Wrong choices for a walk-through step that reads the tick [answer]
+/// (internal units) off a fractional line plot: the [slips] worth
+/// offering, topped up with the ticks next to it.
+List<String> _tickStepDistractors(
+  int answer,
+  int denom,
+  Iterable<int> slips,
+) {
+  final out = <int>[];
+  for (final c in [...slips, answer - 1, answer + 1, answer + 2, answer + 3]) {
+    if (out.length < 3 && c > 0 && c != answer && !out.contains(c)) out.add(c);
+  }
+  return [for (final c in out) _formatInternal(c, denom)];
+}
+
+/// "1/4" → "fourths": how a fractional line plot's small steps are named.
+String _partName(int denom) => denom == 2 ? 'halves' : 'fourths';
+
 // ─────────────────────────────────────────────────────────────────────────
 // line_plot_fractional (Grade 4)
 // ─────────────────────────────────────────────────────────────────────────
@@ -354,25 +439,78 @@ GeneratedQuestion lineplotFractional(Random rand) {
     '${d.values.length}',
   ];
 
+  final plot = DotPlotSpec(
+    title: d.theme.title,
+    axisLabel: d.theme.axisLabel,
+    observationNoun: d.theme.observationNoun,
+    values: d.values,
+    minX: d.minX,
+    maxX: d.maxX,
+    denominator: d.denom,
+  );
+  final prompt =
+      'How many ${d.theme.itemPlural} are '
+      '${_noWrap(askedDisplay)} ${d.theme.measureUnit} long?';
+  final stepNote = DotPlotNote('the axis counts in ${_partName(d.denom)}');
   return GeneratedQuestion(
     conceptId: 'line_plot_fractional',
-    prompt:
-        'How many ${d.theme.itemPlural} are '
-        '${_noWrap(askedDisplay)} ${d.theme.measureUnit} long?',
-    diagram: DotPlotSpec(
-      title: d.theme.title,
-      axisLabel: d.theme.axisLabel,
-      observationNoun: d.theme.observationNoun,
-      values: d.values,
-      minX: d.minX,
-      maxX: d.maxX,
-      denominator: d.denom,
-    ),
+    prompt: prompt,
+    diagram: plot,
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: [
       'Find $askedDisplay on the axis.',
       'Count the dots stacked above it: $correct.',
+    ],
+    // Walk-through: how the axis is split, which number the stack stands
+    // on, then how many dots are in it.
+    steps: [
+      WalkthroughStep(
+        prompt: 'How many equal parts from 0 to 1 on the axis?',
+        answer: '${d.denom}',
+        entry: StepEntry.keypad,
+        diagram: plot,
+      ),
+      WalkthroughStep(
+        prompt: 'What number are the orange dots above?',
+        answer: askedDisplay,
+        distractors: _tickStepDistractors(askedInternal, d.denom, [
+          // The whole number before it: the small steps were skipped.
+          askedInternal - askedInternal % d.denom,
+        ]),
+        // Always choices: the number pad of a step has the keys of the
+        // question (a whole number here), so it cannot type "2 1/2".
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.mixedNumber,
+        diagram: plot.marked(
+          columns: [
+            DotPlotColumnMark(
+              askedInternal,
+              dots: DiagramMark.asking,
+              tick: DiagramMark.asking,
+            ),
+          ],
+          notes: [stepNote],
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Each dot is one ${d.theme.observationNoun}. '
+            'Count the orange dots.',
+        answer: '$correct',
+        entry: StepEntry.keypad,
+        diagram: plot.marked(
+          columns: [
+            DotPlotColumnMark(
+              askedInternal,
+              dots: DiagramMark.asking,
+              tick: DiagramMark.worked,
+              label: '?',
+            ),
+          ],
+          notes: [stepNote],
+        ),
+      ),
     ],
   );
 }
@@ -428,28 +566,85 @@ GeneratedQuestion lineplotFractionWord(Random rand) {
       _formatInternal(count * (askedInternal + 1), d.denom),
     ];
 
+    final plot = DotPlotSpec(
+      title: d.theme.title,
+      axisLabel: d.theme.axisLabel,
+      observationNoun: d.theme.observationNoun,
+      values: d.values,
+      minX: d.minX,
+      maxX: d.maxX,
+      denominator: d.denom,
+    );
+    final distractors = _distinctStringDistractors(correct, candidates);
+    final shown = _noWrap(askedDisplay);
+    // The stack once its dots are counted: green, the count above it.
+    final counted = plot.marked(
+      columns: [
+        DotPlotColumnMark(
+          askedInternal,
+          dots: DiagramMark.worked,
+          tick: DiagramMark.worked,
+          label: '$count',
+        ),
+      ],
+    );
     return GeneratedQuestion(
       conceptId: 'line_plot_fraction_word',
       prompt:
           'What is the total ${d.theme.measureNoun} of all '
           '${d.theme.itemPlural} that are ${_noWrap(askedDisplay)} '
           '${d.theme.measureUnit}?',
-      diagram: DotPlotSpec(
-        title: d.theme.title,
-        axisLabel: d.theme.axisLabel,
-        observationNoun: d.theme.observationNoun,
-        values: d.values,
-        minX: d.minX,
-        maxX: d.maxX,
-        denominator: d.denom,
-      ),
+      diagram: plot,
       correctAnswer: correct,
-      distractors: _distinctStringDistractors(correct, candidates),
+      distractors: distractors,
       explanation: [
         'Count the dots above $askedDisplay: $count.',
         'Total = $count × $askedDisplay = $correct ${d.theme.measureUnit}.',
       ],
       answerFormat: AnswerFormat.mixedNumber,
+      // Walk-through: count the stack, choose the operation, do it.
+      steps: [
+        WalkthroughStep(
+          prompt:
+              'Each dot is one ${d.theme.observationNoun}. '
+              'Count the orange dots.',
+          answer: '$count',
+          entry: StepEntry.keypad,
+          diagram: plot.marked(
+            columns: [
+              DotPlotColumnMark(
+                askedInternal,
+                dots: DiagramMark.asking,
+                tick: DiagramMark.worked,
+                label: '?',
+              ),
+            ],
+          ),
+          practices: 'line_plot_fractional',
+        ),
+        WalkthroughStep(
+          prompt:
+              '$count ${d.theme.itemPlural}, each $shown '
+              '${d.theme.measureUnit}. Which gives their total '
+              '${d.theme.measureNoun}?',
+          answer: '$count × $shown',
+          distractors: [
+            '$count + $shown',
+            '$shown − $count',
+            '$shown ÷ $count',
+          ],
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.string,
+          diagram: counted,
+        ),
+        WalkthroughStep(
+          prompt: 'What is $count\u00A0×\u00A0$shown?',
+          answer: correct,
+          distractors: distractors,
+          answerFormat: AnswerFormat.mixedNumber,
+          diagram: counted,
+        ),
+      ],
     );
   }
 
@@ -498,27 +693,79 @@ GeneratedQuestion lineplot5thGradeOps(Random rand) {
       if (rangeInternal > 1) _formatInternal(rangeInternal - 1, d.denom),
     ];
 
+    final plot = DotPlotSpec(
+      title: d.theme.title,
+      axisLabel: d.theme.axisLabel,
+      observationNoun: d.theme.observationNoun,
+      values: d.values,
+      minX: d.minX,
+      maxX: d.maxX,
+      denominator: d.denom,
+    );
+    final distractors = _distinctStringDistractors(correct, candidates);
+    final item = _singularize(d.theme.itemPlural);
+    const asking = DiagramMark.asking;
+    const worked = DiagramMark.worked;
+    DotPlotColumnMark end(int v, DiagramMark mark) =>
+        DotPlotColumnMark(v, dots: mark, tick: mark);
     return GeneratedQuestion(
       conceptId: 'line_plot_5th_grade_ops',
       prompt:
           'What is the difference between the longest and shortest '
           '${_singularize(d.theme.itemPlural)} ${d.theme.measureNoun}?',
-      diagram: DotPlotSpec(
-        title: d.theme.title,
-        axisLabel: d.theme.axisLabel,
-        observationNoun: d.theme.observationNoun,
-        values: d.values,
-        minX: d.minX,
-        maxX: d.maxX,
-        denominator: d.denom,
-      ),
+      diagram: plot,
       correctAnswer: correct,
-      distractors: _distinctStringDistractors(correct, candidates),
+      distractors: distractors,
       explanation: [
         'Longest is $maxDisplay; shortest is $minDisplay.',
         'Difference: $maxDisplay − $minDisplay = $correct.',
       ],
       answerFormat: AnswerFormat.mixedNumber,
+      // Walk-through: read the two ends off the axis, then subtract.
+      steps: [
+        WalkthroughStep(
+          prompt:
+              'The longest $item is the dot farthest right. '
+              'How long is it?',
+          answer: maxDisplay,
+          distractors: _tickStepDistractors(maxV, d.denom, [
+            maxV - maxV % d.denom,
+            d.maxX,
+          ]),
+          // Choices, like the next step: a step's number pad has only
+          // the keys the question's own answers need, which may leave
+          // out the "/" this reading takes.
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.mixedNumber,
+          diagram: plot.marked(columns: [end(maxV, asking)]),
+        ),
+        WalkthroughStep(
+          prompt:
+              'The shortest $item is the dot farthest left. '
+              'How long is it?',
+          answer: minDisplay,
+          distractors: _tickStepDistractors(minV, d.denom, [
+            minV - minV % d.denom,
+            minV + d.denom - minV % d.denom,
+          ]),
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.mixedNumber,
+          diagram: plot.marked(
+            columns: [end(maxV, worked), end(minV, asking)],
+          ),
+        ),
+        WalkthroughStep(
+          prompt:
+              'The difference: what is '
+              '${_noWrap(maxDisplay)}\u00A0−\u00A0${_noWrap(minDisplay)}?',
+          answer: correct,
+          distractors: distractors,
+          answerFormat: AnswerFormat.mixedNumber,
+          diagram: plot.marked(
+            columns: [end(maxV, worked), end(minV, worked)],
+          ),
+        ),
+      ],
     );
   }
 

@@ -357,6 +357,9 @@ class BoxPlotSummary {
     required this.median,
     required this.q3,
     required this.max,
+    this.marks = const {},
+    this.note,
+    this.noteMark = DiagramMark.none,
   }) : assert(
          min <= q1 && q1 <= median && median <= q3 && q3 <= max,
          'five-number summary must be in non-decreasing order',
@@ -371,6 +374,43 @@ class BoxPlotSummary {
   final int median;
   final int q3;
   final int max;
+
+  /// Walk-through highlights, per part. [DiagramMark.asking] draws the
+  /// part orange with a `?` above it and a dashed line down to the axis;
+  /// [DiagramMark.worked] draws it green with its value above it. Parts
+  /// left out are drawn as usual.
+  final Map<BoxPlotPart, DiagramMark> marks;
+
+  /// A short line under this row's box for something worked out from
+  /// several parts ("IQR = 26", "range = ?"), colored by [noteMark].
+  final String? note;
+  final DiagramMark noteMark;
+
+  /// The value at [part].
+  int valueAt(BoxPlotPart part) => switch (part) {
+    BoxPlotPart.min => min,
+    BoxPlotPart.q1 => q1,
+    BoxPlotPart.median => median,
+    BoxPlotPart.q3 => q3,
+    BoxPlotPart.max => max,
+  };
+
+  /// This summary with other walk-through highlights.
+  BoxPlotSummary marked({
+    Map<BoxPlotPart, DiagramMark> marks = const {},
+    String? note,
+    DiagramMark noteMark = DiagramMark.none,
+  }) => BoxPlotSummary(
+    label: label,
+    min: min,
+    q1: q1,
+    median: median,
+    q3: q3,
+    max: max,
+    marks: marks,
+    note: note,
+    noteMark: noteMark,
+  );
 }
 
 /// A two-way frequency table with a header row + header column + body
@@ -460,6 +500,10 @@ class BoxPlotSpec extends DiagramSpec {
   final int tickStep;
 }
 
+/// The five places a box plot is read at, for walk-through highlights
+/// ([BoxPlotSummary.marks]).
+enum BoxPlotPart { min, q1, median, q3, max }
+
 /// A histogram with `counts.length` adjacent bins, each of width [binWidth]
 /// starting at [binStart]. The y-axis is scaled by [scale] (1 for unscaled
 /// — every gridline is one unit). Bin i covers `[binStart + i·binWidth,
@@ -517,6 +561,8 @@ class DotPlotSpec extends DiagramSpec {
     required this.maxX,
     this.observationNoun,
     this.denominator = 1,
+    this.columnMarks = const [],
+    this.notes = const [],
   }) : assert(maxX > minX, 'maxX must be > minX'),
        assert(values.length > 0, 'need at least one value'),
        assert(denominator > 0, 'denominator must be > 0'),
@@ -553,6 +599,69 @@ class DotPlotSpec extends DiagramSpec {
   /// this to give the display value. Used by `line_plot_fractional`,
   /// `line_plot_fraction_word`, `line_plot_5th_grade_ops`.
   final int denominator;
+
+  /// Walk-through highlights on single columns (the stack above one
+  /// tick). Empty draws the plot as usual.
+  final List<DotPlotColumnMark> columnMarks;
+
+  /// Walk-through lines under the plot for what was worked out from
+  /// several columns ("5 values", "8 + 8 + 1 + 3 = 20"), each colored by
+  /// its mark. Short ones share a line.
+  final List<DotPlotNote> notes;
+
+  /// This plot with other walk-through highlights.
+  DotPlotSpec marked({
+    List<DotPlotColumnMark> columns = const [],
+    List<DotPlotNote> notes = const [],
+  }) => DotPlotSpec(
+    title: title,
+    axisLabel: axisLabel,
+    observationNoun: observationNoun,
+    values: values,
+    minX: minX,
+    maxX: maxX,
+    denominator: denominator,
+    columnMarks: columns,
+    notes: notes,
+  );
+}
+
+/// A walk-through highlight on one column of a [DotPlotSpec]: the dots
+/// stacked above [value] and the tick under them.
+class DotPlotColumnMark {
+  const DotPlotColumnMark(
+    this.value, {
+    this.dots = DiagramMark.none,
+    this.tick = DiagramMark.none,
+    this.label,
+  });
+
+  /// Which column, in the plot's internal units (like
+  /// [DotPlotSpec.values]). The column may be empty (a mean that is not
+  /// a data value).
+  final int value;
+
+  /// Color of the column's dots and of [label]: orange while asked
+  /// about, green once worked out.
+  final DiagramMark dots;
+
+  /// The tick under the column: [DiagramMark.asking] writes an orange `?`
+  /// where its number goes, [DiagramMark.worked] writes the number in
+  /// green (as a mixed number on a fractional plot, where minor ticks
+  /// are otherwise unlabelled).
+  final DiagramMark tick;
+
+  /// Written above the stack: the count (`3`, or `?` while asked), or
+  /// the value itself on a plot whose axis is too squeezed to read.
+  final String? label;
+}
+
+/// One worked-out line under a [DotPlotSpec].
+class DotPlotNote {
+  const DotPlotNote(this.text, {this.mark = DiagramMark.worked});
+
+  final String text;
+  final DiagramMark mark;
 }
 
 /// A vertical bar chart with one bar per category. `labels` and `values`
