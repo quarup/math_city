@@ -23,6 +23,35 @@ List<String> _distinctStrings(String correct, List<String> candidates) {
 // partition_halves_fourths (G1) — FractionBar, denom ∈ {2, 4}
 // ─────────────────────────────────────────────────────────────────────────
 
+/// Walk-through of "what fraction of the bar is shaded?", typed into the
+/// two boxes: count the parts (bottom), count the shaded ones (top).
+List<WalkthroughStep> _shadedBarSteps(int n, int d) => [
+  WalkthroughStep(
+    prompt: 'How many equal parts does the bar have?',
+    answer: '$d',
+    entry: StepEntry.inPlace,
+    slot: FractionSlot.denominator,
+    diagram: FractionBarSpec(
+      numerator: n,
+      denominator: d,
+      readShading: true,
+      count: FractionBarCount.all,
+    ),
+  ),
+  WalkthroughStep(
+    prompt: 'How many parts are shaded?',
+    answer: '$n',
+    entry: StepEntry.inPlace,
+    slot: FractionSlot.numerator,
+    diagram: FractionBarSpec(
+      numerator: n,
+      denominator: d,
+      readShading: true,
+      count: FractionBarCount.shaded,
+    ),
+  ),
+];
+
 GeneratedQuestion partitionHalvesFourths(Random rand) {
   final d = rand.nextBool() ? 2 : 4;
   final n = rand.nextInt(d - 1) + 1; // 1..d-1
@@ -44,6 +73,7 @@ GeneratedQuestion partitionHalvesFourths(Random rand) {
     ], rand),
     explanation: ['$n out of $d equal parts → $n/$d.'],
     answerFormat: AnswerFormat.fraction,
+    steps: _shadedBarSteps(n, d),
     // Graded by value: a bar shaded 2/4 really is shaded 1/2, so a kid who
     // names the simpler fraction has read the picture right. The result
     // screen nudges them toward the depicted form. (Default
@@ -76,6 +106,7 @@ GeneratedQuestion partitionThirds(Random rand) {
     ], rand),
     explanation: ['$n out of $d equal parts → $n/$d.'],
     answerFormat: AnswerFormat.fraction,
+    steps: _shadedBarSteps(n, d),
     // Graded by value (see partition_halves_fourths): 2/6 is as true a
     // reading of a thirds bar as 1/3.
   );
@@ -106,6 +137,7 @@ GeneratedQuestion unitFractionIntro(Random rand) {
     ], rand),
     explanation: ['1 out of $d equal parts → 1/$d.'],
     answerFormat: AnswerFormat.fraction,
+    steps: _shadedBarSteps(n, d),
     // Graded by value (see partition_halves_fourths). The answer is the
     // unit fraction, but a kid who types an equal non-unit form (2/8 for
     // 1/4) has still read the bar correctly — accept and nudge.

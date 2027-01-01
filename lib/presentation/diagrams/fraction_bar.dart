@@ -14,7 +14,11 @@ import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 ///
 /// With [FractionBarSpec.count] set (a walk-through step), the parts being
 /// counted are outlined in the asking color and numbered underneath, and
-/// the rest are dimmed.
+/// the rest are dimmed. On a bar cut into smaller pieces the number under a
+/// part is how many pieces it holds. [FractionBarSpec.found] writes what an
+/// earlier step worked out on the bar in green, and
+/// [FractionBarSpec.sliver] outlines the one small piece of
+/// [FractionBarSpec.subdivideShaded].
 class FractionBar extends StatelessWidget {
   const FractionBar({required this.spec, this.height = 56, super.key});
 
@@ -36,6 +40,8 @@ class FractionBar extends StatelessWidget {
     // Stacked bars stay compact so several wholes fit on screen.
     final barHeight = spec.bars > 1 ? 36.0 : height;
 
+    final sliverStroke = markStroke(spec.sliver);
+
     Widget cell(int i, {required bool shaded}) {
       final sub = spec.subdivideShaded;
       final subAll = spec.subdivideAll;
@@ -51,8 +57,10 @@ class FractionBar extends StatelessWidget {
                       ? highlightColor
                       : shadeColor.withValues(alpha: 0.35),
                   border: Border.all(
-                    color: borderColor.withValues(alpha: 0.7),
-                    width: 0.8,
+                    color: j == 0 && sliverStroke != null
+                        ? sliverStroke
+                        : borderColor.withValues(alpha: 0.7),
+                    width: j == 0 && sliverStroke != null ? 3 : 0.8,
                   ),
                 ),
               ),
@@ -118,6 +126,17 @@ class FractionBar extends StatelessWidget {
         ],
       ),
     );
+    // What goes under part [i]: its position, or on a bar cut into smaller
+    // pieces how many pieces it holds.
+    String numberUnder(int i) {
+      final shaded = i < spec.numerator;
+      if (spec.count == FractionBarCount.shaded && !shaded) return '';
+      final pieces = shaded && spec.subdivideShaded != null
+          ? spec.subdivideShaded
+          : spec.subdivideAll;
+      return '${pieces ?? i + 1}';
+    }
+
     // The counting numbers under the parts being counted.
     Widget numbers() => Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -126,9 +145,7 @@ class FractionBar extends StatelessWidget {
           for (var i = 0; i < spec.denominator; i++)
             Expanded(
               child: Text(
-                spec.count == FractionBarCount.all || i < spec.numerator
-                    ? '${i + 1}'
-                    : '',
+                numberUnder(i),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium?.copyWith(
                   color: kStepAskingDeep,
@@ -139,6 +156,11 @@ class FractionBar extends StatelessWidget {
         ],
       ),
     );
+    final found = spec.found;
+    final foundStyle = theme.textTheme.titleMedium?.copyWith(
+      color: kStepWorkedDeep,
+      fontWeight: FontWeight.bold,
+    );
     Widget bar() => spec.count == null
         ? strip()
         : Column(
@@ -146,14 +168,52 @@ class FractionBar extends StatelessWidget {
             children: [strip(), numbers()],
           );
 
-    if (spec.bars == 1) return bar();
+    if (spec.bars == 1) {
+      if (found == null) return bar();
+      // The found value sits on a bracket spanning the whole bar.
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(found, style: foundStyle),
+          Container(
+            height: 7,
+            margin: const EdgeInsets.only(top: 2, bottom: 4),
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: kStepWorked, width: 2.5),
+                left: BorderSide(color: kStepWorked, width: 2.5),
+                right: BorderSide(color: kStepWorked, width: 2.5),
+              ),
+            ),
+          ),
+          bar(),
+        ],
+      );
+    }
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var b = 0; b < spec.bars; b++)
           Padding(
             padding: EdgeInsets.only(top: b == 0 ? 0 : 6),
-            child: bar(),
+            child: found == null
+                ? bar()
+                : Row(
+                    children: [
+                      Expanded(child: bar()),
+                      SizedBox(
+                        width: 36,
+                        // Large: a tall stack is scaled down to fit.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            found,
+                            style: foundStyle?.copyWith(fontSize: 24),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
           ),
       ],
     );

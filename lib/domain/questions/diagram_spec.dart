@@ -18,6 +18,8 @@ class FractionBarSpec extends DiagramSpec {
     this.bars = 1,
     this.readShading = false,
     this.count,
+    this.found,
+    this.sliver = DiagramMark.none,
   }) : assert(denominator > 0, 'denominator must be > 0'),
        assert(numerator >= 0, 'numerator must be >= 0'),
        assert(
@@ -58,7 +60,21 @@ class FractionBarSpec extends DiagramSpec {
   /// Walk-through highlight: which parts the kid is counting. The counted
   /// parts are outlined and numbered 1, 2, 3… underneath; with
   /// [FractionBarCount.shaded] the rest are dimmed. Null: no highlight.
+  ///
+  /// On a bar whose parts are cut into smaller pieces ([subdivideAll],
+  /// [subdivideShaded]) the number under a counted part is how many pieces
+  /// it holds (`3 3 3 3`), not its position, so the kid sees the groups.
   final FractionBarCount? count;
+
+  /// Walk-through highlight: something an earlier step worked out about a
+  /// whole bar, written on it in green (`12 pieces`). One bar carries it on
+  /// a bracket across its top; stacked bars each carry it at their right
+  /// end. Null: nothing.
+  final String? found;
+
+  /// Walk-through state of the highlighted sliver of [subdivideShaded]
+  /// (the one small piece the answer names).
+  final DiagramMark sliver;
 }
 
 /// Which parts of a [FractionBarSpec] a walk-through step is counting.

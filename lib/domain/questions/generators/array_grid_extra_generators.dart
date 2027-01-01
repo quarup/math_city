@@ -703,6 +703,33 @@ GeneratedQuestion fractionDenom10_100(Random rand) {
       misconception: d - n,
     ),
     explanation: ['$n out of $d equal parts → $n/$d.'],
+    // The bottom is printed; the steps say what it counts, then count the
+    // top.
+    steps: [
+      WalkthroughStep(
+        prompt: 'How many equal parts does the bar have?',
+        answer: '$d',
+        entry: StepEntry.keypad,
+        diagram: FractionBarSpec(
+          numerator: n,
+          denominator: d,
+          readShading: true,
+          count: FractionBarCount.all,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'How many parts are shaded? That is the top.',
+        answer: '$n',
+        entry: StepEntry.keypad,
+        diagram: FractionBarSpec(
+          numerator: n,
+          denominator: d,
+          readShading: true,
+          count: FractionBarCount.shaded,
+          found: '$d parts',
+        ),
+      ),
+    ],
   );
 }
 

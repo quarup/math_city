@@ -158,6 +158,39 @@ GeneratedQuestion equivalentFractionsVisual(Random rand) {
     ],
     answerFormat: AnswerFormat.fraction,
     answerShape: AnswerShape.exactString,
+    // Each number under the bar is how many small pieces one part holds,
+    // so "× multiplier" is there to see (and to count).
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'Top: $numerator shaded ${numerator == 1 ? 'part' : 'parts'}, '
+            '${numerator == 1 ? '' : 'each '}cut into $multiplier. '
+            'How many shaded pieces?',
+        answer: '$equivN',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.numerator,
+        diagram: FractionBarSpec(
+          numerator: numerator,
+          denominator: denominator,
+          subdivideAll: multiplier,
+          count: FractionBarCount.shaded,
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Bottom: $denominator parts, each cut into $multiplier. '
+            'How many pieces in the whole bar?',
+        answer: '$equivD',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.denominator,
+        diagram: FractionBarSpec(
+          numerator: numerator,
+          denominator: denominator,
+          subdivideAll: multiplier,
+          count: FractionBarCount.all,
+        ),
+      ),
+    ],
   );
 }
 
@@ -897,6 +930,44 @@ GeneratedQuestion divUnitFractionByWhole(Random rand) {
       'So 1/$n ÷ $m = 1/${n * m}.',
     ],
     answerFormat: AnswerFormat.fraction,
+    steps: [
+      WalkthroughStep(
+        prompt:
+            '1/$n ÷ $m: cut each of the $n parts into $m. '
+            'How many small pieces in the whole bar?',
+        answer: '${n * m}',
+        // Added, took one of the two numbers.
+        distractors: stepDistractors([n + m, n, m], answer: n * m),
+        diagram: FractionBarSpec(
+          numerator: 1,
+          denominator: n,
+          subdivideShaded: m,
+          subdivideAll: m,
+          count: FractionBarCount.all,
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The answer is one small piece. What fraction of the bar is it?',
+        answer: '1/${n * m}',
+        distractors: [
+          // Added the numbers (2 and 2 add to the right bottom, so there
+          // the slip offered is the pieces counted as wholes).
+          if (n + m != n * m) '1/${n + m}' else '${n * m}/1',
+          '$m/$n', // put the two numbers in a fraction
+          '1/$n', // the part before the cut
+        ],
+        answerFormat: AnswerFormat.fraction,
+        diagram: FractionBarSpec(
+          numerator: 1,
+          denominator: n,
+          subdivideShaded: m,
+          subdivideAll: m,
+          found: '${n * m} pieces',
+          sliver: DiagramMark.asking,
+        ),
+      ),
+    ],
   );
 }
 
@@ -939,6 +1010,32 @@ GeneratedQuestion divWholeByUnitFraction(Random rand) {
       'So $m ÷ 1/$n = ${m * n}.',
     ],
     answerFormat: AnswerFormat.fraction,
+    steps: [
+      WalkthroughStep(
+        prompt: 'This bar is 1 whole. How many 1/$n pieces are in it?',
+        answer: '$n',
+        entry: StepEntry.keypad,
+        // One bar on its own, at full size: the stacked bars are drawn too
+        // small to count the pieces of one.
+        diagram: FractionBarSpec(
+          numerator: n,
+          denominator: n,
+          count: FractionBarCount.all,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: '$m bars, $n pieces in each. How many 1/$n pieces in all?',
+        answer: '$product',
+        // Added, or stopped at one bar.
+        distractors: stepDistractors([m + n, n, m], answer: product),
+        diagram: FractionBarSpec(
+          numerator: n,
+          denominator: n,
+          bars: m,
+          found: '$n',
+        ),
+      ),
+    ],
   );
 }
 
