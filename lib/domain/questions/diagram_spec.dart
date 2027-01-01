@@ -1560,6 +1560,9 @@ class ColumnArithmeticSpec extends DiagramSpec {
     this.highlightPlace,
     this.workedResult = const {},
     this.entryCells = const [],
+    this.regrouped = const {},
+    this.askingDigits = const [],
+    this.workLines = const [],
   }) : assert(operands.length >= 2, 'need at least 2 operands'),
        assert(
          result == null || result >= 0,
@@ -1595,6 +1598,58 @@ class ColumnArithmeticSpec extends DiagramSpec {
   /// tens, then the digit under the ones — "13" as you would say it). The
   /// step's answer has one character per cell.
   final List<ColumnCell> entryCells;
+
+  /// Walk-through, subtraction: what the top number's columns have become
+  /// after regrouping, by place (0 = ones). The value is written small
+  /// above the column (`12` above the ones, `4` above the tens) and the
+  /// digit under it is struck through.
+  final Map<int, int> regrouped;
+
+  /// Walk-through: single digits of the operands the step is about,
+  /// washed in the asking color (the digit being multiplied by, the part
+  /// of the dividend being divided).
+  final List<ColumnDigit> askingDigits;
+
+  /// Walk-through: the written working so far. For multiplication, the
+  /// rows under the rule (the partial products, then the total); for
+  /// division, the rows under the dividend (what is subtracted, what is
+  /// left with the next digit brought down).
+  final List<ColumnWorkLine> workLines;
+}
+
+/// One digit of an operand of a [ColumnArithmeticSpec]: which operand
+/// (0 = the top one, or the dividend) and its place (0 = ones).
+class ColumnDigit {
+  const ColumnDigit(this.operand, this.place);
+
+  final int operand;
+  final int place;
+}
+
+/// One row of written working on a [ColumnArithmeticSpec].
+class ColumnWorkLine {
+  const ColumnWorkLine(
+    this.digits, {
+    this.place = 0,
+    this.mark = DiagramMark.worked,
+    this.sign,
+  });
+
+  /// The row's characters, the last one sitting in column [place]. A `?`
+  /// is drawn as an empty box in the asking color (a digit still to be
+  /// found); a space is an empty column, and leading spaces keep the
+  /// figure as wide as it will get.
+  final String digits;
+
+  /// The place (0 = ones) of the last character.
+  final int place;
+
+  /// Green for working already done, orange for the number the step asks
+  /// about.
+  final DiagramMark mark;
+
+  /// `−` or `+` written in front of the row, with a rule drawn under it.
+  final String? sign;
 }
 
 /// A row of a [ColumnArithmeticSpec] that can hold an entry box.
@@ -1602,8 +1657,12 @@ enum ColumnRow {
   /// The small digits above the operands.
   carry,
 
-  /// Under the rule.
+  /// Under the rule. On the division house, the quotient above the bar.
   result,
+
+  /// A new row at the bottom of the written working
+  /// ([ColumnArithmeticSpec.workLines]).
+  work,
 }
 
 /// One box on column arithmetic: [row] and place value (0 = ones).

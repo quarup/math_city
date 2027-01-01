@@ -141,6 +141,14 @@ GeneratedQuestion _withColumn(
     // walks through column by column.
     steps:
         q.steps ??
-        (op == ColumnArithmeticOp.add ? columnAdditionSteps(operands) : null),
+        switch (op) {
+          ColumnArithmeticOp.add => columnAdditionSteps(operands),
+          ColumnArithmeticOp.sub => columnSubtractionSteps(operands),
+          ColumnArithmeticOp.mul => columnMultiplicationSteps(operands),
+          ColumnArithmeticOp.div =>
+            operands.length == 2
+                ? columnDivisionSteps(operands[0], operands[1])
+                : null,
+        },
   );
 }
