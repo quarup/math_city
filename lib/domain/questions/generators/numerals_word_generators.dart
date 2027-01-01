@@ -123,6 +123,14 @@ GeneratedQuestion interpretRemainderWord(Random rand) {
         'The leftover is $remainder cookies.',
       ];
   }
+  final steps = _remainderSteps(
+    story: prompt,
+    flavor: flavor,
+    dividend: dividend,
+    divisor: divisor,
+    quotient: quotient,
+    remainder: remainder,
+  );
   return GeneratedQuestion(
     conceptId: 'interpret_remainder_word',
     prompt: prompt,
@@ -133,7 +141,115 @@ GeneratedQuestion interpretRemainderWord(Random rand) {
       misconception: misconception,
     ),
     explanation: explanation,
+    steps: steps,
   );
+}
+
+/// Walk-through: choose the division, fit the groups, see what is left,
+/// then read what the question wants from that. The leftover flavor ends
+/// at the subtraction.
+List<WalkthroughStep> _remainderSteps({
+  required String story,
+  required int flavor,
+  required int dividend,
+  required int divisor,
+  required int quotient,
+  required int remainder,
+}) {
+  final (perGroup, things, ask) = switch (flavor) {
+    0 => ('Each box holds $divisor cookies', 'cookies', 'FULL boxes'),
+    1 => ('Each van holds $divisor students', 'students', 'NEEDED'),
+    _ => ('bags of $divisor', 'cookies', 'LEFT OVER'),
+  };
+  final groups = switch (flavor) {
+    1 => 'vans',
+    0 => 'boxes',
+    _ => 'bags',
+  };
+  final used = divisor * quotient;
+  final times = WorkLine(
+    '$quotient × $divisor = $used',
+    mark: DiagramMark.worked,
+  );
+  final left = WorkLine(
+    '$dividend − $used = $remainder left over',
+    mark: DiagramMark.worked,
+  );
+  WorkBoardSpec board(List<WorkLine> lines, [List<String> lit = const []]) =>
+      WorkBoardSpec(story: story, storyHighlights: lit, lines: lines);
+
+  return [
+    WalkthroughStep(
+      prompt: 'What do you do with $dividend and $divisor?',
+      answer: '$dividend ÷ $divisor',
+      distractors: ['$dividend − $divisor', '$dividend × $divisor'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: board(const [], [perGroup]),
+    ),
+    WalkthroughStep(
+      prompt: 'How many ${divisor}s fit into $dividend without going over?',
+      answer: '$quotient',
+      distractors: stepDistractors([
+        quotient + 1,
+        quotient - 1,
+        remainder,
+      ], answer: quotient),
+      diagram: board([
+        WorkLine('$dividend ÷ $divisor = ?', mark: DiagramMark.asking),
+      ]),
+    ),
+    WalkthroughStep(
+      prompt: 'How many $things fill $quotient $groups?',
+      answer: '$used',
+      distractors: stepDistractors([
+        used + divisor,
+        used - divisor,
+        dividend,
+      ], answer: used),
+      diagram: board([
+        WorkLine('$quotient × $divisor = ?', mark: DiagramMark.asking),
+      ]),
+    ),
+    WalkthroughStep(
+      prompt: flavor == 2
+          ? 'How many cookies are LEFT OVER?'
+          : 'How many $things are left over?',
+      answer: '$remainder',
+      distractors: stepDistractors([
+        quotient,
+        divisor - remainder,
+        remainder + 1,
+      ], answer: remainder),
+      diagram: board([
+        times,
+        WorkLine('$dividend − $used = ?', mark: DiagramMark.asking),
+      ]),
+    ),
+    if (flavor != 2)
+      WalkthroughStep(
+        prompt: flavor == 0
+            ? 'The $remainder left over cannot fill a box. '
+                  'How many FULL boxes?'
+            : 'The $remainder left over ${remainder == 1 ? 'needs' : 'need'} '
+                  'a van too. '
+                  'How many vans are needed?',
+        answer: '${flavor == 0 ? quotient : quotient + 1}',
+        distractors: stepDistractors([
+          if (flavor == 0) quotient + 1 else quotient,
+          remainder,
+          if (flavor == 0) quotient - 1 else quotient + remainder,
+        ], answer: flavor == 0 ? quotient : quotient + 1),
+        diagram: board(
+          [
+            times,
+            left,
+            WorkLine('$groups = ?', mark: DiagramMark.asking),
+          ],
+          [ask],
+        ),
+      ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -186,6 +302,57 @@ GeneratedQuestion fractionWordProblems(Random rand) {
     '$misNum/$d',
   }..remove(correct);
   final list = pool.toList()..shuffle(rand);
+
+  // Walk-through: choose the operation, then write the top and the bottom
+  // of the answer into its two boxes. The story stays on the board.
+  final op = isAdd ? '+' : '−';
+  final sum = WorkLine('$a/$d $op $b/$d', mark: DiagramMark.worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'What do you do with $a/$d and $b/$d?',
+      answer: '$a/$d $op $b/$d',
+      distractors: ['$a/$d ${isAdd ? '−' : '+'} $b/$d', '$a/$d × $b/$d'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: prompt,
+        storyHighlights: [
+          if (isAdd)
+            'Then $name eats $b/$d more'
+          else
+            'How much pizza is left?',
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          'The bottoms match. ${isAdd ? 'Add' : 'Subtract'} the tops. '
+          'What goes on top?',
+      answer: '$resultNum',
+      entry: StepEntry.inPlace,
+      slot: FractionSlot.numerator,
+      diagram: WorkBoardSpec(
+        story: prompt,
+        lines: [
+          sum,
+          WorkLine('top: $a $op $b = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Same size pieces. What goes on the bottom?',
+      answer: '$d',
+      entry: StepEntry.inPlace,
+      slot: FractionSlot.denominator,
+      diagram: WorkBoardSpec(
+        story: prompt,
+        lines: [
+          sum,
+          WorkLine('= $resultNum/?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'fraction_word_problems',
     prompt: prompt,
@@ -201,6 +368,7 @@ GeneratedQuestion fractionWordProblems(Random rand) {
     // The answer is a fraction; the integer default graded equivalent
     // typed forms wrong.
     answerFormat: AnswerFormat.fraction,
+    steps: steps,
   );
 }
 
@@ -215,7 +383,7 @@ GeneratedQuestion multistepRatioWord(Random rand) {
     // Two legs of travel: d = r1·t1 + r2·t2. Two multiplications plus an
     // addition — a single rate × time was not the multi-STEP problem the
     // concept is named for.
-    const unit = 'kilometres';
+    const unit = 'kilometers';
     final rate1 = (rand.nextInt(5) + 6) * 10; // 60..100, step 10
     final time1 = rand.nextInt(3) + 2; // 2..4 hours
     final rate2 = (rand.nextInt(5) + 4) * 10; // 40..80, step 10
@@ -223,13 +391,82 @@ GeneratedQuestion multistepRatioWord(Random rand) {
     final leg1 = rate1 * time1;
     final leg2 = rate2 * time2;
     final correct = leg1 + leg2;
+    final hours2 = time2 == 1 ? 'hour' : 'hours';
+    final story =
+        '$name drives at $rate1 $unit per hour for $time1 hours, then at '
+        '$rate2 $unit per hour for $time2 more $hours2. '
+        'How many $unit does $name drive in total?';
+    final first = '$rate1 $unit per hour for $time1 hours';
+    final done1 = WorkLine(
+      '$rate1 × $time1 = $leg1',
+      mark: DiagramMark.worked,
+    );
+    // Walk-through: how far in each part (choosing how, once), then both
+    // parts together.
+    final steps = [
+      WalkthroughStep(
+        prompt: 'First part. How do you find how far $name goes?',
+        answer: '$rate1 × $time1',
+        distractors: ['$rate1 + $time1', '$rate1 ÷ $time1'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(story: story, storyHighlights: [first]),
+      ),
+      WalkthroughStep(
+        prompt: 'How many $unit is the first part?',
+        answer: '$leg1',
+        distractors: stepDistractors([
+          rate1 + time1,
+          leg1 + rate1,
+          leg1 - rate1,
+        ], answer: leg1),
+        diagram: WorkBoardSpec(
+          story: story,
+          storyHighlights: [first],
+          lines: [
+            WorkLine('$rate1 × $time1 = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'Now the second part. How many $unit is it?',
+        answer: '$leg2',
+        distractors: stepDistractors([
+          rate2 + time2,
+          leg2 + rate2,
+          rate1 * time2,
+        ], answer: leg2),
+        diagram: WorkBoardSpec(
+          story: story,
+          storyHighlights: ['$rate2 $unit per hour for $time2 more $hours2'],
+          lines: [
+            done1,
+            WorkLine('$rate2 × $time2 = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'How many $unit does $name drive in total?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          leg1,
+          correct + 10,
+          correct - 10,
+        ], answer: correct),
+        diagram: WorkBoardSpec(
+          story: story,
+          lines: [
+            done1,
+            WorkLine('$rate2 × $time2 = $leg2', mark: DiagramMark.worked),
+            WorkLine('$leg1 + $leg2 = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    ];
     return GeneratedQuestion(
       conceptId: 'multistep_ratio_word',
-      prompt:
-          '$name drives at $rate1 $unit per hour for $time1 hours, then at '
-          '$rate2 $unit per hour for $time2 more '
-          '${time2 == 1 ? 'hour' : 'hours'}. '
-          'How many $unit does $name drive in total?',
+      prompt: story,
+      steps: steps,
       correctAnswer: '$correct',
       distractors: integerDistractorsWith(
         correct,
@@ -251,11 +488,64 @@ GeneratedQuestion multistepRatioWord(Random rand) {
     final big = small * scale;
     final correct = pricePerSmall * big;
     final coinWord = pricePerSmall == 1 ? 'coin' : 'coins';
+    final story =
+        '$small apples cost $smallCost coins. '
+        'At the same price each, how many coins do $big apples cost?';
+    final known = '$small apples cost $smallCost coins';
+    // Walk-through: the price of one apple first, then as many as asked.
+    final steps = [
+      WalkthroughStep(
+        prompt: 'Which one finds the price of 1 apple?',
+        answer: '$smallCost ÷ $small',
+        distractors: ['$smallCost × $small', '$smallCost − $small'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(story: story, storyHighlights: [known]),
+      ),
+      WalkthroughStep(
+        prompt: 'How many coins does 1 apple cost?',
+        answer: '$pricePerSmall',
+        distractors: stepDistractors([
+          smallCost - small,
+          small,
+          pricePerSmall + 1,
+        ], answer: pricePerSmall),
+        practices: 'div_facts_within_100',
+        diagram: WorkBoardSpec(
+          story: story,
+          storyHighlights: [known],
+          lines: [
+            WorkLine('$smallCost ÷ $small = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            '1 apple costs $pricePerSmall $coinWord. '
+            'How many coins do $big apples cost?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          smallCost + scale,
+          big + pricePerSmall,
+          smallCost + big,
+        ], answer: correct),
+        diagram: WorkBoardSpec(
+          story: story,
+          storyHighlights: ['$big apples'],
+          lines: [
+            WorkLine(
+              '$smallCost ÷ $small = $pricePerSmall',
+              mark: DiagramMark.worked,
+            ),
+            WorkLine('$big × $pricePerSmall = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    ];
     return GeneratedQuestion(
       conceptId: 'multistep_ratio_word',
-      prompt:
-          '$small apples cost $smallCost coins. '
-          'At the same price each, how many coins do $big apples cost?',
+      prompt: story,
+      steps: steps,
       correctAnswer: '$correct',
       distractors: integerDistractorsWith(
         correct,
@@ -285,11 +575,20 @@ GeneratedQuestion rationalsFourOpWord(Random rand) {
     final action = actualDelta >= 0
         ? 'rises by $actualDelta'
         : 'falls by ${-actualDelta}';
+    final story =
+        'The temperature is ${_signed(startTemp)}°C in the morning. '
+        'By noon it $action degrees. What is the temperature at noon, in °C?';
     return GeneratedQuestion(
       conceptId: 'rationals_four_op_word',
-      prompt:
-          'The temperature is ${_signed(startTemp)}°C in the morning. '
-          'By noon it $action degrees. What is the temperature at noon, in °C?',
+      prompt: story,
+      steps: _signedChangeSteps(
+        story: story,
+        lit: '$action degrees',
+        start: startTemp,
+        delta: actualDelta,
+        unit: 'degrees',
+        question: 'What is the temperature?',
+      ),
       correctAnswer: '$correct',
       distractors: integerDistractorsWith(
         correct,
@@ -304,11 +603,20 @@ GeneratedQuestion rationalsFourOpWord(Random rand) {
     final startElev = rand.nextInt(20) - 5; // -5..14
     final descent = rand.nextInt(15) + 5; // 5..19
     final correct = startElev - descent;
+    final story =
+        'A submarine is at ${_signed(startElev)} m. '
+        'It dives $descent m. What is its new depth, in meters?';
     return GeneratedQuestion(
       conceptId: 'rationals_four_op_word',
-      prompt:
-          'A submarine is at ${_signed(startElev)} m. '
-          'It dives $descent m. What is its new depth, in metres?',
+      prompt: story,
+      steps: _signedChangeSteps(
+        story: story,
+        lit: 'dives $descent m',
+        start: startElev,
+        delta: -descent,
+        unit: 'meters',
+        question: 'Where is the submarine?',
+      ),
       correctAnswer: '$correct',
       distractors: integerDistractorsWith(
         correct,
@@ -318,6 +626,111 @@ GeneratedQuestion rationalsFourOpWord(Random rand) {
       explanation: ['${_signed(startElev)} − $descent = ${_signed(correct)}.'],
     );
   }
+}
+
+/// Walk-through for "start, then up or down by some amount": choose the
+/// operation, then move along the number line. A move across zero goes to
+/// zero first and then spends the rest; one that stays below zero counts
+/// how far below it ends.
+List<WalkthroughStep> _signedChangeSteps({
+  required String story,
+  required String lit,
+  required int start,
+  required int delta,
+  required String unit,
+  required String question,
+}) {
+  final end = start + delta;
+  final size = delta.abs();
+  final up = delta > 0;
+  final way = up ? 'up' : 'down';
+  final sum = '${_signed(start)} ${up ? '+' : '−'} $size';
+  WorkBoardSpec board(List<WorkLine> lines) =>
+      WorkBoardSpec(story: story, lines: lines);
+  final asked = WorkLine('$sum = ?', mark: DiagramMark.asking);
+  final choose = WalkthroughStep(
+    prompt: 'It starts at ${_signed(start)}. Which one fits the story?',
+    answer: sum,
+    distractors: [
+      '${_signed(start)} ${up ? '−' : '+'} $size',
+      '${_signed(start)} × $size',
+    ],
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: WorkBoardSpec(story: story, storyHighlights: [lit]),
+  );
+  WalkthroughStep last(String prompt, List<WorkLine> done) => WalkthroughStep(
+    prompt: prompt,
+    answer: '$end',
+    distractors: stepDistractors([
+      -end,
+      start - delta,
+      end + 1,
+    ], answer: end),
+    diagram: board([...done, asked]),
+  );
+
+  if (start * end < 0) {
+    final toZero = start.abs();
+    final rest = end.abs();
+    final side = end < 0 ? 'below' : 'above';
+    final first = WorkLine(
+      '${_signed(start)} to 0 is $toZero $way',
+      mark: DiagramMark.worked,
+    );
+    return [
+      choose,
+      WalkthroughStep(
+        prompt: 'How many $unit $way is it from ${_signed(start)} to 0?',
+        answer: '$toZero',
+        distractors: stepDistractors([size, toZero + 1], answer: toZero),
+        diagram: board([
+          WorkLine('${_signed(start)} to 0 is ?', mark: DiagramMark.asking),
+        ]),
+      ),
+      WalkthroughStep(
+        prompt:
+            'You move $size in all and used $toZero. How many are still left?',
+        answer: '$rest',
+        distractors: stepDistractors([size + toZero, size], answer: rest),
+        diagram: board([
+          first,
+          WorkLine('$size − $toZero = ?', mark: DiagramMark.asking),
+        ]),
+      ),
+      last('Go $rest more $way, $side 0. $question', [
+        WorkLine('$rest more $way', mark: DiagramMark.worked),
+      ]),
+    ];
+  }
+
+  if (start < 0 && end < 0) {
+    final from = -start;
+    final below = -end;
+    return [
+      choose,
+      WalkthroughStep(
+        prompt:
+            '$from below 0, then $size ${up ? 'up' : 'more down'}. '
+            'How far below 0 now?',
+        answer: '$below',
+        distractors: stepDistractors([
+          (from - size).abs(),
+          from + size,
+          size,
+        ], answer: below),
+        diagram: board([asked]),
+      ),
+      last('$below below 0. $question', [
+        WorkLine('$below below 0', mark: DiagramMark.worked),
+      ]),
+    ];
+  }
+
+  return [
+    choose,
+    last('Start at ${_signed(start)} and go $way $size. $question', const []),
+  ];
 }
 
 String _signed(int n) => n < 0 ? '−${-n}' : '$n';
@@ -336,12 +749,66 @@ GeneratedQuestion wordProblemTwoStepEq(Random rand) {
   final p = rand.nextInt(4) + 2; // 2..5 (price per item)
   final q = rand.nextInt(8) + 2; // 2..9 (fixed fee)
   final r = p * x + q;
+  final story =
+      '$name buys some apples at $p coins each, plus '
+      'a delivery fee of $q coins. '
+      'The total cost is $r coins. How many apples did $name buy?';
+  // Walk-through: write the equation, undo the fee, then undo the price.
+  final equation = WorkLine('${p}x + $q = $r', mark: DiagramMark.worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'x is the number of apples. Which equation fits the story?',
+      answer: '${p}x + $q = $r',
+      distractors: [
+        '${p}x − $q = $r',
+        '${p + q}x = $r',
+        'x + ${p + q} = $r',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: [
+          '$p coins each',
+          'delivery fee of $q coins',
+          'total cost is $r coins',
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Take away the delivery fee. How many coins paid for apples?',
+      answer: '${r - q}',
+      distractors: stepDistractors([r + q, r - p, r], answer: r - q),
+      practices: 'sub_within_100',
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['delivery fee of $q coins'],
+        lines: [
+          equation,
+          WorkLine('$r − $q = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Each apple costs $p coins. How many apples did $name buy?',
+      answer: '$x',
+      distractors: stepDistractors([r ~/ p, r - q - p, x + 1], answer: x),
+      practices: 'div_facts_within_100',
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['$p coins each'],
+        lines: [
+          equation,
+          WorkLine('${p}x = ${r - q}', mark: DiagramMark.worked),
+          WorkLine('x = ${r - q} ÷ $p = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'word_problem_two_step_eq',
-    prompt:
-        '$name buys some apples at $p coins each, plus '
-        'a delivery fee of $q coins. '
-        'The total cost is $r coins. How many apples did $name buy?',
+    prompt: story,
+    steps: steps,
     correctAnswer: '$x',
     distractors: integerDistractorsWith(
       x,
@@ -375,11 +842,62 @@ GeneratedQuestion systemWordProblem(Random rand) {
   // Pick which one we ask for.
   final askLarger = rand.nextBool();
   final correct = askLarger ? a : b;
+  final which = askLarger ? 'larger' : 'smaller';
+  final story =
+      'Two numbers add to $sum. Their difference is $diff. '
+      'What is the $which number?';
+  // Walk-through: make the two numbers equal (both like the one asked
+  // for), then halve.
+  final joined = askLarger ? sum + diff : sum - diff;
+  final op = askLarger ? '+' : '−';
+  final start = WorkLine(
+    askLarger
+        ? 'larger + (larger − $diff) = $sum'
+        : 'smaller + (smaller + $diff) = $sum',
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: askLarger
+          ? 'Add $diff to the smaller one. What do the two add to now?'
+          : 'Cut the extra $diff off. What do the two add to now?',
+      answer: '$joined',
+      distractors: stepDistractors([
+        if (askLarger) sum - diff else sum + diff,
+        sum,
+        joined + 1,
+      ], answer: joined),
+      practices: askLarger ? 'add_within_100' : 'sub_within_100',
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['difference is $diff'],
+        lines: [
+          start,
+          WorkLine('$sum $op $diff = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Two equal numbers make $joined. What is the $which number?',
+      answer: '$correct',
+      distractors: stepDistractors([
+        if (askLarger) b else a,
+        joined,
+        correct + 1,
+      ], answer: correct),
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [
+          start,
+          WorkLine('$which + $which = $joined', mark: DiagramMark.worked),
+          WorkLine('$which = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'system_word_problem',
-    prompt:
-        'Two numbers add to $sum. Their difference is $diff. '
-        'What is the ${askLarger ? "larger" : "smaller"} number?',
+    prompt: story,
+    steps: steps,
     correctAnswer: '$correct',
     distractors: integerDistractorsWith(
       correct,
