@@ -33,6 +33,9 @@ Future<void> showVoiceHelpSheet(BuildContext context) =>
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      // The sheet is tall now that each step has a drawing: keep it out
+      // from under the status bar.
+      useSafeArea: true,
       showDragHandle: true,
       constraints: const BoxConstraints(maxWidth: 520),
       builder: (_) => const _VoiceHelpSheet(),
@@ -60,21 +63,56 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
     final theme = Theme.of(context);
     final palette = theme.extension<AppPalette>()!;
     final device = _deviceName(context);
-    final steps = <List<String>>[
-      ['Open the ', 'Settings', ' app.'],
-      [
-        'Tap ',
-        'Accessibility',
-        ', then ',
-        speechSettingsName(Platform.operatingSystemVersion),
-        ', then ',
-        'Voices',
-        ', then ',
-        'English',
-        '.',
-      ],
-      ['Scroll down to ', 'English (US)', ' and tap ', 'Ava', '.'],
-      ['Download ', 'Premium', '.'],
+    final speech = speechSettingsName(Platform.operatingSystemVersion);
+    // Each step: the sentence (odd parts are the words to look for on
+    // screen) and a drawing of what that part of Settings looks like.
+    // Drawn here, not screenshots: Apple's screens are Apple's, and a
+    // drawing follows the menu's name on this version of iOS.
+    final steps = <(List<String>, Widget)>[
+      (
+        ['Open the ', 'Settings', ' app.'],
+        const _SettingsRows([
+          _SettingsRow(
+            'Settings',
+            icon: Icons.settings,
+            iconColor: Color(0xFF8E8E93),
+            chevron: false,
+          ),
+        ]),
+      ),
+      (
+        ['Tap ', 'Accessibility', ', then ', speech, ', then ', 'Voices', '.'],
+        _SettingsRows([
+          const _SettingsRow(
+            'Accessibility',
+            icon: Icons.accessibility_new_rounded,
+            iconColor: Color(0xFF0A7AFF),
+          ),
+          _SettingsRow(speech),
+          const _SettingsRow('Voices'),
+        ]),
+      ),
+      (
+        ['Tap ', 'English', ', then ', 'Voice', '.'],
+        const _SettingsRows([_SettingsRow('English'), _SettingsRow('Voice')]),
+      ),
+      (
+        ['Type ', 'Ava', ' in the search bar at the top.'],
+        const _SearchBar('Ava'),
+      ),
+      (
+        ['Tap the download button for ', 'Ava (Premium)', '.'],
+        const _SettingsRows([
+          _SettingsRow('Ava', download: true, chevron: false),
+          _SettingsRow('Ava (Enhanced)', download: true, chevron: false),
+          _SettingsRow(
+            'Ava (Premium)',
+            download: true,
+            chevron: false,
+            marked: true,
+          ),
+        ]),
+      ),
     ];
     return SafeArea(
       child: SingleChildScrollView(
@@ -111,9 +149,9 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
               },
             ),
             const SizedBox(height: 14),
-            for (final (i, parts) in steps.indexed)
+            for (final (i, (parts, picture)) in steps.indexed)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: 12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -135,21 +173,27 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            // Odd parts are the words to look for on screen.
-                            for (final (j, part) in parts.indexed)
-                              TextSpan(
-                                text: part,
-                                style: j.isOdd
-                                    ? const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      )
-                                    : null,
-                              ),
-                          ],
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                for (final (j, part) in parts.indexed)
+                                  TextSpan(
+                                    text: part,
+                                    style: j.isOdd
+                                        ? const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          )
+                                        : null,
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          ExcludeSemantics(child: picture),
+                        ],
                       ),
                     ),
                   ],
@@ -165,10 +209,9 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
                   ),
                   TextSpan(
                     text:
-                        'Over 100 MB, so use Wi-Fi for the download. After '
-                        'that it works offline. Any Enhanced or Premium '
-                        'English voice works: Math City uses the best one '
-                        'by itself.',
+                        'Use Wi-Fi for the download. After that it works '
+                        'offline. Any Enhanced or Premium English voice '
+                        'works: Math City uses the best one by itself.',
                   ),
                 ],
               ),
@@ -186,6 +229,146 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A drawing of a few rows of the Settings app: white, rounded, a
+/// hairline between rows.
+class _SettingsRows extends StatelessWidget {
+  const _SettingsRows(this.rows);
+
+  final List<_SettingsRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 300),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFD9DBE0)),
+      ),
+      child: Column(
+        children: [
+          for (final (i, row) in rows.indexed) ...[
+            if (i > 0)
+              const Divider(height: 1, indent: 12, color: Color(0xFFE3E4E8)),
+            row,
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow(
+    this.label, {
+    this.icon,
+    this.iconColor,
+    this.chevron = true,
+    this.download = false,
+    this.marked = false,
+  });
+
+  final String label;
+  final IconData? icon;
+  final Color? iconColor;
+  final bool chevron;
+
+  /// Ends in the cloud-with-arrow download button.
+  final bool download;
+
+  /// The row to tap: ringed, and its download button filled in.
+  final bool marked;
+
+  @override
+  Widget build(BuildContext context) {
+    const systemBlue = Color(0xFF0A7AFF);
+    const ink = Color(0xFF1C1C1E);
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: marked
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(
+                color: Theme.of(context).extension<AppPalette>()!.streakOrange,
+                width: 2.5,
+              ),
+            )
+          : null,
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                color: iconColor,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Icon(icon, size: 16, color: Colors.white),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 14,
+                color: ink,
+                fontWeight: marked ? FontWeight.w700 : FontWeight.w400,
+              ),
+            ),
+          ),
+          if (download)
+            const Icon(
+              Icons.cloud_download_outlined,
+              size: 20,
+              color: systemBlue,
+            ),
+          if (chevron)
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: Color(0xFFB4B6BD),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A drawing of the search bar with [typed] in it.
+class _SearchBar extends StatelessWidget {
+  const _SearchBar(this.typed);
+
+  final String typed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 34,
+      constraints: const BoxConstraints(maxWidth: 300),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE3E4E8),
+        borderRadius: BorderRadius.circular(17),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.search_rounded, size: 18, color: Color(0xFF6E7076)),
+          const SizedBox(width: 6),
+          Text(
+            typed,
+            style: const TextStyle(fontSize: 14, color: Color(0xFF1C1C1E)),
+          ),
+        ],
       ),
     );
   }
