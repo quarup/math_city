@@ -285,7 +285,17 @@ class _Box3DPainter extends CustomPainter {
         ..drawCircle(btr, 4, dot);
       final label = spec.diagonalLabel;
       if (label != null) {
-        _drawPill(canvas, label, fbl + span * 0.5, spec.diagonalMark);
+        // On a narrow box the middle of the diagonal is where the height
+        // is written; the label then moves down the line, clear of it.
+        final middle = fbl + span * 0.5;
+        final nearHeight =
+            spec.showDimensionLabels && (middle.dx - (fbr.dx + 18)).abs() < 26;
+        _drawPill(
+          canvas,
+          label,
+          nearHeight ? fbl + span * 0.3 : middle,
+          spec.diagonalMark,
+        );
       }
     }
 

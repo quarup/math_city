@@ -321,9 +321,14 @@ GeneratedQuestion surfaceAreaFromNet(Random rand) {
         entry: StepEntry.keypad,
         diagram: Net3DSpec(
           edgeLength: s,
-          faceMarks: [for (var i = 0; i < 6; i++) i == front ? worked : asking],
+          // Every face is counted, the one already measured too; its
+          // area stays green.
+          faceMarks: const [asking, asking, asking, asking, asking, asking],
           faceLabels: [
             for (var i = 0; i < 6; i++) i == front ? '${s * s}' : '',
+          ],
+          labelMarks: [
+            for (var i = 0; i < 6; i++) i == front ? worked : asking,
           ],
         ),
       ),

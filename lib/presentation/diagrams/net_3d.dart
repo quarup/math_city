@@ -128,7 +128,10 @@ class _Net3DPainter extends CustomPainter {
       for (final (i, r) in faces.indexed) {
         final label = spec.faceLabels[i];
         if (label.isEmpty) continue;
-        _drawText(canvas, label, r.center, color: markInk(spec.faceMarks[i]));
+        final mark = spec.labelMarks.isEmpty
+            ? spec.faceMarks[i]
+            : spec.labelMarks[i];
+        _drawText(canvas, label, r.center, color: markInk(mark));
       }
     }
     // The edge length, beside and under the left face (both are free

@@ -1555,6 +1555,7 @@ class Net3DSpec extends DiagramSpec {
     required this.edgeLength,
     this.faceMarks = const [],
     this.faceLabels = const [],
+    this.labelMarks = const [],
   }) : assert(edgeLength >= 1, 'edgeLength must be >= 1'),
        assert(
          faceMarks.length == 0 || faceMarks.length == 6,
@@ -1563,6 +1564,10 @@ class Net3DSpec extends DiagramSpec {
        assert(
          faceLabels.length == 0 || faceLabels.length == 6,
          'faceLabels is empty or one per face',
+       ),
+       assert(
+         labelMarks.length == 0 || labelMarks.length == 6,
+         'labelMarks is empty or one per face',
        );
 
   /// Edge length of the cube. Each of the 6 net squares is this size
@@ -1579,6 +1584,11 @@ class Net3DSpec extends DiagramSpec {
   /// then its area), in the same order as [faceMarks] and in that face's
   /// mark color. An empty string leaves the face blank.
   final List<String> faceLabels;
+
+  /// Walk-through only: the color of each face's label where it differs
+  /// from the face's own mark (an area already found stays green while
+  /// every face is asked about). Empty means each label follows its face.
+  final List<DiagramMark> labelMarks;
 }
 
 /// What kind of one-dimensional figure to draw in a [LineFigureSpec].
