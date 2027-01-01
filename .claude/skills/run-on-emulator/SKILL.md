@@ -152,6 +152,15 @@ xcrun simctl io <udid> screenshot shot.png        # no adb involved
   `~/Library/Caches/math_city/build`; if it is ever a real directory again,
   recreate the symlink (`xattr -cr` does not remove the fileprovider
   attribute).
+- **Switching between a real device and the simulator needs a cache
+  clear.** After `flutter build ios --release` for a device, the next
+  simulator run reuses the device build of `objective_c.framework` and the
+  home screen shows "Couldn't resolve native function … incompatible
+  platform (have 'iOS', need 'iOS-simulator')". The same applies in the
+  other direction. Clear the stamps and rebuild (not `flutter clean`,
+  which would remove the `build` symlink):
+  `rm -rf .dart_tool/flutter_build build/native_assets/ios build/ios/Debug-iphonesimulator build/ios/iphonesimulator`
+  (for a device build, also `build/ios/Release-iphoneos build/ios/iphoneos`).
 - **Deployment floor is iOS 15** (Xcode 27 rejects lower). The Podfile's
   `post_install` lifts every plugin pod to 15 too; keep it in step with
   `IPHONEOS_DEPLOYMENT_TARGET` in `Runner.xcodeproj`.
