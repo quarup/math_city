@@ -102,6 +102,21 @@ Decimal _shiftPoint(Decimal d, int places) {
 // Notation generators (Grade 4)
 // ─────────────────────────────────────────────────────────────────────────
 
+/// Wrong decimal choices for a walk-through step: the [slips] that differ
+/// from [answer] by value, at most three. Draws nothing from the `Random`,
+/// so the question a seed produces stays the same.
+List<String> _stepDecimalSlips(Decimal answer, List<String> slips) {
+  final out = <String>[];
+  final seen = <Decimal>[answer];
+  for (final s in slips) {
+    final d = Decimal.tryParse(s);
+    if (out.length == 3 || d == null || seen.any(d.equalsByValue)) continue;
+    seen.add(d);
+    out.add(s);
+  }
+  return out;
+}
+
 /// "Write N tenths as a decimal." → e.g. 7 → "0.7".
 GeneratedQuestion decimalNotationTenths(Random rand) {
   final n = rand.nextInt(9) + 1; // 1..9
@@ -121,11 +136,55 @@ GeneratedQuestion decimalNotationTenths(Random rand) {
     rand,
   );
 
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  const whole = WorkLine('1 whole = 10 tenths', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'How many tenths make 1 whole?',
+      answer: '10',
+      distractors: stepDistractors([100, 1, n], answer: 10),
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine('$n tenths'),
+          const WorkLine('1 whole = ? tenths', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'How many whole ones are in $n tenths?',
+      answer: '0',
+      distractors: stepDistractors([1, n, 10], answer: 0),
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine('$n tenths'),
+          whole,
+          const WorkLine('ones = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Tenths go right after the point. Write $n tenths.',
+      answer: correct,
+      distractors: _stepDecimalSlips(answer, ['0.0$n', '$n', '${n}0']),
+      answerFormat: AnswerFormat.decimal,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine('$n tenths'),
+          whole,
+          const WorkLine('ones = 0', mark: worked),
+          const WorkLine('decimal = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'decimal_notation_tenths',
     prompt: 'Write $n tenths as a decimal.',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       '"N tenths" means N divided by 10.',
       '$n ÷ 10 = $correct.',
@@ -153,11 +212,65 @@ GeneratedQuestion decimalNotationHundredths(Random rand) {
     _shiftPoint(answer, 1).toCanonical(),
   ];
 
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final tenths = n ~/ 10;
+  final left = n % 10;
+  final whole = WorkLine('$n hundredths');
+  final tenthsFound = WorkLine('tenths = $tenths', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: '10 hundredths = 1 tenth. Tenths in $n hundredths?',
+      answer: '$tenths',
+      distractors: stepDistractors([left, n, tenths + 1], answer: tenths),
+      diagram: WorkBoardSpec(
+        lines: [
+          whole,
+          const WorkLine('tenths = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: tenths == 0
+          ? 'No full tenth. How many hundredths?'
+          : 'How many hundredths are left over?',
+      answer: '$left',
+      distractors: stepDistractors([tenths, n, 10 - left], answer: left),
+      diagram: WorkBoardSpec(
+        lines: [
+          whole,
+          tenthsFound,
+          const WorkLine('hundredths = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now write it: 0, point, tenths, hundredths.',
+      answer: correct,
+      distractors: _stepDecimalSlips(answer, [
+        '0.$left$tenths',
+        '$tenths.$left',
+        '$n',
+        '0.00$n',
+      ]),
+      answerFormat: AnswerFormat.decimal,
+      diagram: WorkBoardSpec(
+        lines: [
+          whole,
+          tenthsFound,
+          WorkLine('hundredths = $left', mark: worked),
+          const WorkLine('decimal = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'decimal_notation_hundredths',
     prompt: 'Write $n hundredths as a decimal.',
     correctAnswer: correct,
     distractors: _decimalDistractors(answer, distractors, rand),
+    steps: steps,
     explanation: [
       '"N hundredths" means N divided by 100.',
       '$n ÷ 100 = $correct.',
@@ -170,6 +283,103 @@ GeneratedQuestion decimalNotationHundredths(Random rand) {
 // ─────────────────────────────────────────────────────────────────────────
 // Comparison (Grade 4)
 // ─────────────────────────────────────────────────────────────────────────
+
+/// Walk-through of "which is bigger": give both decimals the same number
+/// of places, compare them one place at a time from the tenths until they
+/// differ, then name the bigger one as the question wrote it.
+List<WalkthroughStep> _compareDecimalSteps({
+  required String aStr,
+  required String bStr,
+  required String correct,
+  required List<String> choices,
+}) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final aPlaces = aStr.length - 2;
+  final bPlaces = bStr.length - 2;
+  final places = max(aPlaces, bPlaces);
+  final a = aStr.padRight(places + 2, '0');
+  final b = bStr.padRight(places + 2, '0');
+  final given = [WorkLine(aStr), WorkLine(bStr)];
+  final lined = [
+    WorkLine(a, mark: a == aStr ? DiagramMark.none : worked),
+    WorkLine(b, mark: b == bStr ? DiagramMark.none : worked),
+  ];
+  final found = <WorkLine>[];
+  final steps = <WalkthroughStep>[];
+
+  if (aPlaces != bPlaces) {
+    final short = aPlaces < bPlaces ? aStr : bStr;
+    final digits = short.substring(2);
+    final zeros = '0' * (places - digits.length);
+    steps.add(
+      WalkthroughStep(
+        prompt:
+            'Which is the same as $short, with $places digits after the '
+            'point?',
+        answer: '$short$zeros',
+        distractors: ['0.$zeros$digits', '${int.parse(digits)}.$zeros'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            ...given,
+            WorkLine('$short = ?', mark: asking),
+          ],
+        ),
+      ),
+    );
+  }
+
+  const names = ['tenths', 'hundredths', 'thousandths'];
+  const ordinals = ['1st', '2nd', '3rd'];
+  for (var i = 0; a != b && i < places; i++) {
+    final da = a[i + 2];
+    final db = b[i + 2];
+    final same = da == db;
+    steps.add(
+      WalkthroughStep(
+        prompt:
+            '${names[i][0].toUpperCase()}${names[i].substring(1)}: '
+            '${ordinals[i]} digit after the point. Which has more?',
+        answer: same ? 'same' : (int.parse(da) > int.parse(db) ? a : b),
+        distractors: same
+            ? [a, b]
+            : [if (int.parse(da) > int.parse(db)) b else a, 'same'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            ...lined,
+            ...found,
+            WorkLine('${names[i]}: ?', mark: asking),
+          ],
+        ),
+      ),
+    );
+    found.add(
+      WorkLine(
+        same ? '${names[i]}: $da and $db, same' : '${names[i]}: $da and $db',
+        mark: worked,
+      ),
+    );
+    if (!same) break;
+  }
+
+  steps.add(
+    WalkthroughStep(
+      prompt: a == b
+          ? 'All digits match. Which is bigger?'
+          : 'So which is bigger?',
+      answer: correct,
+      distractors: choices,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [...lined, ...found]),
+    ),
+  );
+  return steps;
+}
 
 /// "Which is bigger: 0.45 or 0.5?" — answer is the larger of the two
 /// strings, or "They are equal" when the operands are the same value
@@ -231,13 +441,21 @@ GeneratedQuestion compareDecimalsHundredths(Random rand) {
   final correct = isTie ? 'They are equal' : (a.compareTo(b) > 0 ? aStr : bStr);
   final wrong = a.compareTo(b) > 0 ? bStr : aStr;
 
+  final choices = isTie
+      ? <String>[aStr, bStr]
+      : <String>[wrong, 'They are equal'];
+
   return GeneratedQuestion(
     conceptId: 'compare_decimals_hundredths',
     prompt: 'Which is bigger: $aStr or $bStr?',
     correctAnswer: correct,
-    distractors: isTie
-        ? <String>[aStr, bStr]
-        : <String>[wrong, 'They are equal'],
+    distractors: choices,
+    steps: _compareDecimalSteps(
+      aStr: aStr,
+      bStr: bStr,
+      correct: correct,
+      choices: choices,
+    ),
     explanation: [
       'Pad both with zeros to the same length, then compare digit by digit.',
       if (isTie)
@@ -248,6 +466,7 @@ GeneratedQuestion compareDecimalsHundredths(Random rand) {
     ],
     // The answer is one of the two decimals already on screen (or "They
     // are equal") — only works as multiple choice.
+    answerFormat: AnswerFormat.string,
     multipleChoiceOnly: true,
   );
 }
@@ -255,6 +474,127 @@ GeneratedQuestion compareDecimalsHundredths(Random rand) {
 // ─────────────────────────────────────────────────────────────────────────
 // Addition / subtraction (Grade 5)
 // ─────────────────────────────────────────────────────────────────────────
+
+/// [scaled] / 10^[scale] written with exactly [scale] decimal places
+/// (`2.80`), for walk-through boards where the places must line up.
+String _withPlaces(int scaled, int scale) {
+  if (scale == 0) return '$scaled';
+  final digits = '$scaled'.padLeft(scale + 1, '0');
+  final cut = digits.length - scale;
+  return '${digits.substring(0, cut)}.${digits.substring(cut)}';
+}
+
+/// The last step of decimal arithmetic done in whole numbers: put the
+/// point back, [places] from the right of [whole].
+WalkthroughStep _putPointStep({
+  required int whole,
+  required int places,
+  required Decimal result,
+  required List<WorkLine> lines,
+}) {
+  final zeros = '$whole'.length <= places ? ' Add 0s.' : '';
+  return WalkthroughStep(
+    prompt:
+        'Put the point in $whole, $places ${places == 1 ? "place" : "places"} '
+        'from the right.$zeros',
+    answer: result.toCanonical(),
+    distractors: _stepDecimalSlips(result, [
+      _withPlaces(whole, places - 1),
+      _withPlaces(whole, places + 1),
+      '$whole',
+      _withPlaces(whole, places + 2),
+    ]),
+    answerFormat: AnswerFormat.decimal,
+    diagram: WorkBoardSpec(
+      lines: [
+        ...lines,
+        const WorkLine('answer = ?', mark: DiagramMark.asking),
+      ],
+    ),
+  );
+}
+
+/// Walk-through of decimal + and −: give both numbers the same places, work
+/// them as whole numbers, put the point back. Null when both are whole.
+List<WalkthroughStep>? _addSubDecimalSteps(
+  Decimal a,
+  Decimal b, {
+  required bool isAdd,
+}) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final places = max(a.scale, b.scale);
+  if (places == 0) return null;
+  final op = isAdd ? '+' : '−';
+  final result = isAdd ? a + b : a - b;
+  int inPlaces(Decimal d) {
+    var v = d.scaled;
+    for (var i = d.scale; i < places; i++) {
+      v *= 10;
+    }
+    return v;
+  }
+
+  final x = inPlaces(a);
+  final y = inPlaces(b);
+  final w = isAdd ? x + y : x - y;
+  final problem = WorkLine('${a.toCanonical()} $op ${b.toCanonical()}');
+  final lined = WorkLine(
+    '${_withPlaces(x, places)} $op ${_withPlaces(y, places)}',
+    mark: worked,
+  );
+  final short = a.scale < places ? a : (b.scale < places ? b : null);
+
+  return [
+    if (short != null)
+      WalkthroughStep(
+        prompt:
+            'Write ${short.toCanonical()} with $places digits after the '
+            'point.',
+        answer: _withPlaces(inPlaces(short), places),
+        distractors: _stepDecimalSlips(short, [
+          _withPlaces(short.scaled, places),
+          _withPlaces(inPlaces(short) * 10, places),
+          _withPlaces(short.scaled * 10, places + 1),
+          _withPlaces(short.scaled, places + 1),
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('${short.toCanonical()} = ?', mark: asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: '${isAdd ? "Add" : "Subtract"} without the points: $x $op $y',
+      answer: '$w',
+      distractors: stepDistractors([
+        if (isAdd) (x - y).abs() else x + y,
+        w + 10,
+        w - 10,
+      ], answer: w),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          if (short != null) lined,
+          const WorkLine('without points = ?', mark: asking),
+        ],
+      ),
+    ),
+    _putPointStep(
+      whole: w,
+      places: places,
+      result: result,
+      lines: [
+        problem,
+        if (short != null) lined,
+        WorkLine('$x $op $y = $w', mark: worked),
+      ],
+    ),
+  ];
+}
 
 GeneratedQuestion _addSubDecimals({
   required String conceptId,
@@ -287,6 +627,7 @@ GeneratedQuestion _addSubDecimals({
     prompt: '${a.toCanonical()} $op ${b.toCanonical()} = ?',
     correctAnswer: correct,
     distractors: _decimalDistractors(result, candidates, rand),
+    steps: _addSubDecimalSteps(a, b, isAdd: isAdd),
     explanation: [
       '${a.toCanonical()} $op ${b.toCanonical()}',
       'Line up the decimal points (pad with zeros if needed).',
@@ -365,6 +706,140 @@ Decimal _pickAddSubOperand(Random rand) {
 // Multiplication (Grade 5)
 // ─────────────────────────────────────────────────────────────────────────
 
+/// Walk-through of decimal multiplication: leave the points out, multiply
+/// (one factor split into its biggest place and the rest when both are over
+/// 9), count the places, put the point back. [x] × [y] are the factors
+/// without their points, in the question's order.
+List<WalkthroughStep> _multDecimalSteps({
+  required String problem,
+  required int x,
+  required int y,
+  required int places,
+  required String placesPrompt,
+  required Decimal result,
+}) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final product = x * y;
+  // Split the smaller factor: 18 × 12 becomes 18 × 10 and 18 × 2.
+  final split = min(x, y);
+  final other = max(x, y);
+  var unit = 1;
+  while (split ~/ unit >= 10) {
+    unit *= 10;
+  }
+  var big = split ~/ unit * unit;
+  var rest = split - big;
+  // A one-digit factor splits the other one instead (28 × 9).
+  var kept = other;
+  if (split < 10 && other >= 10) {
+    unit = 1;
+    while (other ~/ unit >= 10) {
+      unit *= 10;
+    }
+    big = other ~/ unit * unit;
+    rest = other - big;
+    kept = split;
+  }
+  final isSplit = big >= 10 && rest > 0;
+  final head = [
+    WorkLine(problem),
+    WorkLine('without points: $x × $y', mark: worked),
+  ];
+
+  WalkthroughStep times(int f, List<WorkLine> lines) => WalkthroughStep(
+    prompt: 'What is $kept × $f?',
+    answer: '${kept * f}',
+    distractors: stepDistractors([
+      kept + f,
+      kept * f + kept,
+      if (f >= 10) kept * f ~/ 10 else kept * f - kept,
+    ], answer: kept * f),
+    practices: kept < 10 && f < 10
+        ? 'mult_facts_within_100'
+        : (kept < 10 && f < 100 && f % 10 == 0
+              ? 'mult_1digit_by_multiple_of_10'
+              : null),
+    diagram: WorkBoardSpec(
+      lines: [
+        ...lines,
+        WorkLine('$kept × $f = ?', mark: asking),
+      ],
+    ),
+  );
+
+  final bigLine = WorkLine('$kept × $big = ${kept * big}', mark: worked);
+  final restLine = WorkLine('$kept × $rest = ${kept * rest}', mark: worked);
+  final productLine = WorkLine('$x × $y = $product', mark: worked);
+  // The board holds five lines, so the two parts make way for their total.
+  final done = [WorkLine(problem), productLine];
+
+  return [
+    if (isSplit) ...[
+      times(big, head),
+      times(rest, [...head, bigLine]),
+      WalkthroughStep(
+        prompt: 'Add the two parts.',
+        answer: '$product',
+        distractors: stepDistractors([
+          product + 10,
+          product - 10,
+          kept * big,
+        ], answer: product),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine(problem),
+            bigLine,
+            restLine,
+            WorkLine('$x × $y = ?', mark: asking),
+          ],
+        ),
+      ),
+    ] else
+      WalkthroughStep(
+        prompt: 'Leave out the point${places > 1 ? "s" : ""}. What is $x × $y?',
+        answer: '$product',
+        distractors: stepDistractors([
+          x + y,
+          product + min(x, y),
+          product - min(x, y),
+        ], answer: product),
+        practices: x < 10 && y < 10 ? 'mult_facts_within_100' : null,
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine(problem),
+            WorkLine('$x × $y = ?', mark: asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: placesPrompt,
+      answer: '$places',
+      distractors: stepDistractors([
+        places + 1,
+        places - 1,
+        places + 2,
+      ], answer: places),
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...done,
+          const WorkLine('places = ?', mark: asking),
+        ],
+      ),
+    ),
+    _putPointStep(
+      whole: product,
+      places: places,
+      result: result,
+      lines: [
+        ...done,
+        WorkLine('places = $places', mark: worked),
+      ],
+    ),
+  ];
+}
+
 /// `mult_decimal_by_whole`: e.g. `0.3 × 4 = 1.2`. Decimal operand in
 /// [0.01, 9.9] with a non-zero fractional part; whole in [2, 9].
 GeneratedQuestion multDecimalByWhole(Random rand) {
@@ -405,6 +880,17 @@ GeneratedQuestion multDecimalByWhole(Random rand) {
     prompt: prompt,
     correctAnswer: correct,
     distractors: _decimalDistractors(result, candidates, rand),
+    steps: _multDecimalSteps(
+      problem: decFirst
+          ? '${dec.toCanonical()} × $whole'
+          : '$whole × ${dec.toCanonical()}',
+      x: decFirst ? dec.scaled : whole,
+      y: decFirst ? whole : dec.scaled,
+      places: dec.scale,
+      placesPrompt:
+          'How many digits are after the point in ${dec.toCanonical()}?',
+      result: result,
+    ),
     explanation: [
       // Keep the prompt's factor order and say "places", not a bare
       // number with a missing noun.
@@ -455,6 +941,14 @@ GeneratedQuestion multDecimals(Random rand) {
     prompt: '${a.toCanonical()} × ${b.toCanonical()} = ?',
     correctAnswer: correct,
     distractors: _decimalDistractors(result, candidates, rand),
+    steps: _multDecimalSteps(
+      problem: '${a.toCanonical()} × ${b.toCanonical()}',
+      x: a.scaled,
+      y: b.scaled,
+      places: a.scale + b.scale,
+      placesPrompt: 'Digits after the points, in both numbers together?',
+      result: result,
+    ),
     explanation: [
       'Ignore the points: ${a.scaled} × ${b.scaled} = ${a.scaled * b.scaled}.',
       'Digits after points: ${a.scale} + ${b.scale} = ${a.scale + b.scale}.',
@@ -488,11 +982,96 @@ GeneratedQuestion decimalToThousandthsRead(Random rand) {
     '$n',
   ];
 
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final tenths = n ~/ 100;
+  final hundredths = n ~/ 10 % 10;
+  final left = n % 10;
+  final underHundred = n % 100;
+  final whole = WorkLine('$n thousandths');
+  final tenthsFound = WorkLine('tenths = $tenths', mark: worked);
+  final hundredthsFound = WorkLine('hundredths = $hundredths', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: '100 thousandths = 1 tenth. Tenths in $n?',
+      answer: '$tenths',
+      distractors: stepDistractors([
+        hundredths,
+        left,
+        tenths + 1,
+      ], answer: tenths),
+      diagram: WorkBoardSpec(
+        lines: [
+          whole,
+          const WorkLine('tenths = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: tenths == 0
+          ? '10 thousandths = 1 hundredth. Hundredths in $n?'
+          : '10 thousandths = 1 hundredth. Hundredths in $underHundred?',
+      answer: '$hundredths',
+      distractors: stepDistractors([
+        tenths,
+        left,
+        hundredths + 1,
+      ], answer: hundredths),
+      diagram: WorkBoardSpec(
+        lines: [
+          whole,
+          tenthsFound,
+          const WorkLine('hundredths = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'How many thousandths are left over?',
+      answer: '$left',
+      distractors: stepDistractors([
+        underHundred,
+        hundredths,
+        10 - left,
+      ], answer: left),
+      diagram: WorkBoardSpec(
+        lines: [
+          whole,
+          tenthsFound,
+          hundredthsFound,
+          const WorkLine('thousandths = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now write it: 0, point, then the three digits.',
+      answer: correct,
+      distractors: _stepDecimalSlips(answer, [
+        _shiftPoint(answer, -1).toCanonical(),
+        '0.$left$hundredths$tenths',
+        '$n',
+        _shiftPoint(answer, -2).toCanonical(),
+      ]),
+      answerFormat: AnswerFormat.decimal,
+      diagram: WorkBoardSpec(
+        lines: [
+          whole,
+          WorkLine(
+            'tenths $tenths, hundredths $hundredths',
+            mark: worked,
+          ),
+          WorkLine('thousandths = $left', mark: worked),
+          const WorkLine('decimal = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'decimal_to_thousandths_read',
     prompt: 'Write $n thousandths as a decimal.',
     correctAnswer: correct,
     distractors: _decimalDistractors(answer, distractors, rand),
+    steps: steps,
     explanation: [
       '"N thousandths" means N divided by 1000.',
       '$n ÷ 1000 = $correct.',
@@ -560,13 +1139,21 @@ GeneratedQuestion compareDecimalsThousandths(Random rand) {
   final correct = isTie ? 'They are equal' : (a.compareTo(b) > 0 ? aStr : bStr);
   final wrong = a.compareTo(b) > 0 ? bStr : aStr;
 
+  final choices = isTie
+      ? <String>[aStr, bStr]
+      : <String>[wrong, 'They are equal'];
+
   return GeneratedQuestion(
     conceptId: 'compare_decimals_thousandths',
     prompt: 'Which is bigger: $aStr or $bStr?',
     correctAnswer: correct,
-    distractors: isTie
-        ? <String>[aStr, bStr]
-        : <String>[wrong, 'They are equal'],
+    distractors: choices,
+    steps: _compareDecimalSteps(
+      aStr: aStr,
+      bStr: bStr,
+      correct: correct,
+      choices: choices,
+    ),
     explanation: [
       'Pad both with zeros to the same length, then compare digit by digit.',
       if (isTie)
@@ -577,6 +1164,7 @@ GeneratedQuestion compareDecimalsThousandths(Random rand) {
     ],
     // The answer is one of the two decimals already on screen (or "They
     // are equal") — only works as multiple choice.
+    answerFormat: AnswerFormat.string,
     multipleChoiceOnly: true,
   );
 }
