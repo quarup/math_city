@@ -148,8 +148,8 @@ GeneratedQuestion ratioIntro(Random rand) {
     ),
     WalkthroughStep(
       prompt:
-          'Say ${pair.$1} first, then ${pair.$2}. '
-          'What is the ratio of ${pair.$1} to ${pair.$2}?',
+          '"${pair.$1} to ${pair.$2}" means ${pair.$1} come first. '
+          'What is the ratio?',
       answer: correct,
       // Swapped; compared with the total.
       distractors: ['$b:$a', '$a:${a + b}', '${a + b}:$b'],

@@ -58,8 +58,8 @@ GeneratedQuestion ratioTable(Random rand) {
   final steps = [
     WalkthroughStep(
       prompt:
-          'The top bar is $a ${ctx.$1}. You use ${a * k}. '
-          'How many times as many is that?',
+          'From $a ${ctx.$1} to ${a * k} ${ctx.$1}: '
+          'how many times as many is that?',
       answer: '$k',
       // Subtracted instead; took the bar's own number.
       distractors: stepDistractors([a * k - a, a, k + 1], answer: k),
@@ -70,8 +70,8 @@ GeneratedQuestion ratioTable(Random rand) {
     ),
     WalkthroughStep(
       prompt:
-          'So you need $k times as many ${ctx.$2} as the bottom bar. '
-          'How many is that?',
+          'Do the same to the ${ctx.$2}: $k times as many. '
+          'How many ${ctx.$2} is that?',
       answer: '$answer',
       // Not scaled; added the difference instead of multiplying.
       distractors: stepDistractors(

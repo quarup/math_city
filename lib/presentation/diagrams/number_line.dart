@@ -200,6 +200,7 @@ class _NumberLinePainter extends CustomPainter {
       ..color = hopColor
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
+    final hopLabels = <Rect>[];
     for (final hop in spec.hops) {
       final fromX = xFor(hop.from);
       final toX = xFor(hop.to);
@@ -207,13 +208,18 @@ class _NumberLinePainter extends CustomPainter {
       final radius = (toX - fromX).abs() / 2;
       // A long hop on a wide screen would arc off the top of the canvas
       // (and take its label with it): flatten it to the room there is.
-      final rise = math.min(radius, lineY - 18);
+      // A walk-through hop of one or two ticks still has to show as an
+      // arch, so it is drawn taller than it is wide.
+      final stepColor = markStroke(hop.mark);
+      final rise = math.max(
+        math.min(radius, lineY - 18),
+        stepColor == null ? 0.0 : 8.0,
+      );
       final rect = Rect.fromCenter(
         center: Offset(cx, lineY),
         width: radius * 2,
         height: rise * 2,
       );
-      final stepColor = markStroke(hop.mark);
       canvas.drawArc(
         rect,
         math.pi,
@@ -228,10 +234,31 @@ class _NumberLinePainter extends CustomPainter {
       );
       if (hop.label != null) {
         final tp = _measure(hop.label!, color: markInk(hop.mark));
-        tp.paint(
-          canvas,
-          Offset(cx - tp.width / 2, lineY - rise - 8 - tp.height / 2),
+        // The label sits over the middle of the arch. Over a walk-through
+        // hop narrower than its label it starts at the hop's foot and
+        // runs the way the hop goes, clear of the hop before it; and it
+        // moves up past any hop label already there.
+        final narrow = stepColor != null && radius * 2 < tp.width - 2;
+        final forward = toX >= fromX;
+        final left = !narrow
+            ? cx - tp.width / 2
+            : forward
+            ? fromX + 3
+            : fromX - 3 - tp.width;
+        var rect = Rect.fromLTWH(
+          left,
+          lineY - rise - 8 - tp.height / 2,
+          tp.width,
+          tp.height,
         );
+        if (stepColor != null) {
+          while (rect.top > 0 &&
+              hopLabels.any((r) => r.inflate(1).overlaps(rect))) {
+            rect = rect.translate(0, -tp.height - 2);
+          }
+          hopLabels.add(rect);
+        }
+        tp.paint(canvas, rect.topLeft);
       }
     }
   }

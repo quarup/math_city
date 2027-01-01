@@ -475,7 +475,7 @@ List<WalkthroughStep> _twentiethsSteps(int tick, double value, String correct) {
       diagram: line(spans: const [_countAll]),
     ),
     WalkthroughStep(
-      prompt: 'The tick at 0.1 is one tenth. How many small parts is that?',
+      prompt: '10 tenths make 1. How many small parts make one tenth?',
       answer: '2',
       entry: StepEntry.keypad,
       diagram: line(
@@ -538,7 +538,8 @@ List<WalkthroughStep> _twentiethsSteps(int tick, double value, String correct) {
         prompt: odd
             ? 'The dot is half a tenth (0.05) past 0.$tenths. '
                   'What decimal is it?'
-            : '$tenths tenths. What decimal is at the dot?',
+            : '${tenths == 1 ? '1 tenth' : '$tenths tenths'}. '
+                  'What decimal is at the dot?',
         answer: correct,
         distractors: odd
             // Stopped at the tenth; went on to the next; read the small
@@ -556,7 +557,11 @@ List<WalkthroughStep> _twentiethsSteps(int tick, double value, String correct) {
               from: 0,
               to: tenths / 10,
               mark: DiagramMark.worked,
-              label: tenths == 1 ? '1 tenth' : '$tenths tenths',
+              // On an odd tick the tenth's own label would sit under the
+              // dot's `?`, so its decimal is written up here.
+              label:
+                  (tenths == 1 ? '1 tenth' : '$tenths tenths') +
+                  (odd ? ' = 0.$tenths' : ''),
             ),
             all,
           ],
@@ -566,7 +571,6 @@ List<WalkthroughStep> _twentiethsSteps(int tick, double value, String correct) {
               NumberLineTick(
                 value: tenths / 10,
                 mark: DiagramMark.worked,
-                label: '0.$tenths',
               ),
           ],
         ),
@@ -629,7 +633,7 @@ GeneratedQuestion integersOnNumberLine(Random rand) {
       NumberLineSpan(from: 0, to: value, mark: mark, label: label);
   final walkSteps = [
     WalkthroughStep(
-      prompt: 'One tick goes from 0 to the next label. How much is a tick?',
+      prompt: 'Look at 0 and the tick after it. How much is one tick worth?',
       answer: '$step',
       entry: StepEntry.keypad,
       diagram: line(
