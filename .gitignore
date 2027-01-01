@@ -49,3 +49,4 @@ app.*.map.json
 .claude/settings.local.json
 .claude/local/
 docs/readme/raw/
+.claude/worktrees/
