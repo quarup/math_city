@@ -662,7 +662,9 @@ List<WalkthroughStep> _roundSteps(
   final column = const ['ones', 'tenths', 'hundredths'][place.scale];
   final up = next >= 5;
   final stays = 'No, the $digit stays';
-  final goesUp = 'Yes, the $digit goes up by 1';
+  final goesUp = digit == 9
+      ? 'Yes, the 9 goes up to 10'
+      : 'Yes, the $digit goes up by 1';
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final digitLine = WorkLine('$column digit: $digit', mark: worked);
@@ -692,7 +694,7 @@ List<WalkthroughStep> _roundSteps(
       ),
     ),
     WalkthroughStep(
-      prompt: 'The next digit is $next. Is that 5 or more, so we round up?',
+      prompt: 'Is the next digit 5 or more, so we round up?',
       answer: up ? goesUp : stays,
       distractors: [if (up) stays else goesUp],
       entry: StepEntry.choices,
@@ -712,12 +714,13 @@ List<WalkthroughStep> _roundSteps(
       distractors: distractors,
       answerFormat: AnswerFormat.decimal,
       diagram: WorkBoardSpec(
+        // The number moves into the asking line: five lines shrink to
+        // tiny print above a keypad.
         lines: [
-          WorkLine(text),
           digitLine,
           nextLine,
           WorkLine(up ? 'round up' : 'round down', mark: worked),
-          const WorkLine('≈ ?', mark: asking),
+          WorkLine('$text ≈ ?', mark: asking),
         ],
       ),
     ),
@@ -807,6 +810,9 @@ GeneratedQuestion divDecimalByWhole(Random rand) {
 /// `tenths` or `hundredths`, for a decimal of [scale] 1 or 2.
 String _placeWord(int scale) => scale == 1 ? 'tenths' : 'hundredths';
 
+/// `tenths` → `tenth`, for a count of exactly one.
+String _singular(String unit) => unit.substring(0, unit.length - 1);
+
 /// Count the dividend in tenths or hundredths, share them, write it back.
 List<WalkthroughStep> _divDecimalByWholeSteps(
   Decimal dividend,
@@ -817,6 +823,7 @@ List<WalkthroughStep> _divDecimalByWholeSteps(
   final each = quotient.scaled;
   final units = each * divisor;
   final unit = _placeWord(quotient.scale);
+  final eachUnit = each == 1 ? _singular(unit) : unit;
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final problem = WorkLine('$total ÷ $divisor');
@@ -855,7 +862,7 @@ List<WalkthroughStep> _divDecimalByWholeSteps(
       practices: units >= 1000 ? 'div_4digit_by_1digit' : null,
     ),
     WalkthroughStep(
-      prompt: 'Each group gets $each $unit. Write that as a decimal.',
+      prompt: 'Each group gets $each $eachUnit. Write that as a decimal.',
       answer: quotient.toCanonical(),
       distractors: [
         _shiftPoint(quotient, 1).toCanonical(),
@@ -868,7 +875,7 @@ List<WalkthroughStep> _divDecimalByWholeSteps(
           problem,
           counted,
           WorkLine('$units ÷ $divisor = $each', mark: worked),
-          WorkLine('$each $unit = ?', mark: asking),
+          WorkLine('$each $eachUnit = ?', mark: asking),
         ],
       ),
     ),
@@ -935,7 +942,8 @@ List<WalkthroughStep> _divByDecimalSteps(
   final wholeLine = WorkLine('$b × $factor = $whole', mark: worked);
   return [
     WalkthroughStep(
-      prompt: 'What is the smallest of 10, 100 or 1000 that makes $b whole?',
+      prompt:
+          'Times 10, 100 or 1000: which is the smallest that makes $b whole?',
       answer: '$factor',
       distractors: ['1', if (factor == 10) '100' else '10', '1000'],
       diagram: WorkBoardSpec(
@@ -1052,7 +1060,10 @@ List<WalkthroughStep> _decimalToFractionSteps(
   final top = value.scaled;
   final bottom = _intPow10(value.scale);
   final shared = bottom ~/ reduced.denominator;
-  final unit = _placeWord(value.scale);
+  final one = top == 1;
+  final unit = one
+      ? _singular(_placeWord(value.scale))
+      : _placeWord(value.scale);
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final problem = WorkLine(text);
@@ -1061,7 +1072,7 @@ List<WalkthroughStep> _decimalToFractionSteps(
     lines: [
       problem,
       raw,
-      if (shared > 1) WorkLine('shared number: $shared', mark: worked),
+      if (shared > 1) WorkLine('top and bottom ÷ $shared', mark: worked),
       WorkLine(
         shared > 1 ? '$top/$bottom = ?' : 'lowest terms = ?',
         mark: asking,
@@ -1073,8 +1084,11 @@ List<WalkthroughStep> _decimalToFractionSteps(
       prompt: 'Read $text out loud. It is $top what?',
       answer: unit,
       distractors: [
-        if (value.scale == 1) 'hundredths' else 'tenths',
-        'thousandths',
+        for (final other in [
+          if (value.scale == 1) 'hundredths' else 'tenths',
+          'thousandths',
+        ])
+          one ? _singular(other) : other,
       ],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
@@ -1099,7 +1113,7 @@ List<WalkthroughStep> _decimalToFractionSteps(
           lines: [
             problem,
             raw,
-            const WorkLine('shared number = ?', mark: asking),
+            const WorkLine('top and bottom ÷ ?', mark: asking),
           ],
         ),
       ),
@@ -1256,6 +1270,7 @@ List<WalkthroughStep> _repeatingToFractionSteps(
   final digit = numerator * (9 ~/ denominator);
   final tenTimes = '$digit.$digit$digit$digit...';
   final reducible = denominator != 9;
+  final shared = 9 ~/ denominator;
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final x = WorkLine('x = $text');
@@ -1266,7 +1281,7 @@ List<WalkthroughStep> _repeatingToFractionSteps(
       x,
       nine,
       WorkLine('x = $digit/9', mark: worked),
-      const WorkLine('lowest terms = ?', mark: asking),
+      WorkLine('$digit/9 = ?', mark: asking),
     ],
   );
   return [
@@ -1319,14 +1334,14 @@ List<WalkthroughStep> _repeatingToFractionSteps(
     ),
     if (reducible) ...[
       WalkthroughStep(
-        prompt: 'Make $digit/9 simpler. What goes on top?',
+        prompt: '$digit and 9 both divide by $shared. What goes on top?',
         answer: '$numerator',
         entry: StepEntry.inPlace,
         slot: FractionSlot.numerator,
         diagram: simplify,
       ),
       WalkthroughStep(
-        prompt: 'Now the bottom. What goes there?',
+        prompt: 'Now the bottom: 9 ÷ $shared. What goes there?',
         answer: '$denominator',
         entry: StepEntry.inPlace,
         slot: FractionSlot.denominator,
@@ -1417,7 +1432,7 @@ List<WalkthroughStep> _fractionToRepeatingSteps(
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final problem = WorkLine('$fraction = $top ÷ $bottom');
-  final counted = WorkLine('$top = $tenths tenths', mark: worked);
+  final counted = WorkLine('$top = $tenths tenths');
   final first = WorkLine('first digit: 0.$digit', mark: worked);
   final again = '$digit again, forever';
   return [
@@ -1584,11 +1599,12 @@ List<WalkthroughStep> _fractionToDecimalSteps(
   }
   final factor = power ~/ denominator;
   final top = numerator * factor;
-  final unit = switch (power) {
+  final units = switch (power) {
     10 => 'tenths',
     100 => 'hundredths',
     _ => 'thousandths',
   };
+  final unit = top == 1 ? _singular(units) : units;
   final fraction = '$numerator/$denominator';
   final correct = value.toCanonical();
   const asking = DiagramMark.asking;
@@ -1598,11 +1614,12 @@ List<WalkthroughStep> _fractionToDecimalSteps(
   final write = WalkthroughStep(
     prompt: 'Write $top $unit as a decimal.',
     answer: correct,
-    distractors: [
-      '0.$numerator$denominator',
+    distractors: {
+      // Canonical, so 8/10 offers 0.81 and not 0.810.
+      Decimal.tryParse('0.$numerator$denominator')!.toCanonical(),
       _shiftPoint(value, 1).toCanonical(),
       _shiftPoint(value, -1).toCanonical(),
-    ].where((d) => !Decimal.tryParse(d)!.equalsByValue(value)).toList(),
+    }.where((d) => d != correct).toList(),
     answerFormat: AnswerFormat.decimal,
     diagram: WorkBoardSpec(
       lines: [
@@ -1618,7 +1635,9 @@ List<WalkthroughStep> _fractionToDecimalSteps(
       WalkthroughStep(
         prompt: 'Read $fraction out loud. It is $numerator what?',
         answer: unit,
-        distractors: const ['hundredths', 'ones'],
+        distractors: top == 1
+            ? const ['hundredth', 'one']
+            : const ['hundredths', 'ones'],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: WorkBoardSpec(
