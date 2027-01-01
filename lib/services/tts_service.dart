@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:math_city/domain/questions/spoken_text.dart';
+import 'package:math_city/domain/speech/voice_picker.dart';
 
 /// One thing to say, named so the screen can show which of its parts is
 /// being spoken (the prompt, the second answer, a diagram label).
@@ -53,7 +55,8 @@ class SpeechProgress {
 /// Thin wrapper around `flutter_tts` for reading question prompts and
 /// story beats aloud. Uses the OS-native engine on each platform
 /// (AVSpeechSynthesizer on iOS, TextToSpeech on Android) so we ship no
-/// voice data.
+/// voice data, and asks it for the best voice the device has installed
+/// (see [pickBestVoice]).
 ///
 /// The service is a Riverpod singleton (see `tts_provider.dart`). The
 /// caller decides *when* to speak; the enabled/disabled toggle is
@@ -86,22 +89,64 @@ class TtsService {
   int _generation = 0;
 
   Future<void> _ensureInitialised() async {
-    if (_initialised) return;
+    if (!_initialised) {
+      _initialised = true;
+      // No cancel handler: the only cancels are our own stop() calls, which
+      // clear the state themselves — and the engine reports the cancel of
+      // the old utterance *after* the next one has started, so acting on it
+      // would silence the wrong one.
+      _tts
+        ..setProgressHandler(_onProgress)
+        ..setCompletionHandler(_onComplete)
+        ..setErrorHandler((_) => _onSilent());
+      // A parent can download a better voice in the system settings while
+      // the app waits in the background, so look again after every return.
+      AppLifecycleListener(onResume: () => _voiceSetUp = null);
+    }
+    await (_voiceSetUp ??= _setUpVoice());
+  }
+
+  /// The voice set-up in flight or done; null when it must run (again).
+  Future<void>? _voiceSetUp;
+  bool _engineChosen = false;
+
+  Future<void> _setUpVoice() async {
+    // The engine comes first: switching it starts a fresh engine that has
+    // forgotten the language, rate and voice.
+    if (defaultTargetPlatform == TargetPlatform.android && !_engineChosen) {
+      _engineChosen = true;
+      try {
+        final engines = await _tts.getEngines;
+        final engine = pickAndroidEngine(
+          defaultEngine: (await _tts.getDefaultEngine)?.toString(),
+          engines: [
+            if (engines is List)
+              for (final e in engines) e.toString(),
+          ],
+        );
+        if (engine != null) await _tts.setEngine(engine);
+      } on Exception {
+        // Stay on the device's default engine.
+      }
+    }
     await _tts.setLanguage('en-US');
     // Slightly slower than the platform default — kid voices land better
     // around ~0.45 on iOS / ~0.5 on Android. flutter_tts normalises to a
     // 0..1 range so the same number works cross-platform.
     await _tts.setSpeechRate(0.45);
     await _tts.setPitch(1);
-    // No cancel handler: the only cancels are our own stop() calls, which
-    // clear the state themselves — and the engine reports the cancel of
-    // the old utterance *after* the next one has started, so acting on it
-    // would silence the wrong one.
-    _tts
-      ..setProgressHandler(_onProgress)
-      ..setCompletionHandler(_onComplete)
-      ..setErrorHandler((_) => _onSilent());
-    _initialised = true;
+    try {
+      final voices = await _tts.getVoices;
+      if (voices is! List) return;
+      final best = pickBestVoice(
+        voices.whereType<Map<Object?, Object?>>().map(
+          InstalledVoice.fromPlatform,
+        ),
+      );
+      if (best != null) await _tts.setVoice(best.toPlatform());
+    } on Exception {
+      // Keep the engine's default voice for the language.
+    }
   }
 
   /// Speaks [text], interrupting anything currently in flight. No-op for
