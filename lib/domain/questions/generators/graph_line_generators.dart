@@ -239,7 +239,9 @@ GeneratedQuestion informalLineOfFit(Random rand) {
     minY: -6,
     maxY: 6,
     points: [
-      ...points,
+      // The data steps back: the steps are about the line, and a dot on
+      // the rise would look like where it ends.
+      for (final p in points) ScatterPlotPoint(x: p.x, y: p.y, faint: true),
       ScatterPlotPoint(x: p1.x, y: p1.y, label: 'A', ring: true),
       ScatterPlotPoint(x: p2.x, y: p2.y, label: 'B', ring: true),
     ],
@@ -251,15 +253,20 @@ GeneratedQuestion informalLineOfFit(Random rand) {
     ),
     segments: [
       // The run along A's height, then the rise up (or down) to B.
-      if (runMark != DiagramMark.none)
-        ScatterPlotSegment(
-          x1: p1.x,
-          y1: p1.y,
-          x2: p2.x,
-          y2: p1.y,
-          mark: runMark,
-          label: runMark == DiagramMark.worked ? '$run' : '?',
-        ),
+      // Until the run is asked about it is a plain guide, so the rise
+      // is seen to start at A's height.
+      ScatterPlotSegment(
+        x1: p1.x,
+        y1: p1.y,
+        x2: p2.x,
+        y2: p1.y,
+        mark: runMark,
+        label: switch (runMark) {
+          DiagramMark.none => null,
+          DiagramMark.asking => '?',
+          DiagramMark.worked => '$run',
+        },
+      ),
       ScatterPlotSegment(
         x1: p2.x,
         y1: p1.y,

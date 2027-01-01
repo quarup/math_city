@@ -224,6 +224,13 @@ class _ScatterPlotPainter extends CustomPainter {
       }
     }
 
+    // Faint data dots lie under the stretches, so a dot that happens to
+    // sit on the rise or the run is not taken for its end.
+    final faintPaint = Paint()..color = pointColor.withValues(alpha: 0.35);
+    for (final p in spec.points) {
+      if (p.faint) canvas.drawCircle(_pixel(p.x, p.y), 4, faintPaint);
+    }
+
     // Walk-through stretches. One with a value (rise, run) is a thick
     // solid stroke with the value beside it, on the side away from the
     // line of fit; one without is a dashed guide.
@@ -287,12 +294,12 @@ class _ScatterPlotPainter extends CustomPainter {
     // Data dots first, then the marked points over them.
     final pointPaint = Paint()..color = pointColor;
     for (final p in spec.points) {
-      if (p.mark == DiagramMark.none && !p.ring) {
+      if (p.mark == DiagramMark.none && !p.ring && !p.faint) {
         canvas.drawCircle(_pixel(p.x, p.y), 5, pointPaint);
       }
     }
     for (final p in spec.points) {
-      if (p.mark == DiagramMark.none && !p.ring) continue;
+      if (p.faint || (p.mark == DiagramMark.none && !p.ring)) continue;
       final centre = _pixel(p.x, p.y);
       final stroke = markStroke(p.mark) ?? axisColor;
       if (p.ring) {

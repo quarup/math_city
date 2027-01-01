@@ -370,7 +370,9 @@ GeneratedQuestion interpretSlopeInterceptData(Random rand) {
       diagram: stepPlot(multiplied: false),
     ),
     WalkthroughStep(
-      prompt: 'Now add $b. What is y?',
+      // The product is said again: beside the number pad the plot is
+      // too small to read it from.
+      prompt: 'Add $b to $product. What is y?',
       answer: '$correct',
       distractors: stepDistractors([
         // Slips: forgot the intercept, took it away.

@@ -1210,6 +1210,7 @@ class ScatterPlotPoint {
     this.mark = DiagramMark.none,
     this.label,
     this.ring = false,
+    this.faint = false,
   });
 
   final int x;
@@ -1227,6 +1228,10 @@ class ScatterPlotPoint {
   /// is not one of the data points (a point picked on the line, where a
   /// dot should be).
   final bool ring;
+
+  /// Draws the dot small and pale, under the walk-through stretches: a
+  /// data dot that a step about the line of fit should not be counted to.
+  final bool faint;
 }
 
 /// A horizontal or vertical stretch between two grid points of a
