@@ -24,7 +24,7 @@ class _PictureContext {
 
 const _contexts = <_PictureContext>[
   _PictureContext(
-    title: 'Favourite fruit',
+    title: 'Favorite fruit',
     rows: [
       ('Apple', 'apples', '🍎'),
       ('Banana', 'bananas', '🍌'),

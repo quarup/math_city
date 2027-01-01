@@ -55,7 +55,7 @@ const _themes = <_HistogramTheme>[
   ),
   _HistogramTheme(
     title: 'Student heights',
-    axisLabel: 'Centimetres',
+    axisLabel: 'Centimeters',
     binStart: 130,
     binWidth: 5,
     binCount: 5,

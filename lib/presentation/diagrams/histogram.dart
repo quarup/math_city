@@ -218,6 +218,9 @@ class _HistogramPainter extends CustomPainter {
       spec.axisLabel,
       Offset((plotLeft + plotRight) / 2, plotBottom + 30),
       axisLabelStyle,
+      // The whole plot's width, not one bar's ("Centimeters" was cut to
+      // "Centimet…").
+      maxWidth: size.width,
     );
   }
 

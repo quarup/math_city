@@ -183,12 +183,12 @@ GeneratedQuestion barGraphRead(Random rand) {
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, otherValues),
     explanation: [
-      'Find the bar labelled "$askedLabel".',
+      'Find the bar labeled "$askedLabel".',
       'Read its height from the y-axis: $correct.',
     ],
     steps: [
       WalkthroughStep(
-        prompt: 'Which bar is labelled "$askedLabel"? Count from the left.',
+        prompt: 'Which bar is labeled "$askedLabel"? Count from the left.',
         answer: _barPlaces[askIndex],
         distractors: [
           for (var i = 0; i < 4; i++)
@@ -377,7 +377,7 @@ GeneratedQuestion scaledBarGraphRead(Random rand) {
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: [
-      'Find the bar labelled "$askedLabel".',
+      'Find the bar labeled "$askedLabel".',
       'Each gridline is worth $scale.',
       'The bar reaches $correctMultiplier gridlines × $scale = $correct.',
     ],

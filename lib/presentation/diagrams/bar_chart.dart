@@ -5,7 +5,7 @@ import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [BarChartSpec] as a vertical bar chart: title up top,
-/// y-axis with gridlines every `scale` units on the left, one coloured
+/// y-axis with gridlines every `scale` units on the left, one colored
 /// bar per category, category label below each bar.
 ///
 /// Sizes itself to fit the available width when the parent constraint is
@@ -203,6 +203,28 @@ class _BarChartPainter extends CustomPainter {
       axisPaint,
     );
 
+    // A label that is one long word ("basketball") can't wrap, so when
+    // the longest word is wider than a bar's slot every label shrinks to
+    // fit rather than breaking mid-word into its neighbor.
+    final slot = barWidth + barGap - 2;
+    var widestWord = 0.0;
+    for (final label in spec.labels) {
+      for (final word in label.split(' ')) {
+        final tp = TextPainter(
+          text: TextSpan(text: word, style: labelStyle),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        widestWord = math.max(widestWord, tp.width);
+      }
+    }
+    final fittedLabelStyle = widestWord > slot
+        ? labelStyle.copyWith(
+            // A little under the slot: at exactly its width the word
+            // still broke before its last letter.
+            fontSize: (labelStyle.fontSize ?? 12) * slot * 0.92 / widestWord,
+          )
+        : labelStyle;
+
     // Bars + category labels.
     for (var i = 0; i < spec.labels.length; i++) {
       final v = spec.values[i];
@@ -231,7 +253,8 @@ class _BarChartPainter extends CustomPainter {
         canvas,
         spec.labels[i],
         Offset(left + barWidth / 2, plotBottom + 18),
-        labelStyle,
+        fittedLabelStyle,
+        maxWidth: slot,
         maxLines: 2,
       );
     }

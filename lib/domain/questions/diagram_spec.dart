@@ -1008,7 +1008,7 @@ class PictureGraphSpec extends DiagramSpec {
        assert(rowLabels.length >= 2, 'need at least 2 rows'),
        assert(scale > 0, 'scale must be > 0');
 
-  /// Header above the graph, e.g. "Favourite fruit".
+  /// Header above the graph, e.g. "Favorite fruit".
   final String title;
 
   /// Row labels shown to the left of each icon row.
