@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [CircleSpec] as a circle at a fixed visual size with
 /// optional radius / diameter line and numeric labels. Used by
 /// `circle_circumference` and `area_circle`.
+///
+/// In a walk-through step the spec's marks color the part in question
+/// (the radius, the line all the way across, the edge, the inside) orange
+/// while it is asked about and green once it is worked out.
 class Circle extends StatelessWidget {
   const Circle({required this.spec, this.size = 180, super.key});
 
@@ -49,10 +54,15 @@ class _CirclePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final centre = Offset(size.width / 2, size.height / 2);
     final r = size.shortestSide / 2 - 18;
-    final fillPaint = Paint()..color = fill;
+    final fillPaint = Paint()
+      ..color = switch (spec.insideMark) {
+        DiagramMark.none => fill,
+        DiagramMark.asking => kStepAskingSoft,
+        DiagramMark.worked => kStepWorkedSoft,
+      };
     final stroke = Paint()
-      ..color = edge
-      ..strokeWidth = 1.6
+      ..color = markStroke(spec.rimMark) ?? edge
+      ..strokeWidth = spec.rimMark == DiagramMark.none ? 1.6 : 4
       ..style = PaintingStyle.stroke;
     canvas
       ..drawCircle(centre, r, fillPaint)
@@ -60,7 +70,26 @@ class _CirclePainter extends CustomPainter {
       // Centre dot.
       ..drawCircle(centre, 2.4, Paint()..color = edge);
 
-    if (spec.showDiameter) {
+    final diameterColor = markStroke(spec.diameterMark);
+    if (diameterColor != null) {
+      // Walk-through: the line all the way across, in the mark's color.
+      canvas.drawLine(
+        Offset(centre.dx - r, centre.dy),
+        Offset(centre.dx + r, centre.dy),
+        Paint()
+          ..color = diameterColor
+          ..strokeWidth = 3.5
+          ..strokeCap = StrokeCap.round,
+      );
+      _drawText(
+        canvas,
+        spec.diameterMark == DiagramMark.worked
+            ? 'd = ${2 * spec.radius}'
+            : 'd = ?',
+        Offset(centre.dx, centre.dy + 16),
+        color: markInk(spec.diameterMark),
+      );
+    } else if (spec.showDiameter) {
       final diaStroke = Paint()
         ..color = radiusColor
         ..strokeWidth = 2;
@@ -77,21 +106,42 @@ class _CirclePainter extends CustomPainter {
     }
 
     if (spec.showRadius) {
+      final marked = spec.radiusMark != DiagramMark.none;
       final radStroke = Paint()
-        ..color = radiusColor
-        ..strokeWidth = 2;
+        ..color = markStroke(spec.radiusMark) ?? radiusColor
+        ..strokeWidth = marked ? 3.5 : 2
+        ..strokeCap = marked ? StrokeCap.round : StrokeCap.butt;
       canvas.drawLine(centre, Offset(centre.dx + r, centre.dy), radStroke);
       _drawText(
         canvas,
         'r = ${spec.radius}',
-        Offset(centre.dx + r / 2, centre.dy - 12),
+        Offset(centre.dx + r / 2, centre.dy - (marked ? 14 : 12)),
+        color: markInk(spec.radiusMark),
+      );
+    }
+
+    final note = spec.workedNote;
+    if (note != null) {
+      _drawText(
+        canvas,
+        note,
+        Offset(centre.dx, centre.dy + r * 0.55),
+        color: kStepWorkedDeep,
       );
     }
   }
 
-  void _drawText(Canvas canvas, String text, Offset centre) {
+  /// [color] set means a walk-through label: bigger, bold, in that color.
+  void _drawText(Canvas canvas, String text, Offset centre, {Color? color}) {
+    final style = color == null
+        ? labelStyle
+        : labelStyle.copyWith(
+            color: color,
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+          );
     final tp = TextPainter(
-      text: TextSpan(text: text, style: labelStyle),
+      text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
     )..layout();
     tp.paint(

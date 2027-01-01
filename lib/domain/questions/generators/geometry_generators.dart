@@ -821,6 +821,40 @@ GeneratedQuestion circleCircumference(Random rand) {
       '2 × 3.14 × $r = ${correct.toCanonical()}.',
     ],
     answerFormat: AnswerFormat.decimal,
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'The circumference is the distance around. Which rule finds it?',
+        answer: '2 × π × r',
+        distractors: const ['π × r × r', '2 × r', 'π × r'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: CircleSpec(radius: r, rimMark: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Start with 2 × r, the line all the way across. What is 2 × $r?',
+        answer: '${2 * r}',
+        // Slips: took r itself, added 2 instead, doubled twice.
+        distractors: [
+          '$r',
+          '${r == 2 ? 5 : r + 2}',
+          '${4 * r}',
+        ],
+        diagram: CircleSpec(radius: r, diameterMark: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'Now times π. What is 3.14 × ${2 * r}?',
+        answer: correct.toCanonical(),
+        distractors: _decimalDistractors(correct, candidates),
+        answerFormat: AnswerFormat.decimal,
+        diagram: CircleSpec(
+          radius: r,
+          diameterMark: DiagramMark.worked,
+          rimMark: DiagramMark.asking,
+        ),
+      ),
+    ],
   );
 }
 
@@ -857,6 +891,38 @@ GeneratedQuestion areaCircle(Random rand) {
       '3.14 × $r × $r = ${correct.toCanonical()}.',
     ],
     answerFormat: AnswerFormat.decimal,
+    steps: [
+      WalkthroughStep(
+        prompt: 'The area is the space inside. Which rule finds it?',
+        answer: 'π × r × r',
+        distractors: const ['2 × π × r', 'π × r', '2 × r'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: CircleSpec(radius: r, insideMark: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'Start with r × r. What is $r × $r?',
+        answer: '${r * r}',
+        // Slips: doubled instead of squaring, squared the line across.
+        distractors: [
+          '${r == 2 ? 5 : 2 * r}',
+          '${4 * r * r}',
+        ],
+        diagram: CircleSpec(radius: r, radiusMark: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'Now times π. What is 3.14 × ${r * r}?',
+        answer: correct.toCanonical(),
+        distractors: _decimalDistractors(correct, candidates),
+        answerFormat: AnswerFormat.decimal,
+        diagram: CircleSpec(
+          radius: r,
+          radiusMark: DiagramMark.worked,
+          insideMark: DiagramMark.asking,
+          workedNote: 'r × r = ${r * r}',
+        ),
+      ),
+    ],
   );
 }
 

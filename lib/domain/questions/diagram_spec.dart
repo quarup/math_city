@@ -1440,6 +1440,11 @@ class CircleSpec extends DiagramSpec {
     required this.radius,
     this.showRadius = true,
     this.showDiameter = false,
+    this.radiusMark = DiagramMark.none,
+    this.diameterMark = DiagramMark.none,
+    this.rimMark = DiagramMark.none,
+    this.insideMark = DiagramMark.none,
+    this.workedNote,
   }) : assert(radius >= 1, 'radius must be >= 1');
 
   /// The numeric radius value to label on the diagram. Visual size of
@@ -1454,6 +1459,24 @@ class CircleSpec extends DiagramSpec {
   /// If true, draw a diameter line through the centre and label it
   /// with 2·radius.
   final bool showDiameter;
+
+  /// Walk-through state of the radius line and its label.
+  final DiagramMark radiusMark;
+
+  /// Walk-through only: draws the line all the way across, whatever
+  /// [showDiameter] says. [DiagramMark.asking] labels it `d = ?`,
+  /// [DiagramMark.worked] `d = 2·radius`.
+  final DiagramMark diameterMark;
+
+  /// Walk-through state of the edge of the circle (the circumference).
+  final DiagramMark rimMark;
+
+  /// Walk-through state of the space inside the circle (the area).
+  final DiagramMark insideMark;
+
+  /// Walk-through only: something an earlier step worked out that has no
+  /// line of its own (`r × r = 25`), written in green in the lower half.
+  final String? workedNote;
 }
 
 /// A 3D rectangular prism (length × width × height) drawn in
@@ -1467,6 +1490,14 @@ class Box3DSpec extends DiagramSpec {
     required this.height,
     this.showUnitGrid = false,
     this.showDimensionLabels = true,
+    this.lengthMark = DiagramMark.none,
+    this.widthMark = DiagramMark.none,
+    this.heightMark = DiagramMark.none,
+    this.topLayerMark = DiagramMark.none,
+    this.topLayerLabel,
+    this.diagonalMark = DiagramMark.none,
+    this.diagonalLabel,
+    this.caption = const [],
   }) : assert(length >= 1, 'length must be >= 1'),
        assert(width >= 1, 'width must be >= 1'),
        assert(height >= 1, 'height must be >= 1');
@@ -1482,17 +1513,72 @@ class Box3DSpec extends DiagramSpec {
   /// If true, labels the three visible edges with their integer
   /// values (l, w, h).
   final bool showDimensionLabels;
+
+  /// Walk-through state of the labelled bottom-front edge (the length)
+  /// and its number.
+  final DiagramMark lengthMark;
+
+  /// Walk-through state of the labelled edge going back (the width) and
+  /// its number.
+  final DiagramMark widthMark;
+
+  /// Walk-through state of the labelled upright edge (the height) and its
+  /// number.
+  final DiagramMark heightMark;
+
+  /// Walk-through state of the top layer of unit cubes: the top face and
+  /// the top row of the two side faces are washed and outlined.
+  final DiagramMark topLayerMark;
+
+  /// Written on the top face when [topLayerMark] is set: the number of
+  /// cubes in the layer once it is worked out.
+  final String? topLayerLabel;
+
+  /// Walk-through only: draws the dashed diagonal through the inside of
+  /// the box, from the front bottom left corner to the back top right.
+  final DiagramMark diagonalMark;
+
+  /// Written beside the middle of the diagonal when [diagonalMark] is set
+  /// (`?`, then its length).
+  final String? diagonalLabel;
+
+  /// Walk-through only: one line of working under the box, built up step
+  /// by step (`9`, ` + `, `4²`, ...). Each piece is drawn in its mark's
+  /// color; the pieces are joined as written.
+  final List<WorkLine> caption;
 }
 
 /// An unfolded cube net: 6 connected square faces in the canonical
 /// "plus / cross" layout. Used by `surface_area_from_net`.
 class Net3DSpec extends DiagramSpec {
-  const Net3DSpec({required this.edgeLength})
-    : assert(edgeLength >= 1, 'edgeLength must be >= 1');
+  const Net3DSpec({
+    required this.edgeLength,
+    this.faceMarks = const [],
+    this.faceLabels = const [],
+  }) : assert(edgeLength >= 1, 'edgeLength must be >= 1'),
+       assert(
+         faceMarks.length == 0 || faceMarks.length == 6,
+         'faceMarks is empty or one per face',
+       ),
+       assert(
+         faceLabels.length == 0 || faceLabels.length == 6,
+         'faceLabels is empty or one per face',
+       );
 
   /// Edge length of the cube. Each of the 6 net squares is this size
   /// (label is shown on one of them so the kid sees the scale).
   final int edgeLength;
+
+  /// Walk-through state of each face, in the order top, left, front,
+  /// right, back, bottom. Empty outside a walk-through. When set, the edge
+  /// length moves from the middle of the front face to beside an edge, so
+  /// the faces are free for [faceLabels].
+  final List<DiagramMark> faceMarks;
+
+  /// Walk-through only: what is written in the middle of each face (`?`,
+  /// then its area), in the same order as [faceMarks] and in that face's
+  /// mark color. An empty string leaves the face blank.
+  final List<String> faceLabels;
 }
 
 /// What kind of one-dimensional figure to draw in a [LineFigureSpec].
@@ -1629,6 +1715,12 @@ class BaseTenBlocksSpec extends DiagramSpec {
     this.hundreds = 0,
     this.tens = 0,
     this.ones = 0,
+    this.hundredsMark = DiagramMark.none,
+    this.tensMark = DiagramMark.none,
+    this.onesMark = DiagramMark.none,
+    this.hundredsLabel,
+    this.tensLabel,
+    this.onesLabel,
   }) : assert(hundreds >= 0, 'hundreds must be >= 0'),
        assert(tens >= 0, 'tens must be >= 0'),
        assert(ones >= 0, 'ones must be >= 0');
@@ -1636,6 +1728,18 @@ class BaseTenBlocksSpec extends DiagramSpec {
   final int hundreds;
   final int tens;
   final int ones;
+
+  /// Walk-through state of each kind of block: all the flats, all the
+  /// rods, all the unit cubes.
+  final DiagramMark hundredsMark;
+  final DiagramMark tensMark;
+  final DiagramMark onesMark;
+
+  /// Walk-through only: what is written under each kind of block (`?`,
+  /// then the count the kid found), in that kind's mark color.
+  final String? hundredsLabel;
+  final String? tensLabel;
+  final String? onesLabel;
 }
 
 /// A schematic 2D or 3D figure used by shape-recognition, polygon-

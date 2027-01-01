@@ -219,6 +219,52 @@ GeneratedQuestion volumeUnitCubes(Random rand) {
     explanation: [
       'Count the cubes: $l × $w × $h = $v.',
     ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Look at the top layer. How many cubes are in it?',
+        answer: '${l * w}',
+        distractors: stepDistractors([l + w, l * h, l], answer: l * w),
+        diagram: Box3DSpec(
+          length: l,
+          width: w,
+          height: h,
+          showUnitGrid: true,
+          topLayerMark: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'How many layers are stacked up?',
+        answer: '$h',
+        entry: StepEntry.keypad,
+        diagram: Box3DSpec(
+          length: l,
+          width: w,
+          height: h,
+          showUnitGrid: true,
+          topLayerMark: DiagramMark.worked,
+          topLayerLabel: '${l * w}',
+          heightMark: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: '$h layers of ${l * w} cubes. How many cubes in all?',
+        answer: '$v',
+        distractors: stepDistractors([
+          l * w + h,
+          l + w + h,
+          l * w * (h - 1),
+        ], answer: v),
+        diagram: Box3DSpec(
+          length: l,
+          width: w,
+          height: h,
+          showUnitGrid: true,
+          topLayerMark: DiagramMark.worked,
+          topLayerLabel: '${l * w}',
+          heightMark: DiagramMark.worked,
+        ),
+      ),
+    ],
   );
 }
 
@@ -233,6 +279,11 @@ GeneratedQuestion volumeUnitCubes(Random rand) {
 GeneratedQuestion surfaceAreaFromNet(Random rand) {
   final s = rand.nextInt(8) + 2; // 2..9 → s² ∈ 4..81, sa ∈ 24..486
   final sa = 6 * s * s;
+  // Walk-through: the area of one face, how many faces, then all of them.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  // Faces in net order: top, left, front, right, back, bottom.
+  const front = 2;
   return GeneratedQuestion(
     conceptId: 'surface_area_from_net',
     prompt:
@@ -249,6 +300,47 @@ GeneratedQuestion surfaceAreaFromNet(Random rand) {
     explanation: [
       'A cube has 6 faces, each of area $s × $s = ${s * s}.',
       'Total surface area = 6 × ${s * s} = $sa.',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'Each face is a square, $s by $s. What is the area of one face?',
+        answer: '${s * s}',
+        distractors: stepDistractors([4 * s, 2 * s, 6 * s], answer: s * s),
+        diagram: Net3DSpec(
+          edgeLength: s,
+          faceMarks: [
+            for (var i = 0; i < 6; i++) i == front ? asking : DiagramMark.none,
+          ],
+          faceLabels: [for (var i = 0; i < 6; i++) i == front ? '?' : ''],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'How many faces does the net have in all?',
+        answer: '6',
+        entry: StepEntry.keypad,
+        diagram: Net3DSpec(
+          edgeLength: s,
+          faceMarks: [for (var i = 0; i < 6; i++) i == front ? worked : asking],
+          faceLabels: [
+            for (var i = 0; i < 6; i++) i == front ? '${s * s}' : '',
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: '6 faces of ${s * s} each. What is the total surface area?',
+        answer: '$sa',
+        distractors: stepDistractors([
+          s * s * s,
+          4 * s * s,
+          s * s + 6,
+        ], answer: sa),
+        diagram: Net3DSpec(
+          edgeLength: s,
+          faceMarks: const [worked, worked, worked, worked, worked, worked],
+          faceLabels: [for (var i = 0; i < 6; i++) '${s * s}'],
+        ),
+      ),
     ],
   );
 }

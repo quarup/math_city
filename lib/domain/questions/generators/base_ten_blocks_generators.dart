@@ -35,5 +35,35 @@ GeneratedQuestion teenNumbersAsTenPlus(Random rand) {
     explanation: [
       'The rod is the ten; the $ones little cubes are the ones.',
     ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'The tall rod is the ten. How many cubes is it made of?',
+        answer: '10',
+        distractors: stepDistractors([1, total, 9], answer: 10),
+        diagram: BaseTenBlocksSpec(
+          tens: 1,
+          ones: ones,
+          tensMark: DiagramMark.asking,
+          tensLabel: '?',
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'The little cubes are the ones. How many little cubes?',
+        answer: '$ones',
+        distractors: stepDistractors([
+          total,
+          ones + 1,
+          ones - 1,
+        ], answer: ones),
+        diagram: BaseTenBlocksSpec(
+          tens: 1,
+          ones: ones,
+          tensMark: DiagramMark.worked,
+          tensLabel: '10',
+          onesMark: DiagramMark.asking,
+          onesLabel: '?',
+        ),
+      ),
+    ],
   );
 }

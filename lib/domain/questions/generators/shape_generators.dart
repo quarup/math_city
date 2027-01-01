@@ -353,6 +353,40 @@ const List<(int, int, int, int)> _pyth3dTriples = [
 GeneratedQuestion pythagoreanApply3d(Random rand) {
   final t = _pyth3dTriples[rand.nextInt(_pyth3dTriples.length)];
   final (l, w, h, d) = t;
+  // Walk-through: square each edge, add, then find the number whose
+  // square that is. The squares collect in a line under the box.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final sumOfSquares = l * l + w * w + h * h;
+  // The box with the first [done] edges squared; [now] is the edge being
+  // squared (0 length, 1 width, 2 height), if any.
+  Box3DSpec squaring(int done, {int? now}) {
+    DiagramMark edgeMark(int i) => i == now
+        ? asking
+        : i < done
+        ? worked
+        : DiagramMark.none;
+    final edges = [l, w, h];
+    return Box3DSpec(
+      length: l,
+      width: w,
+      height: h,
+      lengthMark: edgeMark(0),
+      widthMark: edgeMark(1),
+      heightMark: edgeMark(2),
+      caption: [
+        for (var i = 0; i < 3; i++) ...[
+          if (i > 0) const WorkLine(' + '),
+          if (i < done)
+            WorkLine('${edges[i] * edges[i]}', mark: worked)
+          else
+            WorkLine('${edges[i]}²', mark: edgeMark(i)),
+        ],
+        if (done == 3 && now == null) const WorkLine(' = ?', mark: asking),
+      ],
+    );
+  }
+
   return GeneratedQuestion(
     conceptId: 'pythagorean_apply_3d',
     prompt:
@@ -369,6 +403,59 @@ GeneratedQuestion pythagoreanApply3d(Random rand) {
     ),
     explanation: [
       'Use the 3D Pythagorean theorem: diagonal = √($l² + $w² + $h²) = $d.',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Square each edge. Start with the length: what is $l × $l?',
+        answer: '${l * l}',
+        distractors: stepDistractors([2 * l, l + 2], answer: l * l),
+        diagram: squaring(0, now: 0),
+      ),
+      WalkthroughStep(
+        prompt: 'Now the width. What is $w × $w?',
+        answer: '${w * w}',
+        distractors: stepDistractors([2 * w, w + 2], answer: w * w),
+        diagram: squaring(1, now: 1),
+      ),
+      WalkthroughStep(
+        prompt: 'Now the height. What is $h × $h?',
+        answer: '${h * h}',
+        distractors: stepDistractors([2 * h, h + 2], answer: h * h),
+        diagram: squaring(2, now: 2),
+      ),
+      WalkthroughStep(
+        prompt: 'Add the three squares. What do they make?',
+        answer: '$sumOfSquares',
+        distractors: stepDistractors([
+          l * l + w * w,
+          l + w + h,
+          sumOfSquares + 10,
+        ], answer: sumOfSquares),
+        diagram: squaring(3),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The diagonal times itself is $sumOfSquares. '
+            'How long is the diagonal?',
+        answer: '$d',
+        distractors: stepDistractors([d - 1, d + 1, l + w + h], answer: d),
+        diagram: Box3DSpec(
+          length: l,
+          width: w,
+          height: h,
+          lengthMark: worked,
+          widthMark: worked,
+          heightMark: worked,
+          diagonalMark: asking,
+          diagonalLabel: '?',
+          caption: [
+            WorkLine(
+              '${l * l} + ${w * w} + ${h * h} = $sumOfSquares',
+              mark: worked,
+            ),
+          ],
+        ),
+      ),
     ],
   );
 }

@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [BaseTenBlocksSpec] as a row of Diene's-style base-ten
 /// blocks: hundreds-flats on the left, tens-rods in the middle,
 /// ones-cubes on the right. Each block is drawn outline-only with a
 /// light fill and an internal grid so the kid sees 1/10/100 scale.
+///
+/// In a walk-through step each kind of block takes its mark's color
+/// (orange while asked about, green once counted) and its label is
+/// written under the group.
 class BaseTenBlocks extends StatelessWidget {
   const BaseTenBlocks({required this.spec, this.cellSize = 13, super.key});
 
@@ -16,6 +21,94 @@ class BaseTenBlocks extends StatelessWidget {
     final theme = Theme.of(context);
     final edge = theme.colorScheme.onSurface;
     final fill = theme.colorScheme.primary.withValues(alpha: 0.45);
+    final inWalkthrough =
+        spec.hundredsMark != DiagramMark.none ||
+        spec.tensMark != DiagramMark.none ||
+        spec.onesMark != DiagramMark.none;
+    if (inWalkthrough) {
+      // One group per kind of block, each with a label row under it (kept
+      // even when blank, so the groups stay lined up).
+      Widget group(
+        int count,
+        DiagramMark mark,
+        String? label,
+        Widget Function(Color edge, Color fill) block,
+      ) {
+        final groupEdge = markStroke(mark) ?? edge;
+        final groupFill = switch (mark) {
+          DiagramMark.none => fill,
+          DiagramMark.asking => kStepAskingSoft,
+          DiagramMark.worked => kStepWorkedSoft,
+        };
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < count; i++) block(groupEdge, groupFill),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label ?? '',
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: markInk(mark),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        );
+      }
+
+      final thick = cellSize >= 10 ? 2.0 : 1.0;
+      return Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.end,
+        spacing: 16,
+        runSpacing: 8,
+        children: [
+          if (spec.hundreds > 0)
+            group(
+              spec.hundreds,
+              spec.hundredsMark,
+              spec.hundredsLabel,
+              (e, f) => _Flat(
+                cellSize: cellSize,
+                edge: e,
+                fill: f,
+                strokeWidth: spec.hundredsMark == DiagramMark.none ? 1 : thick,
+              ),
+            ),
+          if (spec.tens > 0)
+            group(
+              spec.tens,
+              spec.tensMark,
+              spec.tensLabel,
+              (e, f) => _Rod(
+                cellSize: cellSize,
+                edge: e,
+                fill: f,
+                strokeWidth: spec.tensMark == DiagramMark.none ? 1 : thick,
+              ),
+            ),
+          if (spec.ones > 0)
+            group(
+              spec.ones,
+              spec.onesMark,
+              spec.onesLabel,
+              (e, f) => _Unit(
+                cellSize: cellSize,
+                edge: e,
+                fill: f,
+                strokeWidth: spec.onesMark == DiagramMark.none ? 1 : thick,
+              ),
+            ),
+        ],
+      );
+    }
     final children = <Widget>[
       for (var i = 0; i < spec.hundreds; i++)
         _Flat(cellSize: cellSize, edge: edge, fill: fill),
@@ -35,11 +128,17 @@ class BaseTenBlocks extends StatelessWidget {
 }
 
 class _Flat extends StatelessWidget {
-  const _Flat({required this.cellSize, required this.edge, required this.fill});
+  const _Flat({
+    required this.cellSize,
+    required this.edge,
+    required this.fill,
+    this.strokeWidth = 1,
+  });
 
   final double cellSize;
   final Color edge;
   final Color fill;
+  final double strokeWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +152,7 @@ class _Flat extends StatelessWidget {
           cellSize: cellSize,
           edge: edge,
           fill: fill,
+          strokeWidth: strokeWidth,
         ),
       ),
     );
@@ -60,11 +160,17 @@ class _Flat extends StatelessWidget {
 }
 
 class _Rod extends StatelessWidget {
-  const _Rod({required this.cellSize, required this.edge, required this.fill});
+  const _Rod({
+    required this.cellSize,
+    required this.edge,
+    required this.fill,
+    this.strokeWidth = 1,
+  });
 
   final double cellSize;
   final Color edge;
   final Color fill;
+  final double strokeWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +184,7 @@ class _Rod extends StatelessWidget {
           cellSize: cellSize,
           edge: edge,
           fill: fill,
+          strokeWidth: strokeWidth,
         ),
       ),
     );
@@ -85,11 +192,17 @@ class _Rod extends StatelessWidget {
 }
 
 class _Unit extends StatelessWidget {
-  const _Unit({required this.cellSize, required this.edge, required this.fill});
+  const _Unit({
+    required this.cellSize,
+    required this.edge,
+    required this.fill,
+    this.strokeWidth = 1,
+  });
 
   final double cellSize;
   final Color edge;
   final Color fill;
+  final double strokeWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -103,6 +216,7 @@ class _Unit extends StatelessWidget {
           cellSize: cellSize,
           edge: edge,
           fill: fill,
+          strokeWidth: strokeWidth,
         ),
       ),
     );
@@ -116,6 +230,7 @@ class _GridPainter extends CustomPainter {
     required this.cellSize,
     required this.edge,
     required this.fill,
+    this.strokeWidth = 1,
   });
 
   final int cols;
@@ -123,13 +238,14 @@ class _GridPainter extends CustomPainter {
   final double cellSize;
   final Color edge;
   final Color fill;
+  final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
     final fillPaint = Paint()..color = fill;
     final strokePaint = Paint()
       ..color = edge
-      ..strokeWidth = 1
+      ..strokeWidth = strokeWidth
       ..style = PaintingStyle.stroke;
     final rect = Rect.fromLTWH(0, 0, size.width, size.height);
     canvas
@@ -155,5 +271,6 @@ class _GridPainter extends CustomPainter {
       old.rows != rows ||
       old.cellSize != cellSize ||
       old.edge != edge ||
-      old.fill != fill;
+      old.fill != fill ||
+      old.strokeWidth != strokeWidth;
 }
