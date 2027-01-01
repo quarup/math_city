@@ -1,3 +1,4 @@
+import 'package:math_city/domain/concepts/concept_registry.dart';
 import 'package:math_city/domain/questions/answer_check.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
@@ -145,6 +146,10 @@ List<String> walkthroughDefects(GeneratedQuestion q) {
       out.add('$at: prompt is ${s.prompt.length} chars: "${s.prompt}"');
     }
     if (s.answer.trim().isEmpty) out.add('$at: empty answer');
+    final practices = s.practices;
+    if (practices != null && findConceptById(practices) == null) {
+      out.add('$at: practices "$practices", which is not a concept');
+    }
     final board = s.diagram;
     if (board is WorkBoardSpec) {
       // Showing the same sum twice makes the kid look back and forth: the
