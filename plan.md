@@ -752,6 +752,28 @@ Each phase ends with something demonstrable. We do **not** start a phase until t
 - **Block length.** A walk-through takes the slot of the question it rescues; a block stays the same number of problems.
 - **Fallbacks.** Concepts without `steps` keep today's red screen, so this rolls out concept by concept. Recall facts (7 × 8) need a strategy hint plus repetition, not steps. Dataset questions have no parameters and keep the static explanation.
 
+**Inventory (2027-01-01).** One sample question and its explanation were dumped for every concept (354 have generators; 6 do not) and sorted by rule into the families below. The counts are approximate: the sort was by ID and diagram type, not by hand, and some concepts sit on a border. 113 of the 354 have a one-line explanation that only restates the answer (`6 × 7 = 42`, `555 + 89 = 644`), so for those the steps must be written from nothing.
+
+| Family | About | Examples | How a walk-through would work | Fit |
+|---|---|---|---|---|
+| **Chain of small sums** | 100 | fraction operations, percent, rates, area and volume formulas, solving equations, mean and median, integer arithmetic | Each explanation line becomes a short question; the last one gives the answer. The slope pilot's shape without the graph | Good. Explanations already have 2–5 lines. Steps whose answer is an expression (`7(7 + 8)`, `y = 9x`) have to be multiple choice |
+| **Read the picture** | 95 | fraction bars, number lines, clocks, rulers, bar and dot plots, the coordinate plane, angles, tables | Steps point at parts of the diagram (highlight, count, read off) and what the kid finds stays on it. The fraction and slope pilots | Good, but the cost is in the widgets: each of the 32 diagram widgets needs highlight states |
+| **Written working** | 20 | column addition and subtraction, long multiplication, long division, decimal arithmetic | The kid writes on the working itself, column by column. The regrouping pilot | Good for addition and subtraction. Long multiplication and long division need much bigger in-place layouts; they overlap with the scratch pad |
+| **Word problems** | 25 | one- and two-step story problems across all categories | First step picks out the numbers or the operation ("what do you do with 17 and 14?"), then the sum | Unknown. The hard part is reading, which a step may not reach |
+| **Compare and place value** | 20 | comparing numbers, fractions and decimals; rounding; which digit is in the tens place | One or two steps on a place-value chart or lined-up digits | Probably good; nothing piloted |
+| **Recall** | 40 | addition and subtraction facts, times tables, counting on, skip counting | There are no steps: the answer is known or it isn't. Needs a picture or a strategy instead (an array for 6 × 7, hops on a number line, a ten-frame), then repetition | Poor fit for steps. Needs its own design |
+| **Names and rules** | 50 | naming shapes, angle types, even or odd, prime or composite, "is this a function?", vocabulary | Nothing to compute. At best one step that checks the defining feature ("how many sides?") before the name | Poor fit. A miss here is a missing fact; may be better served by showing the rule once and asking again with another example |
+
+So steps fit well for roughly 215 concepts (the first three families), are unproven for about 45, and are the wrong tool for about 90.
+
+**Other things the inventory turned up:**
+- The app's `slope_from_two_points` gives the points in the prompt text, allows negative slopes and takes a text answer; the pilot reads positive slopes off a graph. The real steps must handle negatives.
+- Many diagram concepts already share a widget (`CoordinatePlaneSpec` serves about 18), so highlight work on one widget pays off across its concepts.
+
+**Open to revision.** These decisions were made from three pilots and no child has tried them. Treat every rule above as a first guess; expect to change some once kids play, and once the poor-fit families get designs of their own. In particular: "one mechanism" is already not true (recall and names need something else), the trigger thresholds and the streak rule are untested, and the automatic walk-through for a brand new concept may be too much for concepts a kid finds easy.
+
+**Suggested order.** (1) Kids try the prototype. (2) Build the engine in the app for the three pilots. (3) Roll out by family, starting with *chain of small sums* (most concepts, least new UI), then *read the picture* one widget at a time. (4) Design recall and names separately before touching them.
+
 **Prototype.** [Walk-through pilots](https://claude.ai/artifact/LUmctKfctYZNmTr7svb7fz): a web page with the three pilot concepts, a switch for the kid's history with the concept, and a log naming the rule behind each thing that happens. It is a throwaway for trying the flow; none of it is app code.
 
 **Tasks:**
@@ -765,7 +787,9 @@ Each phase ends with something demonstrable. We do **not** start a phase until t
 - [ ] Note: the app's `fraction_a_over_b` prints the denominator and asks only for the numerator; the pilot asks for the whole fraction, so the generator changes with it
 - [ ] `/ux-sweep` and the debug harness learn to play a walk-through (keep the `DebugHarness.instance.attach*` calls)
 - [ ] Update prd.md (*Wrong answer* and *Answer streak multiplier* describe the old behavior) when the app behavior changes
-- [ ] Roll out to further concepts, procedures first
+- [x] Inventory of all concepts by walk-through family (above)
+- [ ] Roll out by family in the *Suggested order*
+- [ ] Separate designs for the *recall* and *names and rules* families
 - [ ] **Exit criteria:** the three pilot concepts walk a kid through in the app on a real device, and a kid who misses one solves the next without help more often than with the red screen
 
 ---
