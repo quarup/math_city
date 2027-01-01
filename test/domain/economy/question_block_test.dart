@@ -3,6 +3,7 @@ import 'package:math_city/domain/concepts/concept_registry.dart';
 import 'package:math_city/domain/concepts/dag_engine.dart';
 import 'package:math_city/domain/economy/question_block.dart';
 import 'package:math_city/domain/proficiency/proficiency_band.dart';
+import 'package:math_city/domain/questions/fact_concepts.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
 void main() {
@@ -144,6 +145,28 @@ void main() {
       expect(b.size, 1);
       expect(b.isComplete, isTrue);
       expect(b.isOver, isTrue);
+    });
+
+    test('a missed fact comes back as the last question', () {
+      final b = block(3);
+      final missed = q('6 × 7 = ?', '42');
+      expect(b.takeRepeat(), isNull, reason: 'nothing missed yet');
+      b
+        ..repeatLater(missed)
+        ..repeatLater(q('6 × 8 = ?', '48')) // only the first is kept
+        ..record(right);
+      expect(b.takeRepeat(), isNull, reason: 'two questions still to go');
+      b.record(right);
+      expect(b.takeRepeat(), same(missed));
+      expect(b.takeRepeat(), isNull, reason: 'taken once');
+    });
+
+    test('the fact lists only name concepts the catalog knows', () {
+      for (final id in [...recallConcepts, ...nameConcepts]) {
+        expect(findConceptById(id), isNotNull, reason: id);
+        expect(comesBackAfterMiss(id), isTrue);
+      }
+      expect(comesBackAfterMiss('slope_from_two_points'), isFalse);
     });
   });
 }

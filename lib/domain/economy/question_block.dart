@@ -184,6 +184,23 @@ class QuestionBlock {
     return null;
   }
 
+  GeneratedQuestion? _toRepeat;
+
+  /// A missed fact ([q]) should be met again: it becomes the block's last
+  /// question in place of a fresh one, so the block keeps its length
+  /// (plan.md Phase 15). Only the first miss of a block is kept; a miss on
+  /// the last question has nowhere to come back to.
+  void repeatLater(GeneratedQuestion q) => _toRepeat ??= q;
+
+  /// The question to repeat, if the one about to be drawn is the block's
+  /// last; cleared once taken.
+  GeneratedQuestion? takeRepeat() {
+    if (remaining != 1) return null;
+    final q = _toRepeat;
+    _toRepeat = null;
+    return q;
+  }
+
   /// Shortens the block to the questions already answered, so it reads as
   /// complete (the recap's "all right" compares against [size]).
   void endEarly() {

@@ -9,6 +9,7 @@ import 'package:math_city/domain/economy/question_block.dart';
 import 'package:math_city/domain/proficiency/proficiency_band.dart';
 import 'package:math_city/domain/questions/answer_check.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/fact_concepts.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/scratch_pad.dart';
 import 'package:math_city/domain/questions/spoken_text.dart';
@@ -121,6 +122,9 @@ enum DebugTrack {
 /// Only called mid-block, so the question source has already loaded.
 GeneratedQuestion? drawNextQuestion(WidgetRef ref, QuestionBlock block) {
   final source = ref.read(questionSourceProvider).requireValue;
+  // A missed fact comes back as the block's last question.
+  final again = block.takeRepeat();
+  if (again != null) return again;
   final q = block.drawUnique(() => source.generate(block.conceptId));
   if (q == null) block.endEarly();
   return q;
@@ -358,6 +362,12 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
     final outcome = checkAnswer(question, answer);
     final isCorrect = outcome != AnswerOutcome.wrong;
     if (isCorrect) return _closeProblem(answer, outcome);
+
+    // A fact that was missed is met again before the block ends.
+    if (_phase == ProblemPhase.attempt &&
+        comesBackAfterMiss(widget.conceptId)) {
+      widget.block?.repeatLater(question);
+    }
 
     // A miss. Debug mode without a track keeps the single-question flow the
     // harness expects (straight to the red screen).
