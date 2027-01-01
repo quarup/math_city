@@ -126,12 +126,18 @@ List<WalkthroughStep>? columnSubtractionSteps(List<int> operands) {
     final bottom = _digitAt(b, p);
     final had = top[p];
     final name = _placeNames[p];
-    final buf = StringBuffer(
-      p == 0 ? 'Subtract the $name.' : 'Now subtract the $name.',
-    );
+    final borrows = had < bottom;
+    final buf = StringBuffer();
+    if (borrows) {
+      // The regrouping is the step; the column is lit on the picture.
+    } else if (p >= _digitCount(b)) {
+      buf.write('Now the $name. There is nothing to subtract.');
+    } else {
+      buf.write(p == 0 ? 'Subtract the $name.' : 'Now subtract the $name.');
+    }
     final cells = <ColumnCell>[];
     final answer = StringBuffer();
-    if (had < bottom) {
+    if (borrows) {
       // Take 1 from the nearest column that has something to give.
       var from = p + 1;
       while (top[from] == 0) {
@@ -153,9 +159,11 @@ List<WalkthroughStep>? columnSubtractionSteps(List<int> operands) {
       }
       regrouped[p] = top[p];
       buf.write(
-        ' $had is less than $bottom: take 1 from the '
-        '${_countOf(lender, p + 1)}.',
+        '$had is less than $bottom. Take 1 from the '
+        '${_countOf(lender, p + 1)} to make ${top[p]}, then subtract.',
       );
+    } else if (p >= _digitCount(b)) {
+      // Whatever is on top comes straight down.
     } else if (regrouped.containsKey(p)) {
       buf.write(' Use the $had on top.');
     }
@@ -272,10 +280,16 @@ List<WalkthroughStep>? _multiplyByRows(int a, int b) {
       if (_digitAt(b, j) != 0) j,
   ];
   final addStep = rows.length > 1 ? 1 : 0;
-  final splitCount = rows.fold<int>(0, (n, j) => n + (j == 0 ? 1 : 2));
-  // Two steps for a row with zeros while they fit; one if they do not.
-  final split = splitCount + addStep <= kMaxWalkthroughSteps;
-  if (!split && rows.length + addStep > kMaxWalkthroughSteps) return null;
+  // Times 1 is not worth a step of its own (unless it is the only row).
+  bool timesOne(int j) => _digitAt(b, j) == 1 && rows.length > 1;
+  // Two steps for a row with zeros (the digit alone, then with its zeros)
+  // while they fit; one if they do not.
+  final splitCount = rows.fold<int>(
+    0,
+    (n, j) => n + (j == 0 || timesOne(j) ? 1 : 2),
+  );
+  final allSplit = splitCount + addStep <= kMaxWalkthroughSteps;
+  if (!allSplit && rows.length + addStep > kMaxWalkthroughSteps) return null;
 
   final total = a * b;
   final width = _digitCount(total);
@@ -308,6 +322,7 @@ List<WalkthroughStep>? _multiplyByRows(int a, int b) {
     final worth = m * _pow10(j);
     final shifted = a * worth;
     final lead = steps.isEmpty ? 'Start with the' : 'Now the';
+    final split = allSplit && !timesOne(j);
     final digitStep = WalkthroughStep(
       prompt: '$lead ${_placeNames[j]} digit, $m. What is $a × $m?',
       answer: '$part',
@@ -324,7 +339,8 @@ List<WalkthroughStep>? _multiplyByRows(int a, int b) {
     final zerosStep = WalkthroughStep(
       prompt: split
           ? 'That $m is worth $worth. What is $a × $worth?'
-          : '$lead ${_placeNames[j]} digit, $m, is worth $worth. '
+          : '${steps.isEmpty ? 'The' : 'Now the'} ${_placeNames[j]} digit, '
+                '$m, is worth $worth. '
                 'What is $a × $worth?',
       answer: '$shifted',
       distractors: stepDistractors([
