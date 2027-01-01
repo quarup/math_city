@@ -106,6 +106,41 @@ GeneratedQuestion measureToHalfCm(Random rand) {
       'The bar stops halfway from $whole to $next → $correct cm.',
     ],
     answerFormat: AnswerFormat.mixedNumber,
+    steps: [
+      WalkthroughStep(
+        prompt: 'Which number did the end of the bar pass last?',
+        answer: '$whole',
+        distractors: stepDistractors([next, rawLength], answer: whole),
+        diagram: RulerSpec(
+          totalLength: totalLength,
+          markedLength: rawLength,
+          unitLabel: 'cm',
+          subdivisions: sub,
+          marks: [RulerMark(position: rawLength)],
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The bar ends on the small tick halfway from $whole to $next. '
+            'How many cm long is it?',
+        answer: correct,
+        distractors: ['$whole', '$next', '$rawLength'],
+        // Choices even in a typing block: the slips (dropping the half,
+        // reading the next whole tick) are the point of this step.
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.mixedNumber,
+        diagram: RulerSpec(
+          totalLength: totalLength,
+          markedLength: rawLength,
+          unitLabel: 'cm',
+          subdivisions: sub,
+          marks: [
+            RulerMark(position: whole * sub, mark: DiagramMark.worked),
+            RulerMark(position: rawLength),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
