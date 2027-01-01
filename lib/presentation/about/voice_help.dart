@@ -67,11 +67,13 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
     // Each step: the sentence (odd parts are the words to look for on
     // screen) and a drawing of what that part of Settings looks like.
     // Drawn here, not screenshots: Apple's screens are Apple's, and a
-    // drawing follows the menu's name on this version of iOS.
+    // drawing follows the menu's name on this version of iOS and the
+    // device's light or dark look. Each tap lands on a new screen, so
+    // each tapped row is its own card with an arrow to the next.
     final steps = <(List<String>, Widget)>[
       (
         ['Open the ', 'Settings', ' app.'],
-        const _SettingsRows([
+        const _Screens([
           _SettingsRow(
             'Settings',
             icon: Icons.settings,
@@ -82,33 +84,37 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
       ),
       (
         ['Tap ', 'Accessibility', ', then ', speech, ', then ', 'Voices', '.'],
-        _SettingsRows([
+        _Screens([
           const _SettingsRow(
             'Accessibility',
             icon: Icons.accessibility_new_rounded,
             iconColor: Color(0xFF0A7AFF),
           ),
-          _SettingsRow(speech),
+          _SettingsRow(
+            speech,
+            icon: Icons.speaker_notes_rounded,
+            iconColor: const Color(0xFF3A3A3C),
+          ),
           const _SettingsRow('Voices'),
         ]),
       ),
       (
         ['Tap ', 'English', ', then ', 'Voice', '.'],
-        const _SettingsRows([_SettingsRow('English'), _SettingsRow('Voice')]),
+        const _Screens([_SettingsRow('English'), _SettingsRow('Voice')]),
       ),
       (
-        ['Type ', 'Ava', ' in the search bar at the top.'],
+        ['Type ', 'Ava', ' in the ', 'Search', ' box at the top.'],
         const _SearchBar('Ava'),
       ),
       (
-        ['Tap the download button for ', 'Ava (Premium)', '.'],
-        const _SettingsRows([
-          _SettingsRow('Ava', download: true, chevron: false),
-          _SettingsRow('Ava (Enhanced)', download: true, chevron: false),
+        ['Tap the download button next to ', 'Ava (Premium)', '.'],
+        const _VoiceList('English (United States)', [
+          _SettingsRow('Ava', size: '10.4 MB', voice: true),
+          _SettingsRow('Ava (Enhanced)', size: '240.7 MB', voice: true),
           _SettingsRow(
             'Ava (Premium)',
-            download: true,
-            chevron: false,
+            size: '280.2 MB',
+            voice: true,
             marked: true,
           ),
         ]),
@@ -209,7 +215,7 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
                   ),
                   TextSpan(
                     text:
-                        'Use Wi-Fi for the download. After that it works '
+                        'About 280 MB, so use Wi-Fi. After that it works '
                         'offline. Any Enhanced or Premium English voice '
                         'works: Math City uses the best one by itself.',
                   ),
@@ -234,29 +240,122 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
   }
 }
 
-/// A drawing of a few rows of the Settings app: white, rounded, a
-/// hairline between rows.
-class _SettingsRows extends StatelessWidget {
-  const _SettingsRows(this.rows);
+/// The Settings app's colors, light or dark to match the device, so
+/// the drawings look like what the parent will see.
+enum _SettingsLook {
+  light(
+    card: Colors.white,
+    line: Color(0xFFD9DBE0),
+    ink: Color(0xFF1C1C1E),
+    muted: Color(0xFF8A8A8E),
+    field: Color(0xFFE3E4E8),
+  ),
+  dark(
+    card: Color(0xFF2C2C2E),
+    line: Color(0xFF48484A),
+    ink: Colors.white,
+    muted: Color(0xFFAEAEB2),
+    field: Color(0xFF3A3A3C),
+  )
+  ;
+
+  const _SettingsLook({
+    required this.card,
+    required this.line,
+    required this.ink,
+    required this.muted,
+    required this.field,
+  });
+
+  factory _SettingsLook.of(BuildContext context) =>
+      MediaQuery.platformBrightnessOf(context) == Brightness.dark
+      ? dark
+      : light;
+
+  static const blue = Color(0xFF0A84FF);
+
+  final Color card;
+  final Color line;
+  final Color ink;
+  final Color muted;
+  final Color field;
+
+  BoxDecoration get box => BoxDecoration(
+    color: card,
+    borderRadius: BorderRadius.circular(12),
+    border: Border.all(color: line),
+  );
+}
+
+const _pictureWidth = BoxConstraints(maxWidth: 300);
+
+/// One row from each of several Settings screens, in the order they are
+/// tapped: each is its own card, with an arrow down to the next, because
+/// each tap opens a new screen.
+class _Screens extends StatelessWidget {
+  const _Screens(this.rows);
 
   final List<_SettingsRow> rows;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 300),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFD9DBE0)),
-      ),
+    final look = _SettingsLook.of(context);
+    return ConstrainedBox(
+      constraints: _pictureWidth,
       child: Column(
         children: [
           for (final (i, row) in rows.indexed) ...[
             if (i > 0)
-              const Divider(height: 1, indent: 12, color: Color(0xFFE3E4E8)),
-            row,
+              Icon(
+                Icons.arrow_downward_rounded,
+                size: 18,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            DecoratedBox(decoration: look.box, child: row),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// One screen's list of voices under its region heading.
+class _VoiceList extends StatelessWidget {
+  const _VoiceList(this.heading, this.rows);
+
+  final String heading;
+  final List<_SettingsRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final look = _SettingsLook.of(context);
+    return ConstrainedBox(
+      constraints: _pictureWidth,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 12, bottom: 4),
+            child: Text(
+              heading,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          DecoratedBox(
+            decoration: look.box,
+            child: Column(
+              children: [
+                for (final (i, row) in rows.indexed) ...[
+                  if (i > 0) Divider(height: 1, indent: 44, color: look.line),
+                  row,
+                ],
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -268,28 +367,32 @@ class _SettingsRow extends StatelessWidget {
     this.label, {
     this.icon,
     this.iconColor,
+    this.size,
     this.chevron = true,
-    this.download = false,
+    this.voice = false,
     this.marked = false,
   });
 
   final String label;
   final IconData? icon;
   final Color? iconColor;
+
+  /// A voice's download size, shown small under its name.
+  final String? size;
   final bool chevron;
 
-  /// Ends in the cloud-with-arrow download button.
-  final bool download;
+  /// A row of the voice list: a round play button in front, the
+  /// cloud-with-arrow download button at the end, no chevron.
+  final bool voice;
 
-  /// The row to tap: ringed, and its download button filled in.
+  /// The row to tap: ringed in orange.
   final bool marked;
 
   @override
   Widget build(BuildContext context) {
-    const systemBlue = Color(0xFF0A7AFF);
-    const ink = Color(0xFF1C1C1E);
+    final look = _SettingsLook.of(context);
     return Container(
-      height: 36,
+      height: voice ? 46 : 38,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: marked
           ? BoxDecoration(
@@ -302,49 +405,69 @@ class _SettingsRow extends StatelessWidget {
           : null,
       child: Row(
         children: [
+          if (voice) ...[
+            const Icon(
+              Icons.play_circle_outline_rounded,
+              size: 22,
+              color: _SettingsLook.blue,
+            ),
+            const SizedBox(width: 10),
+          ],
           if (icon != null) ...[
             Container(
-              width: 22,
-              height: 22,
+              width: 24,
+              height: 24,
               decoration: BoxDecoration(
                 color: iconColor,
                 borderRadius: BorderRadius.circular(6),
               ),
-              child: Icon(icon, size: 16, color: Colors.white),
+              child: Icon(icon, size: 17, color: Colors.white),
             ),
             const SizedBox(width: 10),
           ],
           Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14,
-                color: ink,
-                fontWeight: marked ? FontWeight.w700 : FontWeight.w400,
-              ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.15,
+                    color: look.ink,
+                    fontWeight: marked ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+                if (size != null)
+                  Text(
+                    size!,
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.15,
+                      color: look.muted,
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (download)
+          if (voice)
             const Icon(
               Icons.cloud_download_outlined,
-              size: 20,
-              color: systemBlue,
-            ),
-          if (chevron)
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: Color(0xFFB4B6BD),
-            ),
+              size: 21,
+              color: _SettingsLook.blue,
+            )
+          else if (chevron)
+            Icon(Icons.chevron_right_rounded, size: 20, color: look.muted),
         ],
       ),
     );
   }
 }
 
-/// A drawing of the search bar with [typed] in it.
+/// A drawing of the Search box with [typed] in it.
 class _SearchBar extends StatelessWidget {
   const _SearchBar(this.typed);
 
@@ -352,22 +475,23 @@ class _SearchBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final look = _SettingsLook.of(context);
     return Container(
-      height: 34,
-      constraints: const BoxConstraints(maxWidth: 300),
+      height: 36,
+      constraints: _pictureWidth,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFE3E4E8),
-        borderRadius: BorderRadius.circular(17),
+        color: look.field,
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
-          const Icon(Icons.search_rounded, size: 18, color: Color(0xFF6E7076)),
+          Icon(Icons.search_rounded, size: 19, color: look.muted),
           const SizedBox(width: 6),
-          Text(
-            typed,
-            style: const TextStyle(fontSize: 14, color: Color(0xFF1C1C1E)),
+          Expanded(
+            child: Text(typed, style: TextStyle(fontSize: 14, color: look.ink)),
           ),
+          Icon(Icons.cancel_rounded, size: 17, color: look.muted),
         ],
       ),
     );

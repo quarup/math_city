@@ -87,7 +87,7 @@ void main() {
       await tester.tap(find.text('Get a better voice'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('search bar'), findsOneWidget);
+      expect(find.textContaining('box at the top'), findsOneWidget);
       expect(find.textContaining("iPhone's own voice"), findsOneWidget);
       await tester.tap(find.text('Hear the voice you have now'));
       expect(tts.spoken, hasLength(1));
@@ -95,7 +95,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Got it'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('search bar'), findsNothing);
+      expect(find.textContaining('box at the top'), findsNothing);
     });
 
     testWidgets('the steps sheet fits a phone on its side', (tester) async {
@@ -140,7 +140,7 @@ void main() {
 
       await tester.tap(find.text('Show me how'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('search bar'), findsOneWidget);
+      expect(find.textContaining('box at the top'), findsOneWidget);
       await tester.ensureVisible(find.text('Got it'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Got it'));
