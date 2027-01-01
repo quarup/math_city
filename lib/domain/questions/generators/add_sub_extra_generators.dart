@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
 /// Additional K-G2 addition/subtraction generators that round out the
@@ -109,7 +110,81 @@ GeneratedQuestion compare2digit(Random rand) {
       'The ${isGreater ? "greater" : "smaller"} one is $correct.',
     ],
     multipleChoiceOnly: true,
+    steps: _compare2digitSteps(a, b, isGreater: isGreater),
   );
+}
+
+/// Walk-through for [compare2digit]: tens first, then ones on a tie.
+List<WalkthroughStep> _compare2digitSteps(
+  int a,
+  int b, {
+  required bool isGreater,
+}) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final word = isGreater ? 'greater' : 'smaller';
+  final correct = isGreater ? max(a, b) : min(a, b);
+  final wrong = isGreater ? min(a, b) : max(a, b);
+  final ta = a ~/ 10;
+  final tb = b ~/ 10;
+  WalkthroughStep digit(String prompt, int answer, List<WorkLine> lines) =>
+      WalkthroughStep(
+        prompt: prompt,
+        answer: '$answer',
+        entry: StepEntry.keypad,
+        diagram: WorkBoardSpec(lines: lines),
+        practices: 'place_value_2digit',
+      );
+  WalkthroughStep verdict(String prompt, List<WorkLine> lines) =>
+      WalkthroughStep(
+        prompt: prompt,
+        answer: '$correct',
+        distractors: ['$wrong'],
+        entry: StepEntry.choices,
+        diagram: WorkBoardSpec(lines: lines),
+      );
+
+  if (ta != tb) {
+    final doneA = WorkLine('$a: $ta tens', mark: worked);
+    return [
+      digit('How many tens are in $a?', ta, [
+        WorkLine('$a: ? tens', mark: asking),
+        WorkLine('$b'),
+      ]),
+      digit('How many tens are in $b?', tb, [
+        doneA,
+        WorkLine('$b: ? tens', mark: asking),
+      ]),
+      verdict('Look at the tens. Which number is $word?', [
+        doneA,
+        WorkLine('$b: $tb tens', mark: worked),
+      ]),
+    ];
+  }
+
+  final doneA = WorkLine('$a: $ta tens, ${a % 10} ones', mark: worked);
+  return [
+    WalkthroughStep(
+      prompt: 'Compare the tens first. What do you see?',
+      answer: 'same tens',
+      distractors: ['$a has more tens', '$b has more tens'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [WorkLine('$a'), WorkLine('$b')]),
+    ),
+    digit('The tens match. How many ones are in $a?', a % 10, [
+      WorkLine('$a: $ta tens, ? ones', mark: asking),
+      WorkLine('$b: $tb tens'),
+    ]),
+    digit('How many ones are in $b?', b % 10, [
+      doneA,
+      WorkLine('$b: $tb tens, ? ones', mark: asking),
+    ]),
+    verdict('The ones decide. Which number is $word?', [
+      doneA,
+      WorkLine('$b: $tb tens, ${b % 10} ones', mark: worked),
+    ]),
+  ];
 }
 
 /// Place-value comparison hint for two distinct 2-digit numbers.
@@ -174,7 +249,42 @@ GeneratedQuestion add3AddendsWithin20(Random rand) {
       'Add two first: $a + $b = ${a + b}.',
       'Then add the third: ${a + b} + $c = $correct.',
     ],
+    steps: _add3AddendsSteps(a, b, c),
   );
+}
+
+/// Walk-through for [add3AddendsWithin20]: the first two, then the third.
+List<WalkthroughStep> _add3AddendsSteps(int a, int b, int c) {
+  final ab = a + b;
+  final total = ab + c;
+  final problem = WorkLine('$a + $b + $c');
+  return [
+    WalkthroughStep(
+      prompt: 'Start with the first two numbers. What do they make?',
+      answer: '$ab',
+      distractors: stepDistractors([ab + 1, ab - 1, b + c], answer: ab),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$a + $b = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: ab <= 10 ? 'add_within_10' : 'add_within_20',
+    ),
+    WalkthroughStep(
+      prompt: 'Now add the last number. How many in all?',
+      answer: '$total',
+      distractors: stepDistractors([ab, total + 1, total - 1], answer: total),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$a + $b = $ab', mark: DiagramMark.worked),
+          WorkLine('$ab + $c = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: total <= 10 ? 'add_within_10' : 'add_within_20',
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -371,5 +481,72 @@ GeneratedQuestion addSubUnknownPosition(Random rand) {
       '${a + b + 1}',
     ]),
     explanation: ['$a + $b = $r — the missing number is $correct.'],
+    steps: _unknownPositionSteps(
+      problem: prompt,
+      pattern: pattern,
+      a: a,
+      b: b,
+    ),
   );
+}
+
+/// Walk-through for [addSubUnknownPosition]: find the whole, choose how to
+/// get the missing number, then do it.
+List<WalkthroughStep> _unknownPositionSteps({
+  required String problem,
+  required int pattern,
+  required int a,
+  required int b,
+}) {
+  final r = a + b;
+  // Pattern 3 ("? − b = a") is the one where the whole is missing.
+  final wholeMissing = pattern == 3;
+  // The number that is known besides the whole.
+  final part = pattern == 0 || pattern == 3 ? b : a;
+  final missing = wholeMissing ? r : r - part;
+  final sum = wholeMissing ? '$a + $b' : '$r − $part';
+  final whole = wholeMissing ? '?' : '$r';
+  final line = WorkLine(problem);
+  return [
+    WalkthroughStep(
+      prompt: 'Which one is the whole, the amount all together?',
+      answer: whole,
+      distractors: <String>{
+        if (wholeMissing) ...['$b', '$a'] else ...['?', '$part'],
+      }.toList(),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [line]),
+    ),
+    WalkthroughStep(
+      prompt: wholeMissing
+          ? 'The whole is missing. How do you find it from its two parts?'
+          : 'The whole is $r. How do you find the missing part?',
+      answer: sum,
+      distractors: [
+        if (wholeMissing) '${max(a, b)} − ${min(a, b)}' else '$r + $part',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [line]),
+    ),
+    WalkthroughStep(
+      prompt: 'What is the missing number?',
+      answer: '$missing',
+      distractors: stepDistractors([
+        missing + 1,
+        missing - 1,
+        if (wholeMissing) max(a, b) - min(a, b) else r + part,
+      ], answer: missing),
+      diagram: WorkBoardSpec(
+        lines: [
+          line,
+          WorkLine('$sum = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: wholeMissing
+          ? (r <= 10 ? 'add_within_10' : 'add_within_20')
+          : (r <= 10 ? 'sub_within_10' : 'sub_within_20'),
+    ),
+  ];
 }

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/fraction.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
@@ -290,7 +291,106 @@ GeneratedQuestion experimentalProbability(Random rand) {
     answerFormat: AnswerFormat.fraction,
     // Shape `any`: "12 heads out of 20" typed as 12/20 is correct even
     // though the canonical answer is the reduced 3/5.
+    steps: _experimentalSteps(
+      story:
+          '${s.$1} $trials ${s.$2} ${s.$3} $successes times. '
+          'What is the experimental probability of ${s.$4}?',
+      happened: s.$3.replaceFirst('and landed', 'did it land'),
+      outcome: s.$4,
+      trials: trials,
+      successes: successes,
+    ),
   );
+}
+
+/// Walk-through for an experimental probability: all the tries, the ones
+/// that came up, that fraction, then lowest terms when it has any.
+List<WalkthroughStep> _experimentalSteps({
+  required String story,
+  required String happened,
+  required String outcome,
+  required int trials,
+  required int successes,
+}) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final value = Fraction(successes, trials);
+  final reduced = value.reduce();
+  final simplest = reduced.toCanonical();
+  final raw = '$successes/$trials';
+  // Wrong fractions: never one worth the same as the right one.
+  List<String> wrong(List<String> candidates) => <String>{
+    for (final c in candidates)
+      if (!Fraction.tryParse(c)!.equalsByValue(value)) c,
+  }.take(3).toList();
+
+  final tries = WorkLine('tries: $trials', mark: worked);
+  final got = WorkLine('got $outcome: $successes', mark: worked);
+  return [
+    WalkthroughStep(
+      prompt: 'How many tries were there in all?',
+      answer: '$trials',
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['$trials times'],
+        lines: const [WorkLine('tries: ?', mark: asking)],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'How many times $happened?',
+      answer: '$successes',
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['$successes times'],
+        lines: [
+          tries,
+          WorkLine('got $outcome: ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'What fraction of all the tries gave $outcome?',
+      answer: raw,
+      distractors: wrong([
+        '$successes/${trials - successes}',
+        '${trials - successes}/$trials',
+        '$trials/$successes',
+      ]),
+      answerFormat: AnswerFormat.fraction,
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [
+          tries,
+          got,
+          const WorkLine('probability = ?', mark: asking),
+        ],
+      ),
+    ),
+    if (raw != simplest)
+      WalkthroughStep(
+        prompt: 'Now write $raw in lowest terms.',
+        answer: simplest,
+        distractors: wrong([
+          '${trials - successes}/$trials',
+          '$successes/${trials - successes}',
+          '${reduced.numerator + 1}/${reduced.denominator}',
+          '${reduced.numerator}/${reduced.denominator + 1}',
+        ]),
+        answerFormat: AnswerFormat.fraction,
+        diagram: WorkBoardSpec(
+          story: story,
+          lines: [
+            tries,
+            got,
+            WorkLine('probability = $raw', mark: worked),
+            WorkLine('$raw = ?', mark: asking),
+          ],
+        ),
+        practices: 'simplify_fraction',
+      ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -412,7 +512,81 @@ GeneratedQuestion theoreticalVsExperimental(Random rand) {
     answerFormat: AnswerFormat.fraction,
     // Shape `any`: a directly-computed 6/16 must grade the same as the
     // reduced 3/8 — the prompt never asks for simplest form.
+    steps: askTheoretical
+        ? _theoreticalSteps(
+            story: '$preamble $question',
+            den: den,
+            outcome: s.$5,
+            trials: trials,
+            experimental: experimentalStr,
+          )
+        : _experimentalSteps(
+            story: '$preamble $question',
+            happened: s.$4
+                .replaceFirst('landed', 'did it land')
+                .replaceFirst('showed', 'did it show'),
+            outcome: s.$5,
+            trials: trials,
+            successes: observed,
+          ),
   );
+}
+
+/// Walk-through for a theoretical probability: set the tries aside and
+/// count the device's own equal results.
+List<WalkthroughStep> _theoreticalSteps({
+  required String story,
+  required int den,
+  required String outcome,
+  required int trials,
+  required String experimental,
+}) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final (device, piece, one, many) = switch (den) {
+    2 => ('coin', 'coin', 'flip', 'flips'),
+    6 => ('die', '6-sided die', 'roll', 'rolls'),
+    _ => ('spinner', '$den-color spinner', 'spin', 'spins'),
+  };
+  final answer = Fraction(1, den);
+  final results = WorkLine('equal results: $den', mark: worked);
+  return [
+    WalkthroughStep(
+      prompt: 'Theoretical means what should happen. What do you look at?',
+      answer: 'the $device itself',
+      distractors: ['the $trials $many that happened'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(story: story),
+    ),
+    WalkthroughStep(
+      prompt: 'How many different results can one $one give?',
+      answer: '$den',
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: [piece],
+        lines: const [WorkLine('equal results: ?', mark: asking)],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'One of them is $outcome. What is the theoretical probability?',
+      answer: answer.toCanonical(),
+      distractors: <String>{
+        for (final c in [experimental, '1/${den + 1}', '${den - 1}/$den'])
+          if (!Fraction.tryParse(c)!.equalsByValue(answer)) c,
+        '$den/1',
+      }.take(3).toList(),
+      answerFormat: AnswerFormat.fraction,
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [
+          results,
+          const WorkLine('probability = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -459,5 +633,160 @@ GeneratedQuestion sampleSpaceList(Random rand) {
       'Multiply the number of choices at each step.',
       '${pick.$2} × ${pick.$3} = $total.',
     ],
+    steps: _sampleSpaceSteps(
+      story: '${pick.$1}. How many outcomes are possible?',
+      first: pick.$2,
+      second: pick.$3,
+    ),
   );
+}
+
+/// Walk-through for [sampleSpaceList]: the choices at each pick, then every
+/// one paired with every other.
+List<WalkthroughStep> _sampleSpaceSteps({
+  required String story,
+  required int first,
+  required int second,
+}) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final total = first * second;
+
+  WalkthroughStep count(
+    String prompt,
+    int answer, {
+    required String lit,
+    required List<WorkLine> lines,
+  }) => WalkthroughStep(
+    prompt: prompt,
+    answer: '$answer',
+    entry: StepEntry.keypad,
+    diagram: WorkBoardSpec(
+      story: story,
+      storyHighlights: [lit],
+      lines: lines,
+    ),
+  );
+  WalkthroughStep how(String prompt, List<WorkLine> lines) => WalkthroughStep(
+    prompt: prompt,
+    answer: '$first × $second',
+    distractors: ['$first + $second'],
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: WorkBoardSpec(story: story, lines: lines),
+  );
+  WalkthroughStep work(List<WorkLine> lines) => WalkthroughStep(
+    prompt: 'So how many outcomes are possible?',
+    answer: '$total',
+    distractors: stepDistractors([
+      first + second,
+      total + first,
+      total - first,
+    ], answer: total),
+    diagram: WorkBoardSpec(
+      story: story,
+      lines: [
+        ...lines,
+        WorkLine('$first × $second = ?', mark: asking),
+      ],
+    ),
+    practices: 'mult_facts_within_100',
+  );
+
+  // Three coin flips: two flips listed out, then the third doubles them.
+  if (story.startsWith('Flip a coin three times')) {
+    const one = WorkLine('one flip: 2 ways', mark: worked);
+    const two = WorkLine('two flips: 4 ways', mark: worked);
+    return [
+      count(
+        'How many ways can one flip land?',
+        2,
+        lit: 'coin',
+        lines: const [WorkLine('one flip: ? ways', mark: asking)],
+      ),
+      count(
+        'Here is every way two flips can go. How many ways?',
+        4,
+        lit: 'three times',
+        lines: const [
+          one,
+          WorkLine('HH  HT  TH  TT', mark: asking),
+        ],
+      ),
+      how(
+        'The third flip can be H or T after each of the 4. How do you count?',
+        const [one, two],
+      ),
+      work(const [one, two]),
+    ];
+  }
+
+  final (q1, lit1, label1, q2, lit2, label2, pairs) = switch (story) {
+    _ when story.startsWith('Roll two dice') => (
+      'How many numbers can the first die show?',
+      'two dice',
+      'first die',
+      'How many numbers can the second die show?',
+      'two dice',
+      'second die',
+      'Each first number can go with each second number.',
+    ),
+    _ when story.startsWith('Spin') => (
+      'How many places can the first spin land?',
+      '4-section spinner',
+      'first spin',
+      'How many places can the second spin land?',
+      'twice',
+      'second spin',
+      'Each first spin can go with each second spin.',
+    ),
+    _ when story.contains('hats') => (
+      'How many hats can you pick from?',
+      '5 hats',
+      'hats',
+      'How many jackets can you pick from?',
+      '3 jackets',
+      'jackets',
+      'Each hat can go with each jacket.',
+    ),
+    _ when story.contains('shirts') => (
+      'How many shirts can you pick from?',
+      '4 shirts',
+      'shirts',
+      'How many pairs of pants can you pick from?',
+      '6 pairs of pants',
+      'pants',
+      'Each shirt can go with each pair of pants.',
+    ),
+    _ => (
+      'How many ways can the coin land?',
+      'coin',
+      'coin',
+      'How many numbers can the die show?',
+      'die',
+      'die',
+      'Each side of the coin can go with each number.',
+    ),
+  };
+  final done1 = WorkLine('$label1: $first', mark: worked);
+  final done2 = WorkLine('$label2: $second', mark: worked);
+  return [
+    count(
+      q1,
+      first,
+      lit: lit1,
+      lines: [WorkLine('$label1: ?', mark: asking)],
+    ),
+    count(
+      q2,
+      second,
+      lit: lit2,
+      lines: [
+        done1,
+        WorkLine('$label2: ?', mark: asking),
+      ],
+    ),
+    how('$pairs How do you count them?', [done1, done2]),
+    work([done1, done2]),
+  ];
 }

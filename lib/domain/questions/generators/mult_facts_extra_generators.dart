@@ -119,7 +119,65 @@ GeneratedQuestion mult1digitByMultipleOf10(Random rand) {
       '$a × $tens = ${a * tens}',
       '$a × $b = ${a * tens} × 10 = $correct',
     ],
+    steps: _multByMultipleOf10Steps(a, tens),
   );
+}
+
+/// Walk-through for [mult1digitByMultipleOf10]: count in tens.
+List<WalkthroughStep> _multByMultipleOf10Steps(int a, int tens) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final b = tens * 10;
+  final product = a * tens;
+  final problem = WorkLine('$a × $b');
+  final asTens = WorkLine('$b = $tens tens', mark: worked);
+  return [
+    WalkthroughStep(
+      prompt: 'How many tens are in $b?',
+      answer: '$tens',
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$b = ? tens', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'You have $a groups of $tens tens. How many tens is that?',
+      answer: '$product',
+      distractors: stepDistractors([
+        a + tens,
+        product + a,
+        product - a,
+      ], answer: product),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          asTens,
+          WorkLine('$a × $tens tens = ? tens', mark: asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    WalkthroughStep(
+      prompt: 'What number is $product tens?',
+      answer: '${a * b}',
+      distractors: stepDistractors([
+        product,
+        a * b * 10,
+        product + 10,
+      ], answer: a * b),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          asTens,
+          WorkLine('$a × $tens tens = $product tens', mark: worked),
+          WorkLine('$a × $b = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -228,7 +286,49 @@ GeneratedQuestion divAsUnknownFactor(Random rand) {
       '$known × $answer = $product',
       'So the missing factor is $answer.',
     ],
+    steps: _unknownFactorSteps(
+      problem: prompt,
+      known: known,
+      answer: answer,
+    ),
   );
+}
+
+/// Walk-through for [divAsUnknownFactor]: turn it into a division, then
+/// count the groups.
+List<WalkthroughStep> _unknownFactorSteps({
+  required String problem,
+  required int known,
+  required int answer,
+}) {
+  final product = known * answer;
+  final line = WorkLine(problem);
+  return [
+    WalkthroughStep(
+      prompt: 'How can you find the missing number?',
+      answer: '$product ÷ $known',
+      distractors: ['$product − $known', '$product × $known'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [line]),
+    ),
+    WalkthroughStep(
+      prompt: 'Count by ${known}s up to $product. How many ${known}s is that?',
+      answer: '$answer',
+      distractors: stepDistractors([
+        answer + 1,
+        answer - 1,
+        product - known,
+      ], answer: answer),
+      diagram: WorkBoardSpec(
+        lines: [
+          line,
+          WorkLine('$product ÷ $known = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'div_facts_within_100',
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -262,5 +362,45 @@ GeneratedQuestion arithmeticPatternsInTables(Random rand) {
       'Each term is $step more than the one before.',
       '$t3 + $step = $correct.',
     ],
+    steps: _tablePatternSteps(start: start, step: step),
   );
+}
+
+/// Walk-through for [arithmeticPatternsInTables]: find the jump, take one
+/// more.
+List<WalkthroughStep> _tablePatternSteps({
+  required int start,
+  required int step,
+}) {
+  final t1 = start + step;
+  final t3 = start + 3 * step;
+  final next = t3 + step;
+  final sequence = WorkLine(
+    '$start, $t1, ${t1 + step}, $t3, ___',
+  );
+  return [
+    WalkthroughStep(
+      prompt: 'How much do you add to get from $start to $t1?',
+      answer: '$step',
+      distractors: stepDistractors([step + 1, step - 1, t1], answer: step),
+      diagram: WorkBoardSpec(
+        lines: [
+          sequence,
+          WorkLine('$start + ? = $t1', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Every jump is the same size. What comes after $t3?',
+      answer: '$next',
+      distractors: stepDistractors([next + 1, next - 1, t3], answer: next),
+      diagram: WorkBoardSpec(
+        lines: [
+          sequence,
+          WorkLine('$start + $step = $t1', mark: DiagramMark.worked),
+          WorkLine('$t3 + $step = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
 }
