@@ -22,6 +22,91 @@ List<String> _distinctStrings(String correct, List<String> candidates) {
 // count_objects_to_10 (K) — count shaded cells (≤ 10)
 // ─────────────────────────────────────────────────────────────────────────
 
+/// Walk-through for the two counting concepts: count the first [first]
+/// objects, then count on to all [n]. Counted objects keep their numbers.
+List<WalkthroughStep> _countingSteps({
+  required int n,
+  required int cols,
+  required int first,
+  required String firstPrompt,
+}) => [
+  WalkthroughStep(
+    prompt: firstPrompt,
+    answer: '$first',
+    distractors: stepDistractors([first + 1, first - 1, n], answer: first),
+    diagram: AreaGridSpec.count(cols: cols, count: n, askingObjects: first),
+  ),
+  WalkthroughStep(
+    prompt: n - first == 1
+        ? 'One more than $first. How many objects in all?'
+        : 'Count on from $first. How many objects in all?',
+    answer: '$n',
+    distractors: stepDistractors([n + 1, n - 1, first], answer: n),
+    diagram: AreaGridSpec.count(
+      cols: cols,
+      count: n,
+      countedObjects: first,
+      askingObjects: n - first,
+    ),
+  ),
+];
+
+/// A full [rows] × [cols] array with the walk-through brackets: down the
+/// side for how many rows, across the top for how many in a row.
+AreaGridSpec _arrayWithMarks(
+  int rows,
+  int cols, {
+  required bool separateRows,
+  DiagramMark rowsMark = DiagramMark.none,
+  DiagramMark colsMark = DiagramMark.none,
+}) => AreaGridSpec(
+  rows: rows,
+  cols: cols,
+  shadedRows: rows,
+  shadedCols: cols,
+  separateRows: separateRows,
+  rowsMark: rowsMark,
+  colsMark: colsMark,
+);
+
+/// The two steps that read an array: how many rows (or groups), then how
+/// many in each. A question answered by picking an expression is never
+/// typed, so its steps pass [StepEntry.choices].
+List<WalkthroughStep> _readArraySteps(
+  int rows,
+  int cols, {
+  required bool separateRows,
+  required String rowsPrompt,
+  required String colsPrompt,
+  StepEntry entry = StepEntry.auto,
+}) => [
+  WalkthroughStep(
+    prompt: rowsPrompt,
+    answer: '$rows',
+    entry: entry,
+    distractors: stepDistractors([cols, rows + 1, rows - 1], answer: rows),
+    diagram: _arrayWithMarks(
+      rows,
+      cols,
+      separateRows: separateRows,
+      rowsMark: DiagramMark.asking,
+    ),
+  ),
+  WalkthroughStep(
+    prompt: colsPrompt,
+    answer: '$cols',
+    entry: entry,
+    distractors: stepDistractors([rows, cols + 1, cols - 1], answer: cols),
+    diagram: _arrayWithMarks(
+      rows,
+      cols,
+      separateRows: separateRows,
+      rowsMark: DiagramMark.worked,
+      colsMark: DiagramMark.asking,
+    ),
+  ),
+];
+
 GeneratedQuestion countObjectsTo10(Random rand) {
   final n = rand.nextInt(9) + 2; // 2..10
   // Single row if n ≤ 5, else two rows (the second is short for odd n).
@@ -38,6 +123,16 @@ GeneratedQuestion countObjectsTo10(Random rand) {
       misconception: correct + 1, // counted one twice
     ),
     explanation: ['There are $correct objects shown.'],
+    // Two rows: count the top row, then count on through the bottom one.
+    // One row: count all but the last, then one more.
+    steps: _countingSteps(
+      n: n,
+      cols: cols,
+      first: n <= 5 ? n - 1 : cols,
+      firstPrompt: n <= 5
+          ? 'How many objects have an orange ring?'
+          : 'How many objects are in the top row?',
+    ),
   );
 }
 
@@ -61,6 +156,12 @@ GeneratedQuestion countObjectsTo20(Random rand) {
       misconception: correct + 1, // counted one twice
     ),
     explanation: ['There are $correct objects shown.'],
+    steps: _countingSteps(
+      n: n,
+      cols: cols,
+      first: cols,
+      firstPrompt: 'How many objects are in the top row?',
+    ),
   );
 }
 
@@ -93,6 +194,34 @@ GeneratedQuestion equalGroupsIntro(Random rand) {
       misconception: rows + cols,
     ),
     explanation: ['$rows × $cols = $correct.'],
+    steps: [
+      ..._readArraySteps(
+        rows,
+        cols,
+        separateRows: true,
+        rowsPrompt: 'How many groups are there?',
+        colsPrompt: 'How many objects are in each group?',
+      ),
+      WalkthroughStep(
+        // Second graders add the groups up; they have no × yet.
+        prompt:
+            '$rows groups of $cols. '
+            'What is ${List.filled(rows, '$cols').join('\u00A0+\u00A0')}?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          rows + cols,
+          correct + cols,
+          correct - cols,
+        ], answer: correct),
+        diagram: _arrayWithMarks(
+          rows,
+          cols,
+          separateRows: true,
+          rowsMark: DiagramMark.worked,
+          colsMark: DiagramMark.worked,
+        ),
+      ),
+    ],
   );
 }
 
@@ -136,6 +265,34 @@ GeneratedQuestion arrayRepeatedAddition(Random rand) {
       'There are $rows groups of $cols: $correct.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      ..._readArraySteps(
+        rows,
+        cols,
+        separateRows: true,
+        rowsPrompt: 'How many groups are there?',
+        colsPrompt: 'How many objects are in each group?',
+        entry: StepEntry.choices,
+      ),
+      WalkthroughStep(
+        prompt: 'Which addition is $rows groups of $cols?',
+        answer: correct,
+        distractors: _distinctStrings(correct, [
+          sum(rows + 1, cols), // one group too many
+          sum(rows, cols + 1), // one too many in each group
+          '$rows + $cols', // added the two numbers it just found
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: _arrayWithMarks(
+          rows,
+          cols,
+          separateRows: true,
+          rowsMark: DiagramMark.worked,
+          colsMark: DiagramMark.worked,
+        ),
+      ),
+    ],
   );
 }
 
@@ -167,6 +324,34 @@ GeneratedQuestion multMeaningGroups(Random rand) {
       '$rows rows of $cols each → $rows × $cols.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: [
+      ..._readArraySteps(
+        rows,
+        cols,
+        separateRows: false,
+        rowsPrompt: 'How many rows are there?',
+        colsPrompt: 'How many squares are in each row?',
+        entry: StepEntry.choices,
+      ),
+      WalkthroughStep(
+        prompt: 'Which multiplication is $rows rows of $cols?',
+        answer: correct,
+        distractors: _distinctStrings(correct, [
+          '$rows + $cols', // added instead
+          '${rows + 1} × $cols',
+          '$rows × ${cols + 1}',
+        ]),
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: _arrayWithMarks(
+          rows,
+          cols,
+          separateRows: false,
+          rowsMark: DiagramMark.worked,
+          colsMark: DiagramMark.worked,
+        ),
+      ),
+    ],
   );
 }
 
@@ -200,6 +385,31 @@ GeneratedQuestion divMeaningShare(Random rand) {
       misconception: rows,
     ),
     explanation: ['$total ÷ $rows = $cols.'],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Each row is one group. How many groups are there?',
+        answer: '$rows',
+        distractors: stepDistractors([cols, rows + 1, rows - 1], answer: rows),
+        diagram: _arrayWithMarks(
+          rows,
+          cols,
+          separateRows: true,
+          rowsMark: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: '$total ÷ $rows: how many objects are in one group?',
+        answer: '$cols',
+        distractors: stepDistractors([rows, cols + 1, cols - 1], answer: cols),
+        diagram: _arrayWithMarks(
+          rows,
+          cols,
+          separateRows: true,
+          rowsMark: DiagramMark.worked,
+          colsMark: DiagramMark.asking,
+        ),
+      ),
+    ],
   );
 }
 
@@ -233,6 +443,31 @@ GeneratedQuestion divMeaningGrouping(Random rand) {
       misconception: cols,
     ),
     explanation: ['$total ÷ $cols = $rows.'],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Each row is one group. How many objects are in one group?',
+        answer: '$cols',
+        distractors: stepDistractors([rows, cols + 1, cols - 1], answer: cols),
+        diagram: _arrayWithMarks(
+          rows,
+          cols,
+          separateRows: true,
+          colsMark: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: '$total ÷ $cols: how many groups are there?',
+        answer: '$rows',
+        distractors: stepDistractors([cols, rows + 1, rows - 1], answer: rows),
+        diagram: _arrayWithMarks(
+          rows,
+          cols,
+          separateRows: true,
+          rowsMark: DiagramMark.asking,
+          colsMark: DiagramMark.worked,
+        ),
+      ),
+    ],
   );
 }
 
@@ -254,6 +489,33 @@ GeneratedQuestion distributiveMultOverAdd(Random rand) {
     y = c - x;
   } while (x == 0 || y == 0);
   final correct = a * c;
+  // The split array for a walk-through step: the left a × x block and the
+  // right a × y block, each outlined with what is known about it.
+  AreaGridSpec split({
+    required DiagramMark left,
+    DiagramMark right = DiagramMark.none,
+  }) => AreaGridSpec(
+    rows: a,
+    cols: c,
+    shadedRows: a,
+    shadedCols: x,
+    regions: [
+      AreaGridRegion(
+        rows: a,
+        cols: x,
+        mark: left,
+        label: left == DiagramMark.worked ? '${a * x}' : '?',
+      ),
+      if (right != DiagramMark.none)
+        AreaGridRegion(
+          col: x,
+          rows: a,
+          cols: y,
+          mark: right,
+          label: right == DiagramMark.worked ? '${a * y}' : '?',
+        ),
+    ],
+  );
   return GeneratedQuestion(
     conceptId: 'distributive_mult_over_add',
     // One step per line with the ___ gap at the end; the single-line
@@ -278,6 +540,41 @@ GeneratedQuestion distributiveMultOverAdd(Random rand) {
       '$a × $x = ${a * x}',
       '$a × $y = ${a * y}',
       '${a * x} + ${a * y} = $correct',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'The left part is $a rows of $x. What is $a\u00A0×\u00A0$x?',
+        answer: '${a * x}',
+        distractors: stepDistractors([
+          a + x,
+          a * (x + 1),
+          a * x + 1,
+        ], answer: a * x),
+        diagram: split(left: DiagramMark.asking),
+        practices: 'mult_facts_within_100',
+      ),
+      WalkthroughStep(
+        prompt: 'The right part is $a rows of $y. What is $a\u00A0×\u00A0$y?',
+        answer: '${a * y}',
+        distractors: stepDistractors([
+          a + y,
+          a * (y + 1),
+          a * y + 1,
+        ], answer: a * y),
+        diagram: split(left: DiagramMark.worked, right: DiagramMark.asking),
+        practices: 'mult_facts_within_100',
+      ),
+      WalkthroughStep(
+        prompt: 'Add the two parts. What is ${a * x}\u00A0+\u00A0${a * y}?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          a * x + y, // only multiplied the first part
+          correct + 10,
+          correct - 10,
+        ], answer: correct),
+        diagram: split(left: DiagramMark.worked, right: DiagramMark.worked),
+        practices: 'add_within_100',
+      ),
     ],
   );
 }

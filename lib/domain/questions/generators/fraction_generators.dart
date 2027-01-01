@@ -751,6 +751,55 @@ GeneratedQuestion multFractionsProper(Random rand) {
     ],
     rand,
   );
+  // Walk-through picture: the a × c squares shaded twice (the tops
+  // multiplied) and the whole b × d grid (the bottoms multiplied).
+  final tops = a * c;
+  final bottoms = b * d;
+  AreaGridSpec productGrid({
+    required DiagramMark overlap,
+    DiagramMark whole = DiagramMark.none,
+  }) => AreaGridSpec(
+    rows: d,
+    cols: b,
+    shadedRows: c,
+    shadedCols: a,
+    regions: [
+      if (whole != DiagramMark.none)
+        AreaGridRegion(rows: d, cols: b, mark: whole),
+      AreaGridRegion(
+        rows: c,
+        cols: a,
+        mark: overlap,
+        label: overlap == DiagramMark.worked ? '$tops' : '?',
+      ),
+    ],
+    caption: switch (whole) {
+      DiagramMark.none => null,
+      DiagramMark.asking => '? squares in all',
+      DiagramMark.worked => '$bottoms squares in all',
+    },
+    captionMark: whole,
+  );
+  final needsSimplifying = correct != '$tops/$bottoms';
+  // Wrong last-step choices, none worth the same as the answer or as each
+  // other.
+  final lastStepDistractors = <String>[];
+  for (final s in [
+    '${a + c}/${b + d}', // added everything
+    '$tops/${b + d}', // added the bottoms
+    '${a + c}/$bottoms', // added the tops
+    '${tops + 1}/$bottoms',
+  ]) {
+    final f = Fraction.tryParse(s)!;
+    final taken = lastStepDistractors.any(
+      (o) => Fraction.tryParse(o)!.equalsByValue(f),
+    );
+    if (!taken &&
+        !f.equalsByValue(productF) &&
+        lastStepDistractors.length < 3) {
+      lastStepDistractors.add(s);
+    }
+  }
   return GeneratedQuestion(
     conceptId: 'mult_fractions_proper',
     prompt: '$a/$b × $c/$d = ?',
@@ -769,6 +818,42 @@ GeneratedQuestion multFractionsProper(Random rand) {
       if (correct != '${a * c}/${b * d}') 'Simplified, that is $correct.',
     ],
     answerFormat: AnswerFormat.fraction,
+    steps: [
+      WalkthroughStep(
+        prompt:
+            '$a/$b\u00A0×\u00A0$c/$d. '
+            'Multiply the tops: what is $a\u00A0×\u00A0$c?',
+        answer: '$tops',
+        distractors: stepDistractors([a + c, bottoms, tops + 1], answer: tops),
+        diagram: productGrid(overlap: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: 'Multiply the bottoms: what is $b\u00A0×\u00A0$d?',
+        answer: '$bottoms',
+        distractors: stepDistractors([
+          b + d,
+          tops,
+          bottoms + 1,
+        ], answer: bottoms),
+        diagram: productGrid(
+          overlap: DiagramMark.worked,
+          whole: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: needsSimplifying
+            ? '$tops of the $bottoms squares is $tops/$bottoms. '
+                  'What is that in simplest form?'
+            : '$tops of the $bottoms squares. So what is $a/$b\u00A0×\u00A0$c/$d?',
+        answer: correct,
+        distractors: lastStepDistractors,
+        answerFormat: AnswerFormat.fraction,
+        diagram: productGrid(
+          overlap: DiagramMark.worked,
+          whole: DiagramMark.worked,
+        ),
+      ),
+    ],
   );
 }
 

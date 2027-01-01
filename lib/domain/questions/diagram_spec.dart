@@ -119,7 +119,14 @@ class AreaGridSpec extends DiagramSpec {
     required this.shadedRows,
     required this.shadedCols,
     this.separateRows = false,
+    this.rowsMark = DiagramMark.none,
+    this.colsMark = DiagramMark.none,
+    this.regions = const [],
+    this.caption,
+    this.captionMark = DiagramMark.none,
   }) : shadedCount = null,
+       countedObjects = 0,
+       askingObjects = 0,
        assert(rows > 0 && cols > 0, 'rows and cols must be > 0'),
        assert(
          shadedRows >= 0 && shadedRows <= rows,
@@ -142,13 +149,26 @@ class AreaGridSpec extends DiagramSpec {
   const AreaGridSpec.count({
     required this.cols,
     required int count,
+    this.countedObjects = 0,
+    this.askingObjects = 0,
   }) : shadedCount = count,
        rows = (count + cols - 1) ~/ cols,
        shadedRows = 0,
        shadedCols = 0,
        separateRows = false,
+       rowsMark = DiagramMark.none,
+       colsMark = DiagramMark.none,
+       regions = const [],
+       caption = null,
+       captionMark = DiagramMark.none,
        assert(cols > 0, 'cols must be > 0'),
-       assert(count > 0, 'count must be > 0');
+       assert(count > 0, 'count must be > 0'),
+       assert(
+         countedObjects >= 0 &&
+             askingObjects >= 0 &&
+             countedObjects + askingObjects <= count,
+         'counted + asking objects must fit in count',
+       );
 
   final int rows;
   final int cols;
@@ -164,6 +184,60 @@ class AreaGridSpec extends DiagramSpec {
   /// Non-null only for [AreaGridSpec.count] — the exact number of objects
   /// to draw, row-major. When set, `shadedRows`/`shadedCols` are unused.
   final int? shadedCount;
+
+  // Walk-through highlight states (plan.md Phase 15). All default to
+  // "nothing marked", which draws the grid exactly as before.
+
+  /// A bracket down the left side spanning every row: `?` while a step
+  /// asks how many rows (or groups) there are, the row count once found.
+  final DiagramMark rowsMark;
+
+  /// A bracket across the top spanning every column: `?` while a step asks
+  /// how many are in one row (or group), the column count once found.
+  final DiagramMark colsMark;
+
+  /// Blocks of cells outlined for a step, each with an optional label at
+  /// its center (the overlap of a fraction product, the two parts of a
+  /// split array).
+  final List<AreaGridRegion> regions;
+
+  /// One short line under the grid in [captionMark]'s color, for a found
+  /// value that belongs to the whole grid (`10 squares in all`).
+  final String? caption;
+  final DiagramMark captionMark;
+
+  /// Counting layout only: the first this-many objects have been counted.
+  /// They turn green and carry their counting numbers 1, 2, 3…
+  final int countedObjects;
+
+  /// Counting layout only: the next this-many objects (after
+  /// [countedObjects]) are the ones the step asks about, ringed orange.
+  final int askingObjects;
+}
+
+/// A block of cells of an [AreaGridSpec] outlined during a walk-through
+/// step: [rows] × [cols] cells whose top-left cell is ([row], [col]).
+class AreaGridRegion {
+  const AreaGridRegion({
+    required this.rows,
+    required this.cols,
+    required this.mark,
+    this.row = 0,
+    this.col = 0,
+    this.label,
+  }) : assert(rows > 0 && cols > 0, 'a region needs at least one cell'),
+       assert(row >= 0 && col >= 0, 'row and col must be >= 0');
+
+  final int row;
+  final int col;
+  final int rows;
+  final int cols;
+
+  /// Orange while asked about, green once worked out.
+  final DiagramMark mark;
+
+  /// Written at the region's center: `?` while asking, the value found.
+  final String? label;
 }
 
 /// A 10×10 grid with the first [shadedCount] cells shaded in row-major

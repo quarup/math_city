@@ -249,6 +249,49 @@ GeneratedQuestion integersOnNumberLine(Random rand) {
 // area_rectangle_count_squares (G3) — AreaGrid fully shaded, count squares
 // ─────────────────────────────────────────────────────────────────────────
 
+/// The walk-through shared by the two rectangle-of-squares concepts: how
+/// many rows, how many squares in each row, then the total. [lastPrompt]
+/// is the sum or product that puts the two together.
+List<WalkthroughStep> _rowsOfSquaresSteps(
+  int rows,
+  int cols, {
+  required String lastPrompt,
+}) {
+  AreaGridSpec grid(DiagramMark rowsMark, DiagramMark colsMark) => AreaGridSpec(
+    rows: rows,
+    cols: cols,
+    shadedRows: rows,
+    shadedCols: cols,
+    rowsMark: rowsMark,
+    colsMark: colsMark,
+  );
+  final total = rows * cols;
+  return [
+    WalkthroughStep(
+      prompt: 'How many rows of squares are there?',
+      answer: '$rows',
+      distractors: stepDistractors([cols, rows + 1, rows - 1], answer: rows),
+      diagram: grid(DiagramMark.asking, DiagramMark.none),
+    ),
+    WalkthroughStep(
+      prompt: 'How many squares are in each row?',
+      answer: '$cols',
+      distractors: stepDistractors([rows, cols + 1, cols - 1], answer: cols),
+      diagram: grid(DiagramMark.worked, DiagramMark.asking),
+    ),
+    WalkthroughStep(
+      prompt: lastPrompt,
+      answer: '$total',
+      distractors: stepDistractors([
+        rows + cols, // added the two numbers instead
+        total + cols, // one row too many
+        total - cols, // one row too few
+      ], answer: total),
+      diagram: grid(DiagramMark.worked, DiagramMark.worked),
+    ),
+  ];
+}
+
 GeneratedQuestion areaRectangleCountSquares(Random rand) {
   final rows = rand.nextInt(5) + 2; // 2..6
   final cols = rand.nextInt(5) + 2; // 2..6
@@ -271,6 +314,12 @@ GeneratedQuestion areaRectangleCountSquares(Random rand) {
     explanation: [
       '$rows rows × $cols columns = $correct squares.',
     ],
+    steps: _rowsOfSquaresSteps(
+      rows,
+      cols,
+      lastPrompt:
+          '$rows rows of $cols squares. What is $rows\u00A0×\u00A0$cols?',
+    ),
   );
 }
 
@@ -300,6 +349,14 @@ GeneratedQuestion partitionIntoRowsColumns(Random rand) {
       misconception: rows + cols,
     ),
     explanation: ['$rows × $cols = $correct.'],
+    // Second graders add the rows up; they have no × yet.
+    steps: _rowsOfSquaresSteps(
+      rows,
+      cols,
+      lastPrompt:
+          '$rows rows of $cols squares. '
+          'What is ${List.filled(rows, '$cols').join('\u00A0+\u00A0')}?',
+    ),
   );
 }
 
