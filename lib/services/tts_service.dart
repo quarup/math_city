@@ -52,6 +52,18 @@ class SpeechProgress {
       wordStart == null ? null : item.text.tokenAt(wordStart!);
 }
 
+/// How the voice in use compares with what the device could have.
+enum VoiceStatus {
+  /// Not looked at yet, or a platform with nothing to download.
+  unknown,
+
+  /// The small voice the device ships with; a better one can be had.
+  basic,
+
+  /// A downloaded Enhanced or Premium voice is in use.
+  better,
+}
+
 /// Thin wrapper around `flutter_tts` for reading question prompts and
 /// story beats aloud. Uses the OS-native engine on each platform
 /// (AVSpeechSynthesizer on iOS, TextToSpeech on Android) so we ship no
@@ -101,7 +113,12 @@ class TtsService {
         ..setErrorHandler((_) => _onSilent());
       // A parent can download a better voice in the system settings while
       // the app waits in the background, so look again after every return.
-      AppLifecycleListener(onResume: () => _voiceSetUp = null);
+      AppLifecycleListener(
+        onResume: () {
+          _voiceSetUp = null;
+          unawaited(checkVoice());
+        },
+      );
     }
     await (_voiceSetUp ??= _setUpVoice());
   }
@@ -144,8 +161,39 @@ class TtsService {
         ),
       );
       if (best != null) await _tts.setVoice(best.toPlatform());
+      // Only iOS has a better voice a parent can go and download.
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        final next = best == null ? VoiceStatus.basic : VoiceStatus.better;
+        if (voiceStatus.value == VoiceStatus.basic &&
+            next == VoiceStatus.better) {
+          newVoiceArrived.value = true;
+        }
+        voiceStatus.value = next;
+      }
     } on Exception {
       // Keep the engine's default voice for the language.
+    }
+  }
+
+  /// Whether the device could do better than the voice in use. Stays
+  /// [VoiceStatus.unknown] until [checkVoice] or the first utterance, and
+  /// for good on Android.
+  final ValueNotifier<VoiceStatus> voiceStatus = ValueNotifier(
+    VoiceStatus.unknown,
+  );
+
+  /// Turns true when a better voice shows up while the app is running: a
+  /// parent downloaded one in Settings and came back. Whoever announces
+  /// it sets this back to false.
+  final ValueNotifier<bool> newVoiceArrived = ValueNotifier(false);
+
+  /// Sets the voice up without speaking, so [voiceStatus] is known before
+  /// anything is read aloud. Never throws.
+  Future<void> checkVoice() async {
+    try {
+      await _ensureInitialised();
+    } on Exception {
+      // No speech engine: the status stays unknown.
     }
   }
 

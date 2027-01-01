@@ -65,9 +65,10 @@ CC-BY-NC, CC-BY-NC-SA, and unclear-provenance content are excluded.
   That file and the art in it stay under these licences, not the
   project's own Apache 2.0 (code) or CC BY 4.0 (art) licences.
 - **Attribution owed:** CC BY 4.0 requires crediting the design to its
-  author wherever the app is distributed. The app has no credits screen
-  yet, so this needs one (or a credit in the store description) before
-  public release.
+  author wherever the app is distributed. The credit is on the app's
+  About page (*Credits and licenses*, in
+  [about_screen.dart](lib/presentation/about/about_screen.dart)); new
+  third-party content listed in this file needs a row there too.
 
 ## Code dependencies
 

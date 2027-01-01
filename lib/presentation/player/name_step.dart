@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:math_city/domain/avatar/adventurer_config.dart';
 import 'package:math_city/domain/avatar/mathematician_names.dart';
+import 'package:math_city/presentation/about/voice_help.dart';
 import 'package:math_city/presentation/player/creation_chrome.dart';
 import 'package:math_city/presentation/theme/app_palette.dart';
 import 'package:math_city/services/tts_service.dart';
@@ -85,7 +86,14 @@ class _NameStepState extends ConsumerState<NameStep> {
     if (_chosen != _typed) _chosen = null;
   });
 
+  /// A speaker has been tapped: the family has heard the voice, so the
+  /// better-voice card may show (while the voice is the basic one).
+  bool _heard = false;
+  bool _cardClosed = false;
+  static const _cardH = 52.0;
+
   void _hear(String name) {
+    if (!_heard) setState(() => _heard = true);
     // A tapped speaker bypasses the auto-read preference, like the
     // speaker buttons on the question screen. Just the name: saying
     // "Mayor" too confused kids, since it is not what the button shows.
@@ -129,64 +137,83 @@ class _NameStepState extends ConsumerState<NameStep> {
       ),
       content: Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-        child: LayoutBuilder(
-          builder: (context, c) {
-            final wide = c.maxWidth > c.maxHeight;
-            final rows = _hand.length;
-            // The two buttons sit under the list: side by side on a wide
-            // panel, stacked on a narrow one.
-            final buttonsH = wide ? _buttonH : _buttonH * 2 + _gap;
-            final gap = wide ? 6.0 : _gap;
-            final rowH = ((c.maxHeight - buttonsH - gap * rows - 6) / rows)
-                .clamp(
-                  34.0,
-                  60.0,
-                );
-            final more = RowButton(
-              label: 'More names',
-              icon: Icons.shuffle_rounded,
-              onPressed: _more,
-            );
-            final ownChosen = typed != null && chosen == typed;
-            final type = ownChosen
-                ? _ChosenOwnName(name: typed, onPressed: _type)
-                : RowButton(
-                    label: 'Type my own name',
-                    icon: Icons.keyboard_alt_outlined,
-                    onPressed: _type,
-                  );
-            return Column(
-              children: [
-                for (final (i, n) in _hand.indexed) ...[
-                  if (i > 0) SizedBox(height: gap),
-                  SizedBox(
-                    height: rowH,
-                    child: _NameRow(
-                      name: n,
-                      selected: chosen == n.name,
-                      showFact: rowH >= 44,
-                      onTap: () => setState(() => _chosen = n.name),
-                      onHear: () => _hear(n.name),
+        child: ValueListenableBuilder<VoiceStatus>(
+          valueListenable: _tts.voiceStatus,
+          builder: (context, voice, _) => LayoutBuilder(
+            builder: (context, c) {
+              final wide = c.maxWidth > c.maxHeight;
+              final rows = _hand.length;
+              // The two buttons sit under the list: side by side on a wide
+              // panel, stacked on a narrow one.
+              final buttonsH = wide ? _buttonH : _buttonH * 2 + _gap;
+              final gap = wide ? 6.0 : _gap;
+              final free = c.maxHeight - buttonsH - gap * rows - 6;
+              // The card gives way when the names would get too small.
+              final card =
+                  _heard &&
+                  !_cardClosed &&
+                  voice == VoiceStatus.basic &&
+                  (free - _cardH - gap) / rows >= 34;
+              final rowH = ((card ? free - _cardH - gap : free) / rows).clamp(
+                34.0,
+                60.0,
+              );
+              final more = RowButton(
+                label: 'More names',
+                icon: Icons.shuffle_rounded,
+                onPressed: _more,
+              );
+              final ownChosen = typed != null && chosen == typed;
+              final type = ownChosen
+                  ? _ChosenOwnName(name: typed, onPressed: _type)
+                  : RowButton(
+                      label: 'Type my own name',
+                      icon: Icons.keyboard_alt_outlined,
+                      onPressed: _type,
+                    );
+              return Column(
+                children: [
+                  for (final (i, n) in _hand.indexed) ...[
+                    if (i > 0) SizedBox(height: gap),
+                    SizedBox(
+                      height: rowH,
+                      child: _NameRow(
+                        name: n,
+                        selected: chosen == n.name,
+                        showFact: rowH >= 44,
+                        onTap: () => setState(() => _chosen = n.name),
+                        onHear: () => _hear(n.name),
+                      ),
                     ),
-                  ),
+                  ],
+                  SizedBox(height: gap),
+                  if (card) ...[
+                    SizedBox(
+                      height: _cardH,
+                      child: BetterVoiceCard(
+                        onShow: () => showVoiceHelpSheet(context),
+                        onClose: () => setState(() => _cardClosed = true),
+                      ),
+                    ),
+                    SizedBox(height: gap),
+                  ],
+                  if (wide)
+                    Row(
+                      children: [
+                        Expanded(child: more),
+                        const SizedBox(width: _gap),
+                        Expanded(child: type),
+                      ],
+                    )
+                  else ...[
+                    more,
+                    const SizedBox(height: _gap),
+                    type,
+                  ],
                 ],
-                SizedBox(height: gap),
-                if (wide)
-                  Row(
-                    children: [
-                      Expanded(child: more),
-                      const SizedBox(width: _gap),
-                      Expanded(child: type),
-                    ],
-                  )
-                else ...[
-                  more,
-                  const SizedBox(height: _gap),
-                  type,
-                ],
-              ],
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
       footer: PrimaryButton(

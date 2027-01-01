@@ -8,6 +8,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:math_city/data/database.dart';
 import 'package:math_city/presentation/city/city_screen.dart';
 import 'package:math_city/presentation/debug/concept_debug_screen.dart';
+import 'package:math_city/presentation/home/home_pills.dart';
 import 'package:math_city/presentation/home/player_sticker.dart';
 import 'package:math_city/presentation/home/tile_patch.dart';
 import 'package:math_city/presentation/player/player_creation_flow.dart';
@@ -255,7 +256,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       24,
                       onSide ? 16 : 24,
                       24,
-                      onSide ? stripHeight + 8 : 24,
+                      // Upright, the two pills end the column: keep them
+                      // clear of the painted rooftops (the safe area has
+                      // already taken the bottom inset).
+                      onSide
+                          ? stripHeight + 8
+                          : (stripHeight + 8 - bottomInset).clamp(24.0, 200.0),
                     ),
                     child: onSide
                         ? _onSide(theme, allAsync, activeId)
@@ -323,6 +329,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _lockupIn(),
       const SizedBox(height: 20),
       Expanded(child: _cardsIn(theme, allAsync, activeId, onSide: false)),
+      const SizedBox(height: 8),
+      FadeTransition(opacity: _cards, child: const HomePills()),
     ],
   );
 
@@ -355,8 +363,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ),
                 ),
               ),
+              const SizedBox(height: 10),
+              FadeTransition(
+                opacity: _cards,
+                child: const HomePills(alignment: WrapAlignment.start),
+              ),
               if (kDebugMode) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 FadeTransition(
                   opacity: _cards,
                   child: _DebugButton(onPressed: () => _openDebug(context)),
