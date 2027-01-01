@@ -53,8 +53,12 @@ class FractionBar extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   // First sub-piece pops: it is the answer 1/(n·m).
+                  // Asked about in a step, it takes the asking wash: an
+                  // orange outline alone is lost on the yellow fill.
                   color: j == 0
-                      ? highlightColor
+                      ? (spec.sliver == DiagramMark.asking
+                            ? kStepAskingSoft
+                            : highlightColor)
                       : shadeColor.withValues(alpha: 0.35),
                   border: Border.all(
                     color: j == 0 && sliverStroke != null
