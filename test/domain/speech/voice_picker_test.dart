@@ -61,12 +61,30 @@ void main() {
       expect(pickBestVoice(voices)!.name, 'Ava');
     });
 
-    test('a better voice in another language is ignored', () {
+    test('another region is ignored unless asked for', () {
       final voices = [
         _ios('Samantha', 'default'),
         _ios('Daniel', 'premium', locale: 'en-GB'),
       ];
       expect(pickBestVoice(voices), isNull);
+      expect(pickBestVoice(voices, anyRegion: true)!.name, 'Daniel');
+    });
+
+    test('across regions the higher tier wins, then the home region', () {
+      final voices = [
+        _ios('Samantha', 'default'),
+        _ios('Samantha', 'enhanced'),
+        _ios('Jamie', 'premium', locale: 'en-GB'),
+        _ios('Amelie', 'premium', locale: 'fr-CA'),
+      ];
+      expect(pickBestVoice(voices, anyRegion: true)!.name, 'Jamie');
+      expect(
+        pickBestVoice([
+          ...voices,
+          _ios('Zoe', 'premium'),
+        ], anyRegion: true)!.name,
+        'Zoe',
+      );
     });
 
     test('novelty and personal voices are never chosen', () {

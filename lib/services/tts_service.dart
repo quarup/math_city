@@ -155,14 +155,19 @@ class TtsService {
     try {
       final voices = await _tts.getVoices;
       if (voices is! List) return;
+      // Android stays in its own region: its engines grade regions
+      // differently, and a US child would get a British voice for it.
+      final ios = defaultTargetPlatform == TargetPlatform.iOS;
       final best = pickBestVoice(
         voices.whereType<Map<Object?, Object?>>().map(
           InstalledVoice.fromPlatform,
         ),
+        anyRegion: ios,
       );
       if (best != null) await _tts.setVoice(best.toPlatform());
       // Only iOS has a better voice a parent can go and download.
-      if (defaultTargetPlatform == TargetPlatform.iOS) {
+      if (ios) {
+        voiceInUse.value = best;
         final next = best == null ? VoiceStatus.basic : VoiceStatus.better;
         if (voiceStatus.value == VoiceStatus.basic &&
             next == VoiceStatus.better) {
@@ -181,6 +186,10 @@ class TtsService {
   final ValueNotifier<VoiceStatus> voiceStatus = ValueNotifier(
     VoiceStatus.unknown,
   );
+
+  /// The downloaded voice chosen over the system default, for the About
+  /// page to name; null while the default voice is reading.
+  final ValueNotifier<InstalledVoice?> voiceInUse = ValueNotifier(null);
 
   /// Turns true when a better voice shows up while the app is running: a
   /// parent downloaded one in Settings and came back. Whoever announces

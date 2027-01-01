@@ -3,9 +3,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:math_city/domain/speech/voice_picker.dart';
 import 'package:math_city/presentation/about/about_screen.dart';
 import 'package:math_city/presentation/about/grown_up_gate.dart';
 import 'package:math_city/presentation/theme/app_theme.dart';
+import 'package:math_city/services/tts_service.dart';
+import 'package:math_city/state/tts_provider.dart';
 
 const _digit = {
   'one': 1,
@@ -179,6 +182,45 @@ void main() {
       expect(find.byKey(const ValueKey('gate-words')), findsNothing);
       expect(find.text('Math City Privacy Policy'), findsOneWidget);
       expect(find.text('The short version'), findsOneWidget);
+    });
+
+    testWidgets('names the reading voice on iPhone and iPad', (tester) async {
+      final tts = TtsService();
+      tester.view.physicalSize = const Size(390, 844) * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [ttsServiceProvider.overrideWithValue(tts)],
+          child: MaterialApp(theme: AppTheme.light, home: const AboutScreen()),
+        ),
+      );
+      // Android, or not looked at yet: no row.
+      expect(find.text('Reading voice'), findsNothing);
+
+      tts.voiceStatus.value = VoiceStatus.basic;
+      await tester.pumpAndSettle();
+      expect(find.textContaining('The basic one'), findsOneWidget);
+
+      tts
+        ..voiceInUse.value = const InstalledVoice(
+          name: 'Jamie',
+          locale: 'en-GB',
+          quality: 'premium',
+        )
+        ..voiceStatus.value = VoiceStatus.better;
+      await tester.pumpAndSettle();
+      expect(find.text('Jamie · Premium · en-GB'), findsOneWidget);
+      expect(
+        describeVoice(
+          const InstalledVoice(
+            name: 'Ava',
+            locale: 'en-US',
+            quality: 'premium',
+          ),
+        ),
+        'Ava · Premium',
+      );
     });
 
     testWidgets('fits a tablet on its side in two columns', (tester) async {

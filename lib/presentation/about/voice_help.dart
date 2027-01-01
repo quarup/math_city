@@ -69,10 +69,12 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
         speechSettingsName(Platform.operatingSystemVersion),
         ', then ',
         'Voices',
+        ', then ',
+        'English',
         '.',
       ],
-      ['Tap ', 'English', ' and pick any ', 'English (US)', ' voice.'],
-      ['Download its ', 'Enhanced', ' or ', 'Premium', ' version.'],
+      ['Scroll down to ', 'English (US)', ' and tap ', 'Ava', '.'],
+      ['Download ', 'Premium', '.'],
     ];
     return SafeArea(
       child: SingleChildScrollView(
@@ -164,8 +166,9 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
                   TextSpan(
                     text:
                         'Over 100 MB, so use Wi-Fi for the download. After '
-                        'that it works offline. Math City then uses the '
-                        'best voice by itself.',
+                        'that it works offline. Any Enhanced or Premium '
+                        'English voice works: Math City uses the best one '
+                        'by itself.',
                   ),
                 ],
               ),

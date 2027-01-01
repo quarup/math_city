@@ -2,10 +2,25 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:math_city/domain/speech/voice_picker.dart';
 import 'package:math_city/domain/text/simple_markdown.dart';
 import 'package:math_city/presentation/about/grown_up_gate.dart';
+import 'package:math_city/presentation/about/voice_help.dart';
 import 'package:math_city/presentation/theme/app_palette.dart';
+import 'package:math_city/services/tts_service.dart';
+import 'package:math_city/state/tts_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+/// "Ava · Premium", or "Jamie · Premium · en-GB" outside the US.
+String describeVoice(InstalledVoice? voice) {
+  if (voice == null) return 'A downloaded voice';
+  final tier = voice.quality.isEmpty
+      ? ''
+      : ' · ${voice.quality[0].toUpperCase()}${voice.quality.substring(1)}';
+  final region = voice.locale == 'en-US' ? '' : ' · ${voice.locale}';
+  return '${voice.name}$tier$region';
+}
 
 /// Opens [uri] outside the app; false when nothing on the device can.
 typedef LinkOpener = Future<bool> Function(Uri uri);
@@ -18,7 +33,7 @@ Future<bool> _openOutside(Uri uri) =>
 /// to anyone; each row that leaves the app carries a padlock and asks
 /// for the grown-up gate first. The policy and the licenses ship inside
 /// the app, so they read offline.
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends ConsumerWidget {
   const AboutScreen({this.openLink = _openOutside, super.key});
 
   final LinkOpener openLink;
@@ -46,8 +61,9 @@ class AboutScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final tts = ref.watch(ttsServiceProvider);
     _Row link(String title, String address) => _Row(
       title: title,
       subtitle: address,
@@ -55,29 +71,45 @@ class AboutScreen extends StatelessWidget {
       onTap: () => _leave(context, address),
     );
 
-    final about = _Section(
-      title: 'About Math City',
-      children: [
-        const _Blurb(
-          'A free math game with no ads and no tracking. It works '
-          'without the internet.',
-        ),
-        link('Website', 'quarup.github.io/math_city'),
-        link('Write to us', 'quarup.mc@gmail.com'),
-        link('Source code', 'github.com/quarup/math_city'),
-        _Row(
-          title: 'Privacy policy',
-          subtitle: 'Read here, offline',
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const _DocumentScreen(
-                title: 'Privacy policy',
-                asset: 'PRIVACY.md',
+    final about = ListenableBuilder(
+      listenable: Listenable.merge([tts.voiceStatus, tts.voiceInUse]),
+      builder: (context, _) => _Section(
+        title: 'About Math City',
+        children: [
+          const _Blurb(
+            'A free math game with no ads and no tracking. It works '
+            'without the internet.',
+          ),
+          link('Website', 'quarup.github.io/math_city'),
+          link('Write to us', 'quarup.mc@gmail.com'),
+          link('Source code', 'github.com/quarup/math_city'),
+          // iPhone and iPad only: which voice reads, and the way to a
+          // better one while it is the basic voice.
+          if (tts.voiceStatus.value == VoiceStatus.basic)
+            _Row(
+              title: 'Reading voice',
+              subtitle: 'The basic one. Tap to get a better voice.',
+              onTap: () => showVoiceHelpSheet(context),
+            ),
+          if (tts.voiceStatus.value == VoiceStatus.better)
+            _Row(
+              title: 'Reading voice',
+              subtitle: describeVoice(tts.voiceInUse.value),
+            ),
+          _Row(
+            title: 'Privacy policy',
+            subtitle: 'Read here, offline',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const _DocumentScreen(
+                  title: 'Privacy policy',
+                  asset: 'PRIVACY.md',
+                ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
     final author = _Section(
       title: 'Made by',

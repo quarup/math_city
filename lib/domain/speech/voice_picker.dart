@@ -79,29 +79,42 @@ bool _isNovelty(InstalledVoice v) {
       id.contains('personalvoice');
 }
 
-/// The best usable [languageTag] voice in [voices], or null when none is
-/// better than the rest, which is the case on a device where nobody has
-/// downloaded anything. Usable means on the device and working offline.
-/// Equally good voices are settled by name so the choice is stable from
-/// one launch to the next.
+/// The best usable voice in [voices] for [languageTag], or null when
+/// none is better than the rest, which is the case on a device where
+/// nobody has downloaded anything. Usable means on the device and working
+/// offline.
+///
+/// With [anyRegion] (iOS), every region of the language competes and the
+/// higher tier wins: a Premium British voice beats an Enhanced American
+/// one, and a parent who downloads the voice at the top of the list (UK)
+/// still gets it. Within a tier the [languageTag] region comes first,
+/// then the name, so the choice is stable from one launch to the next.
 InstalledVoice? pickBestVoice(
   Iterable<InstalledVoice> voices, {
   String languageTag = 'en-US',
+  bool anyRegion = false,
 }) {
-  final wanted = languageTag.toLowerCase().replaceAll('_', '-');
+  String tag(String locale) => locale.toLowerCase().replaceAll('_', '-');
+  final wanted = tag(languageTag);
+  final language = wanted.split('-').first;
+  bool speaks(InstalledVoice v) {
+    final locale = tag(v.locale);
+    if (locale == wanted) return true;
+    return anyRegion && locale.split('-').first == language;
+  }
+
   final usable = [
     for (final v in voices)
-      if (v.locale.toLowerCase().replaceAll('_', '-') == wanted &&
-          v.installed &&
-          !v.needsNetwork &&
-          !_isNovelty(v))
-        v,
+      if (speaks(v) && v.installed && !v.needsNetwork && !_isNovelty(v)) v,
   ];
   if (usable.isEmpty) return null;
   int rank(InstalledVoice v) => _rank[v.quality.toLowerCase()] ?? 0;
+  int home(InstalledVoice v) => tag(v.locale) == wanted ? 0 : 1;
   usable.sort((a, b) {
     final byRank = rank(b).compareTo(rank(a));
-    return byRank != 0 ? byRank : a.name.compareTo(b.name);
+    if (byRank != 0) return byRank;
+    final byHome = home(a).compareTo(home(b));
+    return byHome != 0 ? byHome : a.name.compareTo(b.name);
   });
   if (rank(usable.first) == rank(usable.last)) return null;
   return usable.first;
