@@ -722,6 +722,84 @@ GeneratedQuestion subFractionsUnlikeDenom(Random rand) {
   );
 }
 
+/// Wrong choices for a walk-through step whose answer is a fraction or a
+/// mixed number: the [slips] worth offering, topped up with near misses.
+/// The generator's own `Random` is not touched.
+List<String> _mixedStepChoices(Fraction answer, List<String> slips) =>
+    fractionDistractors(answer, [
+      ...slips,
+      (answer + Fraction(1, 1)).toMixed(),
+      (answer + Fraction(1, answer.reduce().denominator)).toMixed(),
+      (answer + Fraction(2, 1)).toMixed(),
+    ], Random(0));
+
+/// Walk-through step before simplifying `top/bottom`: the number to divide
+/// both by. [lines] is what is already on the work board.
+WalkthroughStep _commonFactorStep(
+  int top,
+  int bottom,
+  List<WorkLine> lines, {
+  String? story,
+}) {
+  final factor = top.gcd(bottom);
+  return WalkthroughStep(
+    prompt: 'What is the biggest number that divides both $top and $bottom?',
+    answer: '$factor',
+    distractors: stepDistractors([1, bottom, factor + 1], answer: factor),
+    diagram: WorkBoardSpec(
+      story: story,
+      lines: [
+        ...lines,
+        const WorkLine('divide both by ?', mark: DiagramMark.asking),
+      ],
+    ),
+    practices: 'gcf_two_numbers',
+  );
+}
+
+/// The walk-through's last steps when the working has reached `top/bottom`
+/// and that can still be simplified.
+List<WalkthroughStep> _lowestTermsSteps(
+  int top,
+  int bottom,
+  List<WorkLine> lines, {
+  String? story,
+}) {
+  final answer = Fraction(top, bottom);
+  final factor = top.gcd(bottom);
+  final soFar = [
+    ...lines,
+    WorkLine('= $top/$bottom', mark: DiagramMark.worked),
+  ];
+  WalkthroughStep last(String prompt, List<WorkLine> board) => WalkthroughStep(
+    prompt: prompt,
+    answer: answer.toCanonical(),
+    distractors: _mixedStepChoices(answer, [
+      '${top ~/ factor}/$bottom',
+      '$top/${bottom ~/ factor}',
+      '${bottom ~/ factor}/${top ~/ factor}',
+    ]),
+    answerFormat: AnswerFormat.fraction,
+    diagram: WorkBoardSpec(
+      story: story,
+      lines: [
+        ...board,
+        const WorkLine('= ?', mark: DiagramMark.asking),
+      ],
+    ),
+  );
+  if (top % bottom == 0) {
+    return [last('How many wholes is $top/$bottom?', soFar)];
+  }
+  return [
+    _commonFactorStep(top, bottom, soFar, story: story),
+    last('Divide the top and the bottom by $factor. What do you get?', [
+      ...soFar,
+      WorkLine('divide both by $factor', mark: DiagramMark.worked),
+    ]),
+  ];
+}
+
 /// Multiply a whole number by a proper fraction: n × a/b = (n·a)/b,
 /// displayed in reduced (whole-when-whole) form.
 GeneratedQuestion multFractionByWhole(Random rand) {
@@ -747,11 +825,70 @@ GeneratedQuestion multFractionByWhole(Random rand) {
     ],
     rand,
   );
+  final top = whole * numerator;
+  final problem = WorkLine('$whole × $numerator/$denominator');
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'The top counts parts: $whole groups of $numerator. How many parts '
+          'is that?',
+      answer: '$top',
+      distractors: stepDistractors([
+        whole + numerator,
+        numerator,
+        top + whole,
+      ], answer: top),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('top = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    if (top.gcd(denominator) == 1)
+      WalkthroughStep(
+        prompt: 'The parts stay the same size. So what is the answer?',
+        answer: correct,
+        distractors: _mixedStepChoices(productF, [
+          '$top/${whole * denominator}',
+          '${whole + numerator}/$denominator',
+          '$top/${denominator + 1}',
+        ]),
+        answerFormat: AnswerFormat.fraction,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('top = $top', mark: DiagramMark.worked),
+            const WorkLine('= ?', mark: DiagramMark.asking),
+          ],
+        ),
+      )
+    else ...[
+      WalkthroughStep(
+        prompt: 'The parts stay the same size. What goes on the bottom?',
+        answer: '$denominator',
+        distractors: stepDistractors([
+          whole * denominator,
+          whole,
+          whole + denominator,
+        ], answer: denominator),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('= $top/?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      ..._lowestTermsSteps(top, denominator, [problem]),
+    ],
+  ];
   return GeneratedQuestion(
     conceptId: 'mult_fraction_by_whole',
     prompt: '$whole × $numerator/$denominator = ?\n(Answer in lowest terms.)',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Top × whole: $whole × $numerator = ${whole * numerator}.',
       'Bottom stays the same: $denominator.',
@@ -1059,11 +1196,79 @@ GeneratedQuestion divFractionByFraction(Random rand) {
     ],
     rand,
   );
+  final top = a * d;
+  final bottom = b * c;
+  final problem = WorkLine('$a/$b ÷ $c/$d');
+  final flipped = WorkLine('$a/$b × $d/$c', mark: DiagramMark.worked);
+  final flipSlips = {'$c/$d', '$b/$a', '$a/$b', '$d/$b'}..remove('$d/$c');
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Keep $a/$b, change ÷ to ×, and flip $c/$d. What is it flipped?',
+      answer: '$d/$c',
+      distractors: flipSlips.take(3).toList(),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$a/$b × ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now multiply the tops. What do you get?',
+      answer: '$top',
+      distractors: stepDistractors([a * c, a + d, bottom], answer: top),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          flipped,
+          const WorkLine('top = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    if (top.gcd(bottom) == 1)
+      WalkthroughStep(
+        prompt: 'Multiply the bottoms too. What is the whole answer?',
+        answer: correct,
+        distractors: _mixedStepChoices(productF, [
+          '$top/${b * d}',
+          '$top/${b + c}',
+          '$bottom/$top',
+        ]),
+        answerFormat: AnswerFormat.fraction,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            flipped,
+            WorkLine('= $top/?', mark: DiagramMark.asking),
+          ],
+        ),
+      )
+    else ...[
+      WalkthroughStep(
+        prompt: 'Now multiply the bottoms. What do you get?',
+        answer: '$bottom',
+        distractors: stepDistractors([b * d, b + c, top], answer: bottom),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            flipped,
+            WorkLine('= $top/?', mark: DiagramMark.asking),
+          ],
+        ),
+        practices: 'mult_facts_within_100',
+      ),
+      ..._lowestTermsSteps(top, bottom, [problem, flipped]),
+    ],
+  ];
   return GeneratedQuestion(
     conceptId: 'div_fraction_by_fraction',
     prompt: '$a/$b ÷ $c/$d = ?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Keep, change, flip: $a/$b ÷ $c/$d = $a/$b × $d/$c.',
       'Multiply tops: $a × $d = ${a * d}; bottoms: $b × $c = ${b * c}.',
@@ -1094,11 +1299,66 @@ GeneratedQuestion wholeNumberAsFraction(Random rand) {
     ],
     rand,
   );
+  final problem = WorkLine('$n = ?/$d');
+  final oneWhole = WorkLine('1 = $d/$d', mark: DiagramMark.worked);
+  final fractionSlips = {
+    '$n/$d',
+    '${n + d}/$d',
+    '$d/$correctNum',
+    '$correctNum/1',
+  }..remove(correct);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Cut 1 whole into $d equal parts. How many parts make 1 whole?',
+      answer: '$d',
+      distractors: stepDistractors([1, d - 1, n], answer: d),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('1 = ?/$d', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'You have $n wholes, with $d parts in each. How many parts?',
+      answer: '$correctNum',
+      distractors: stepDistractors([
+        n + d,
+        d,
+        correctNum + d,
+      ], answer: correctNum),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          oneWhole,
+          WorkLine('$n wholes = ? parts', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    // Choices only: typed, a plain "$n" would pass as the same value.
+    WalkthroughStep(
+      prompt: 'So which fraction with bottom $d is the same as $n?',
+      answer: correct,
+      distractors: fractionSlips.take(3).toList(),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          oneWhole,
+          WorkLine('$n wholes = $correctNum parts', mark: DiagramMark.worked),
+          WorkLine('$n = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'whole_number_as_fraction',
     prompt: 'Write $n as a fraction with denominator $d.',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       '$n is the same as $n wholes.',
       'Each whole = $d/$d, so $n wholes = $n × $d/$d.',
@@ -1144,11 +1404,110 @@ GeneratedQuestion addMixedLikeDenom(Random rand) {
     ],
     rand,
   );
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final wholes = w1 + w2;
+  final problem = WorkLine('$w1 $n1/$denominator + $w2 $n2/$denominator');
+  // Parts left over once a whole has been carried out of the tops.
+  final left = carried ? rawSumTop - denominator : rawSumTop;
+  final totalWholes = carried ? wholes + 1 : wholes;
+  final factor = left == 0 ? 1 : left.gcd(denominator);
+  final wholesLine = WorkLine(
+    carried ? 'wholes: $wholes + 1' : 'wholes: $wholes',
+    mark: worked,
+  );
+  final fractionLine = WorkLine(
+    left == 0
+        ? '$denominator/$denominator = 1 whole'
+        : 'fraction: $left/$denominator',
+    mark: worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Add the whole numbers first. What do you get?',
+      answer: '$wholes',
+      distractors: stepDistractors([
+        w1 * w2,
+        wholes + 1,
+        wholes - 1,
+      ], answer: wholes),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('wholes: $w1 + $w2 = ?', mark: asking),
+        ],
+      ),
+      practices: 'add_within_10',
+    ),
+    WalkthroughStep(
+      prompt: 'Now add the tops of the fractions. What do you get?',
+      answer: '$rawSumTop',
+      distractors: stepDistractors([
+        n1 * n2,
+        rawSumTop + 1,
+        rawSumTop - 1,
+      ], answer: rawSumTop),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('wholes: $wholes', mark: worked),
+          WorkLine('tops: $n1 + $n2 = ?', mark: asking),
+        ],
+      ),
+      practices: 'add_within_20',
+    ),
+    if (carried && left > 0)
+      WalkthroughStep(
+        prompt:
+            'Take 1 whole ($denominator parts) from $rawSumTop. What is left?',
+        answer: '$left',
+        distractors: stepDistractors([rawSumTop, denominator], answer: left),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('wholes: $wholes', mark: worked),
+            WorkLine('$rawSumTop/$denominator = 1 and ?', mark: asking),
+          ],
+        ),
+        practices: 'sub_within_20',
+      ),
+    if (factor > 1)
+      _commonFactorStep(left, denominator, [
+        problem,
+        wholesLine,
+        fractionLine,
+      ]),
+    WalkthroughStep(
+      prompt: factor > 1
+          ? 'Divide $left and $denominator by $factor. What is the whole '
+                'answer?'
+          : left == 0
+          ? 'Put the wholes together. What is the answer?'
+          : 'Put the wholes and the fraction together. What is the answer?',
+      answer: correct,
+      distractors: _mixedStepChoices(sumF, [
+        if (carried && left > 0) '$wholes $left/$denominator',
+        if (carried) '$wholes',
+        if (left > 0) '${totalWholes + 1} $left/$denominator',
+        '$wholes $rawSumTop/${denominator * 2}',
+      ]),
+      answerFormat: AnswerFormat.mixedNumber,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          wholesLine,
+          fractionLine,
+          const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'add_mixed_like_denom',
     prompt: '$w1 $n1/$denominator + $w2 $n2/$denominator = ?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Add the wholes: $w1 + $w2 = ${w1 + w2}.',
       'Add the tops: $n1 + $n2 = $rawSumTop, over $denominator.',
@@ -1208,11 +1567,109 @@ GeneratedQuestion subMixedLikeDenom(Random rand) {
     ],
     rand,
   );
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('$w1 $n1/$denominator − $w2 $n2/$denominator');
+  // The first fraction's top and wholes once a whole has been traded.
+  final topNow = borrowed ? n1 + denominator : n1;
+  final wholesNow = borrowed ? w1 - 1 : w1;
+  final factor = rawTop.gcd(denominator);
+  final traded = WorkLine(
+    '$w1 $n1/$denominator = $wholesNow $topNow/$denominator',
+    mark: worked,
+  );
+  final topsLine = WorkLine('fraction: $rawTop/$denominator', mark: worked);
+  final wholesLine = WorkLine('wholes: $rawWholes', mark: worked);
+  final steps = [
+    if (borrowed)
+      WalkthroughStep(
+        prompt: 'Trade 1 whole for $denominator parts. How many parts now?',
+        answer: '$topNow',
+        distractors: stepDistractors([
+          denominator,
+          n1 + 10,
+          n2 - n1,
+        ], answer: topNow),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine(
+              '$w1 $n1/$denominator = $wholesNow ?/$denominator',
+              mark: asking,
+            ),
+          ],
+        ),
+        practices: 'add_within_20',
+      ),
+    WalkthroughStep(
+      prompt: 'Take away the tops of the fractions. What is left?',
+      answer: '$rawTop',
+      distractors: stepDistractors([
+        topNow + n2,
+        if (borrowed) n2 - n1,
+        rawTop + 1,
+      ], answer: rawTop),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          if (borrowed) traded,
+          WorkLine('tops: $topNow − $n2 = ?', mark: asking),
+        ],
+      ),
+      practices: 'sub_within_20',
+    ),
+    WalkthroughStep(
+      prompt: borrowed
+          ? 'You traded 1 of the $w1 wholes. Now take away the wholes.'
+          : 'Now take away the whole numbers. What is left?',
+      answer: '$rawWholes',
+      distractors: stepDistractors([
+        w1 - w2,
+        wholesNow + w2,
+        rawWholes + 1,
+      ], answer: rawWholes),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          if (borrowed) traded,
+          topsLine,
+          WorkLine('wholes: $wholesNow − $w2 = ?', mark: asking),
+        ],
+      ),
+      practices: 'sub_within_10',
+    ),
+    if (factor > 1)
+      _commonFactorStep(rawTop, denominator, [problem, wholesLine, topsLine]),
+    WalkthroughStep(
+      prompt: factor > 1
+          ? 'Divide $rawTop and $denominator by $factor. What is the whole '
+                'answer?'
+          : rawWholes == 0
+          ? 'No wholes are left. So what is the answer?'
+          : 'Put the wholes and the fraction together. What is the answer?',
+      answer: correct,
+      distractors: _mixedStepChoices(diffF, [
+        if (borrowed) '${w1 - w2} $rawTop/$denominator',
+        '$rawWholes ${n1 + n2}/$denominator',
+        '${rawWholes + 1} $rawTop/$denominator',
+      ]),
+      answerFormat: AnswerFormat.mixedNumber,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          wholesLine,
+          topsLine,
+          const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'sub_mixed_like_denom',
     prompt: '$w1 $n1/$denominator − $w2 $n2/$denominator = ?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       if (borrowed) 'Top: $n1 < $n2 → borrow 1 from the wholes.',
       if (borrowed)
@@ -1267,11 +1724,144 @@ GeneratedQuestion addMixedUnlikeDenom(Random rand) {
     ],
     rand,
   );
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final top1 = n1 * (common ~/ d1);
+  final top2 = n2 * (common ~/ d2);
+  final problem = WorkLine('$w1 $n1/$d1 + $w2 $n2/$d2');
+  final rawTop = top1 + top2;
+  final carried = rawTop >= common;
+  final left = carried ? rawTop - common : rawTop;
+  final wholes = w1 + w2;
+  final factor = left == 0 ? 1 : left.gcd(common);
+  final fractionLine = WorkLine(
+    !carried
+        ? 'fractions: $rawTop/$common'
+        : left == 0
+        ? '$rawTop/$common = 1 whole'
+        : '$rawTop/$common = 1 $left/$common',
+    mark: worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'The bottoms must match. What is the smallest number both $d1 and '
+          '$d2 go into?',
+      answer: '$common',
+      distractors: stepDistractors([
+        d1 + d2,
+        if (d1 * d2 != common) d1 * d2 else common * 2,
+        max(d1, d2),
+      ], answer: common),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('both bottoms = ?', mark: asking),
+        ],
+      ),
+    ),
+    // A fraction that already has the common bottom needs no step.
+    if (d1 != common)
+      WalkthroughStep(
+        prompt: 'Change $n1/$d1 so its bottom is $common. What goes on top?',
+        answer: '$top1',
+        distractors: stepDistractors([
+          n1,
+          common ~/ d1,
+          n1 + common - d1,
+        ], answer: top1),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('$n1/$d1 = ?/$common', mark: asking),
+          ],
+        ),
+      ),
+    if (d2 != common)
+      WalkthroughStep(
+        prompt: 'Change $n2/$d2 so its bottom is $common. What goes on top?',
+        answer: '$top2',
+        distractors: stepDistractors([
+          n2,
+          common ~/ d2,
+          n2 + common - d2,
+        ], answer: top2),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            if (d1 != common) WorkLine('$n1/$d1 = $top1/$common', mark: worked),
+            WorkLine('$n2/$d2 = ?/$common', mark: asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'Same bottoms now. Add the tops. What do you get?',
+      answer: '$rawTop',
+      distractors: stepDistractors([
+        n1 + n2,
+        rawTop + 1,
+        rawTop - 1,
+      ], answer: rawTop),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$top1/$common + $top2/$common = ?/$common', mark: asking),
+        ],
+      ),
+      practices: 'add_within_100',
+    ),
+    if (carried && left > 0)
+      WalkthroughStep(
+        prompt: 'Take 1 whole ($common parts) from $rawTop. What is left?',
+        answer: '$left',
+        distractors: stepDistractors([rawTop, common], answer: left),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('fractions: $rawTop/$common', mark: worked),
+            WorkLine('$rawTop/$common = 1 and ?', mark: asking),
+          ],
+        ),
+        practices: 'sub_within_100',
+      ),
+  ];
+  // Simplifying gets a step of its own when there is room for one.
+  final simplifyStep = factor > 1 && steps.length <= 4;
+  if (simplifyStep) {
+    steps.add(_commonFactorStep(left, common, [problem, fractionLine]));
+  }
+  final wholesSum = carried ? '$w1 + $w2 + 1' : '$w1 + $w2';
+  steps.add(
+    WalkthroughStep(
+      prompt: simplifyStep
+          ? 'Divide by $factor and add the wholes. Answer?'
+          : factor > 1
+          ? 'Simplify $left/$common and add the wholes. Answer?'
+          : 'Now add the wholes. What is the answer?',
+      answer: correct,
+      distractors: _mixedStepChoices(sumF, [
+        if (carried && left > 0) '$wholes $left/$common',
+        if (carried) '$wholes',
+        '${wholes + (carried ? 1 : 0)} ${n1 + n2}/${d1 + d2}',
+        if (left > 0) '${wholes + (carried ? 2 : 1)} $left/$common',
+      ]),
+      answerFormat: AnswerFormat.mixedNumber,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          fractionLine,
+          WorkLine('wholes: $wholesSum'),
+          const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  );
   return GeneratedQuestion(
     conceptId: 'add_mixed_unlike_denom',
     prompt: '$w1 $n1/$d1 + $w2 $n2/$d2 = ?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Common bottom is $common.',
       '$w1 $n1/$d1 = $scaledA/$common.',
@@ -1331,11 +1921,146 @@ GeneratedQuestion subMixedUnlikeDenom(Random rand) {
     ],
     rand,
   );
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final top1 = n1 * (common ~/ d1);
+  final top2 = n2 * (common ~/ d2);
+  final problem = WorkLine('$w1 $n1/$d1 − $w2 $n2/$d2');
+  final borrowed = top1 < top2;
+  final topNow = borrowed ? top1 + common : top1;
+  final wholesNow = borrowed ? w1 - 1 : w1;
+  final left = topNow - top2;
+  final wholes = wholesNow - w2;
+  final factor = left == 0 ? 1 : left.gcd(common);
+  final fractionLine = WorkLine('fractions: $left/$common', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'The bottoms must match. What is the smallest number both $d1 and '
+          '$d2 go into?',
+      answer: '$common',
+      distractors: stepDistractors([
+        d1 + d2,
+        if (d1 * d2 != common) d1 * d2 else common * 2,
+        max(d1, d2),
+      ], answer: common),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('both bottoms = ?', mark: asking),
+        ],
+      ),
+    ),
+    // A fraction that already has the common bottom needs no step.
+    if (d1 != common)
+      WalkthroughStep(
+        prompt: 'Change $n1/$d1 so its bottom is $common. What goes on top?',
+        answer: '$top1',
+        distractors: stepDistractors([
+          n1,
+          common ~/ d1,
+          n1 + common - d1,
+        ], answer: top1),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('$n1/$d1 = ?/$common', mark: asking),
+          ],
+        ),
+      ),
+    if (d2 != common)
+      WalkthroughStep(
+        prompt: 'Change $n2/$d2 so its bottom is $common. What goes on top?',
+        answer: '$top2',
+        distractors: stepDistractors([
+          n2,
+          common ~/ d2,
+          n2 + common - d2,
+        ], answer: top2),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            if (d1 != common) WorkLine('$n1/$d1 = $top1/$common', mark: worked),
+            WorkLine('$n2/$d2 = ?/$common', mark: asking),
+          ],
+        ),
+      ),
+    if (borrowed)
+      WalkthroughStep(
+        prompt: 'Trade 1 whole for $common parts. How many parts now?',
+        answer: '$topNow',
+        distractors: stepDistractors([
+          common,
+          top1 + 10,
+          top2 - top1,
+        ], answer: topNow),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('$top1/$common − $top2/$common', mark: worked),
+            WorkLine('$w1 $top1/$common = $wholesNow ?/$common', mark: asking),
+          ],
+        ),
+        practices: 'add_within_100',
+      ),
+    WalkthroughStep(
+      prompt: 'Same bottoms now. Take away the tops. What is left?',
+      answer: '$left',
+      distractors: stepDistractors([
+        topNow + top2,
+        (top1 - top2).abs(),
+        left + 1,
+      ], answer: left),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          if (borrowed)
+            WorkLine(
+              '$w1 $top1/$common = $wholesNow $topNow/$common',
+              mark: worked,
+            ),
+          WorkLine('$topNow/$common − $top2/$common = ?/$common', mark: asking),
+        ],
+      ),
+      practices: 'sub_within_100',
+    ),
+  ];
+  // Simplifying gets a step of its own when there is room for one.
+  final simplifyStep = factor > 1 && steps.length <= 4;
+  if (simplifyStep) {
+    steps.add(_commonFactorStep(left, common, [problem, fractionLine]));
+  }
+  steps.add(
+    WalkthroughStep(
+      prompt: simplifyStep
+          ? 'Divide by $factor, then do the wholes. Answer?'
+          : factor > 1
+          ? 'Simplify $left/$common, do the wholes. Answer?'
+          : 'Now take away the wholes. What is the answer?',
+      answer: correct,
+      distractors: _mixedStepChoices(diffF, [
+        if (borrowed) '${w1 - w2} $left/$common',
+        if (left > 0) '${wholes + 1} $left/$common',
+        if (left > 0) '${wholesNow + w2} $left/$common',
+        '${w1 - w2}',
+      ]),
+      answerFormat: AnswerFormat.mixedNumber,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          fractionLine,
+          WorkLine('wholes: $wholesNow − $w2'),
+          const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  );
   return GeneratedQuestion(
     conceptId: 'sub_mixed_unlike_denom',
     prompt: '$w1 $n1/$d1 − $w2 $n2/$d2 = ?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Common bottom is $common.',
       '$w1 $n1/$d1 = $scaledA/$common.',
@@ -1376,11 +2101,126 @@ GeneratedQuestion multMixedNumbers(Random rand) {
     ],
     rand,
   );
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final top = improperA * improperB;
+  final bottom = d1 * d2;
+  final wholes = top ~/ bottom;
+  final over = top % bottom;
+  final problem = WorkLine('$w1 $n1/$d1 × $w2 $n2/$d2');
+  final improper = WorkLine(
+    '$improperA/$d1 × $improperB/$d2',
+    mark: worked,
+  );
+  final unreduced = WorkLine('= $top/$bottom', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Make $w1 $n1/$d1 one fraction. What goes on top?',
+      answer: '$improperA',
+      distractors: stepDistractors([
+        w1 + n1,
+        w1 * n1,
+        w1 * d1,
+      ], answer: improperA),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$w1 $n1/$d1 = ?/$d1', mark: asking),
+        ],
+      ),
+      practices: 'mixed_to_improper',
+    ),
+    WalkthroughStep(
+      prompt: 'Make $w2 $n2/$d2 one fraction. What goes on top?',
+      answer: '$improperB',
+      distractors: stepDistractors([
+        w2 + n2,
+        w2 * n2,
+        w2 * d2,
+      ], answer: improperB),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$w1 $n1/$d1 = $improperA/$d1', mark: worked),
+          WorkLine('$w2 $n2/$d2 = ?/$d2', mark: asking),
+        ],
+      ),
+      practices: 'mixed_to_improper',
+    ),
+    WalkthroughStep(
+      prompt: 'Now multiply the tops. What do you get?',
+      answer: '$top',
+      distractors: stepDistractors([
+        improperA + improperB,
+        top + improperA,
+        top - improperB,
+      ], answer: top),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          improper,
+          const WorkLine('top = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Multiply the bottoms. What do you get?',
+      answer: '$bottom',
+      distractors: stepDistractors([d1 + d2, max(d1, d2)], answer: bottom),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          improper,
+          WorkLine('= $top/?', mark: asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    if (over != 0)
+      WalkthroughStep(
+        prompt: '$bottom parts make 1 whole. How many wholes in $top?',
+        answer: '$wholes',
+        distractors: stepDistractors([
+          wholes + 1,
+          wholes - 1,
+          over,
+        ], answer: wholes),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            unreduced,
+            const WorkLine('wholes = ?', mark: asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: over == 0
+          ? 'How many wholes is $top/$bottom?'
+          : '$wholes wholes use ${wholes * bottom} of $top parts. The answer?',
+      answer: correct,
+      distractors: _mixedStepChoices(productF, [
+        '${w1 * w2} ${n1 * n2}/$bottom',
+        if (over != 0) '${wholes + 1} $over/$bottom',
+        if (over != 0) '$wholes',
+      ]),
+      answerFormat: AnswerFormat.mixedNumber,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          unreduced,
+          if (over != 0)
+            WorkLine('$wholes wholes = ${wholes * bottom} parts', mark: worked),
+          const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'mult_mixed_numbers',
     prompt: '$w1 $n1/$d1 × $w2 $n2/$d2 = ?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Make them improper: $improperA/$d1 and $improperB/$d2.',
       'Tops: $improperA × $improperB = ${improperA * improperB}.',
@@ -1459,6 +2299,70 @@ GeneratedQuestion fractionAsDivision(Random rand) {
     ],
     rand,
   );
+  final story =
+      '$name has $cookies $item to share equally among '
+      '$kids friends. How much does each friend get?';
+  final sharing = WorkLine('$cookies ÷ $kids', mark: DiagramMark.worked);
+  final onePart = WorkLine('1 ÷ $kids = 1/$kids', mark: DiagramMark.worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Which sum shares them fairly?',
+      answer: '$cookies ÷ $kids',
+      distractors: [
+        '$kids ÷ $cookies',
+        '$kids − $cookies',
+        '$cookies × $kids',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['$cookies $item', '$kids friends'],
+        lines: const [WorkLine('each friend: ?', mark: DiagramMark.asking)],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Cut just 1 into $kids equal parts. What fraction is one part?',
+      answer: '1/$kids',
+      distractors: _mixedStepChoices(Fraction(1, kids), [
+        '$kids',
+        '1/${kids - 1}',
+        '1/${kids + 1}',
+      ]),
+      answerFormat: AnswerFormat.fraction,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['$kids friends'],
+        lines: [
+          sharing,
+          WorkLine('1 ÷ $kids = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    if (cookies > 1) ...[
+      WalkthroughStep(
+        prompt: 'Each gets 1/$kids of all $cookies. How much is that?',
+        answer: '$cookies/$kids',
+        distractors: _mixedStepChoices(correctF, [
+          '1/${kids * cookies}',
+          '$kids/$cookies',
+          '$cookies/${kids * cookies}',
+        ]),
+        answerFormat: AnswerFormat.fraction,
+        diagram: WorkBoardSpec(
+          story: story,
+          storyHighlights: ['$cookies $item'],
+          lines: [
+            sharing,
+            onePart,
+            WorkLine('$cookies ÷ $kids = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      if (cookies.gcd(kids) > 1)
+        ..._lowestTermsSteps(cookies, kids, [sharing], story: story),
+    ],
+  ];
   return GeneratedQuestion(
     conceptId: 'fraction_as_division',
     prompt:
@@ -1466,6 +2370,7 @@ GeneratedQuestion fractionAsDivision(Random rand) {
         '$kids friends. How much does each friend get?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Sharing equally means dividing: $cookies ÷ $kids.',
       'That is $cookies/$kids.',
