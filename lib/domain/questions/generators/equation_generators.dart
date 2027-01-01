@@ -46,6 +46,29 @@ List<String> _intDistractors(
 // order_of_operations_no_exp (Grade 5)
 // ─────────────────────────────────────────────────────────────────────────
 
+/// Wrong choices for a walk-through step with a whole-number answer, from
+/// the [slips] a kid would make, with the typeset minus sign.
+List<String> _eqStepWrong(int answer, List<int> slips) => [
+  for (final d in stepDistractors(
+    slips.where((s) => answer < 0 || s >= 0),
+    answer: answer,
+  ))
+    d.replaceFirst('-', _minus),
+];
+
+/// The fact concept a walk-through step `x op y` practices, if it is one.
+String? _eqStepPractices(int x, String op, int y) {
+  if (x < 0 || y < 0) return null;
+  return switch (op) {
+    '+' when x + y <= 20 => 'add_within_20',
+    '−' when x <= 20 && x >= y => 'sub_within_20',
+    '×' when x <= 10 && y <= 10 => 'mult_facts_within_100',
+    '÷' when y >= 1 && y <= 10 && x % y == 0 && x ~/ y <= 10 =>
+      'div_facts_within_100',
+    _ => null,
+  };
+}
+
 /// "3 + 4 × 2 = ?" → 11. Three-operand expressions where the FIRST
 /// operator is + or − and the SECOND is × or ÷ — the only ordering
 /// where naive left-to-right evaluation gives a different (wrong)
@@ -91,6 +114,55 @@ GeneratedQuestion orderOfOperationsNoExp(Random rand) {
     if (attempts > 80) break;
   }
 
+  // Walk-through: pick the part that goes first, do it, then finish.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('$a $op1 $b $op2 $c');
+  final first = _apply(b, op2, c)!;
+  final firstDone = WorkLine('$b $op2 $c = $first', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Which part do you work out first?',
+      answer: '$b $op2 $c',
+      distractors: ['$a $op1 $b'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [problem]),
+    ),
+    WalkthroughStep(
+      prompt: 'Do that part. What do you get?',
+      answer: '$first',
+      distractors: _eqStepWrong(first, [
+        b + c,
+        if (op2 == '×') b * (c - 1) else first + 1,
+        if (op2 == '×') b * (c + 1) else b - c,
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$b $op2 $c = ?', mark: asking),
+        ],
+      ),
+      practices: _eqStepPractices(b, op2, c),
+    ),
+    WalkthroughStep(
+      prompt: 'Now do what is left. What is the answer?',
+      answer: _signed(answer),
+      distractors: _eqStepWrong(answer, [
+        wrongAnswer,
+        if (op1 == '+') a - first else a + first,
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          firstDone,
+          WorkLine('$a $op1 $first = ?', mark: asking),
+        ],
+      ),
+      practices: _eqStepPractices(a, op1, first),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'order_of_operations_no_exp',
     prompt: '$a $op1 $b $op2 $c = ?',
@@ -98,6 +170,7 @@ GeneratedQuestion orderOfOperationsNoExp(Random rand) {
     distractors: _intDistractors(answer, <String>[
       _signed(wrongAnswer), // ignored precedence
     ], rand),
+    steps: steps,
     explanation: [
       '× and ÷ before + and −.',
       '$a $op1 $b $op2 $c = ${_signed(answer)}.',
@@ -188,6 +261,91 @@ GeneratedQuestion nestedGrouping(Random rand) {
       ? '($a $inner $b) $outer $c = ?'
       : '$a $outer ($b $inner $c) = ?';
 
+  // Walk-through: the parentheses, then the rest. A negative value from
+  // the parentheses gets one step of its own to turn two signs into one.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final left = parenOnLeft ? a : b;
+  final right = parenOnLeft ? b : c;
+  final insideText = '$left $inner $right';
+  final otherText = parenOnLeft ? '$b $outer $c' : '$a $outer $b';
+  final value = _apply(left, inner, right)!;
+  final problem = WorkLine(prompt.replaceFirst(' = ?', ''));
+  final insideDone = WorkLine(
+    '$insideText = ${_signed(value)}',
+    mark: worked,
+  );
+  // What is left once the parentheses are one number.
+  final shown = value < 0 ? '($_minus${-value})' : '$value';
+  var rest = parenOnLeft ? '${_signed(value)} $outer $c' : '$a $outer $shown';
+  var restFirst = parenOnLeft ? value : a;
+  var restOp = outer;
+  var restSecond = parenOnLeft ? c : value;
+  WalkthroughStep? signStep;
+  // Only + and − can meet a negative here: the result is never negative.
+  if (value < 0 && (outer == '+' || (outer == '−' && !parenOnLeft))) {
+    restFirst = parenOnLeft ? c : a;
+    restOp = !parenOnLeft && outer == '−' ? '+' : '−';
+    restSecond = -value;
+    final same = '$restFirst $restOp $restSecond';
+    signStep = WalkthroughStep(
+      prompt: 'Which one means the same as $rest?',
+      answer: same,
+      distractors: [
+        '$restFirst ${restOp == '+' ? _minus : '+'} $restSecond',
+        if (parenOnLeft && restFirst != restSecond)
+          '$restSecond $_minus $restFirst',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [problem, insideDone, WorkLine(rest)]),
+    );
+    rest = same;
+  }
+  final steps = [
+    // Skipped when both pairs read the same, as in 5 − (5 − 5).
+    if (insideText != otherText)
+      WalkthroughStep(
+        prompt: 'Which part do you work out first?',
+        answer: insideText,
+        distractors: [otherText],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(lines: [problem]),
+      ),
+    WalkthroughStep(
+      prompt: 'Work out the inside of the parentheses.',
+      answer: _signed(value),
+      // The pad only has a − key when the question's own choices do.
+      entry: value < 0 ? StepEntry.choices : StepEntry.auto,
+      distractors: _eqStepWrong(value, [
+        if (value < 0) -value,
+        if (inner == '+') left - right else left + right,
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$insideText = ?', mark: asking),
+        ],
+      ),
+      practices: _eqStepPractices(left, inner, right),
+    ),
+    ?signStep,
+    WalkthroughStep(
+      prompt: 'Now do what is left. What is the answer?',
+      answer: _signed(answer),
+      distractors: _eqStepWrong(answer, [withoutParens]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          insideDone,
+          WorkLine('$rest = ?', mark: asking),
+        ],
+      ),
+      practices: _eqStepPractices(restFirst, restOp, restSecond),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'nested_grouping',
     prompt: prompt,
@@ -195,6 +353,7 @@ GeneratedQuestion nestedGrouping(Random rand) {
     distractors: _intDistractors(answer, <String>[
       _signed(withoutParens), // ignored the parens entirely
     ], rand),
+    steps: steps,
     explanation: [
       'Do what is inside the parentheses first:',
       if (parenOnLeft) ...[
@@ -244,11 +403,56 @@ GeneratedQuestion evaluateExpression(Random rand) {
     '${(a + b) * x}',
   ];
 
+  // Walk-through: what ax means, multiply, add.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('${a}x + $b,  x = $x');
+  final product = a * x;
+  final substituted = WorkLine('$a × $x + $b', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'x is $x. What does ${a}x mean?',
+      answer: '$a × $x',
+      distractors: ['$a + $x', '$a$x'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [problem]),
+    ),
+    WalkthroughStep(
+      prompt: 'Multiply first. What do you get?',
+      answer: '$product',
+      distractors: _eqStepWrong(product, [a + x, a * (x - 1), a * (x + 1)]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          substituted,
+          WorkLine('$a × $x = ?', mark: asking),
+        ],
+      ),
+      practices: _eqStepPractices(a, '×', x),
+    ),
+    WalkthroughStep(
+      prompt: 'Now add the $b. What is the value?',
+      answer: correct,
+      distractors: _eqStepWrong(answer, [product, a * (x + b), answer - 10]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          substituted,
+          WorkLine('$a × $x = $product', mark: worked),
+          WorkLine('$product + $b = ?', mark: asking),
+        ],
+      ),
+      practices: _eqStepPractices(product, '+', b),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'evaluate_expression',
     prompt: 'Evaluate ${a}x + $b when x = $x.',
     correctAnswer: correct,
     distractors: _intDistractors(answer, candidates, rand),
+    steps: steps,
     explanation: [
       'Substitute x = $x: $a × $x + $b.',
       '$a × $x = ${a * x}.',
@@ -301,11 +505,42 @@ GeneratedQuestion _buildOneStepAddition(
     '${q + p}',
     '${(q - p).abs()}',
   ];
+  // Walk-through: choose the move that gets x alone, then make it.
+  final undo = isAddition ? 'subtract $p' : 'add $p';
+  final inverse = isAddition ? _minus : '+';
+  final problem = WorkLine('x $op $p = $q');
+  final steps = [
+    WalkthroughStep(
+      prompt: 'To get x alone, what do you do to both sides?',
+      answer: undo,
+      distractors: [
+        if (isAddition) 'add $p' else 'subtract $p',
+        if (p != q) '${isAddition ? 'subtract' : 'add'} $q',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [problem]),
+    ),
+    WalkthroughStep(
+      prompt: 'Work out the right side. What is x?',
+      answer: correct,
+      distractors: _eqStepWrong(x, [if (isAddition) q + p else q - p]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('x = $q $inverse $p', mark: DiagramMark.worked),
+          const WorkLine('x = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: _eqStepPractices(q, inverse, p),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'solve_one_step_eq_addition',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _intDistractors(x, candidates, rand),
+    steps: steps,
     explanation: [
       if (isAddition)
         'Subtract $p from both sides: x = $q − $p.'
@@ -351,11 +586,46 @@ GeneratedQuestion _buildOneStepMult(
     '${(q - p).abs()}',
     '${q + p}',
   ];
+  // Walk-through: choose the move that gets x alone, then make it.
+  final inverse = isMult ? '÷' : '×';
+  final problem = WorkLine(isMult ? '${p}x = $q' : 'x ÷ $p = $q');
+  final steps = [
+    WalkthroughStep(
+      prompt: isMult
+          ? 'x is multiplied by $p. What undoes that on both sides?'
+          : 'x is divided by $p. What undoes that on both sides?',
+      answer: isMult ? 'divide by $p' : 'multiply by $p',
+      distractors: [
+        if (isMult) 'multiply by $p' else 'divide by $p',
+        if (isMult) 'subtract $p' else 'add $p',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [problem]),
+    ),
+    WalkthroughStep(
+      prompt: 'Work out the right side. What is x?',
+      answer: correct,
+      distractors: _eqStepWrong(x, [
+        if (isMult) q - p else q + p,
+        if (!isMult) q ~/ p,
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('x = $q $inverse $p', mark: DiagramMark.worked),
+          const WorkLine('x = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: _eqStepPractices(q, inverse, p),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'solve_one_step_eq_mult',
     prompt: isMult ? 'Solve for x: ${p}x = $q' : 'Solve for x: x ÷ $p = $q',
     correctAnswer: correct,
     distractors: _intDistractors(x, candidates, rand),
+    steps: steps,
     explanation: [
       if (isMult)
         'Divide both sides by $p: x = $q ÷ $p.'
@@ -393,11 +663,63 @@ GeneratedQuestion solveTwoStepEq(Random rand) {
     '${r - p}',
   ];
 
+  // Walk-through: which to undo first, what px equals, then x.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('${p}x $op $q = $r');
+  final inverse = isPlus ? _minus : '+';
+  final px = p * x;
+  final undone = WorkLine('${p}x = $r $inverse $q', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'To get x alone, what do you do to both sides first?',
+      answer: isPlus ? 'subtract $q' : 'add $q',
+      distractors: [
+        if (isPlus) 'add $q' else 'subtract $q',
+        'divide by $p',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [problem]),
+    ),
+    WalkthroughStep(
+      prompt: 'Work out the right side. What does ${p}x equal?',
+      answer: '$px',
+      distractors: _eqStepWrong(px, [
+        if (isPlus) r + q else r - q,
+        r,
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          undone,
+          WorkLine('${p}x = ?', mark: asking),
+        ],
+      ),
+      practices: _eqStepPractices(r, inverse, q),
+    ),
+    WalkthroughStep(
+      prompt: '$p times what number makes $px?',
+      answer: correct,
+      distractors: _eqStepWrong(x, [px - p, x + 1, x - 1]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          undone,
+          WorkLine('${p}x = $px', mark: worked),
+          const WorkLine('x = ?', mark: asking),
+        ],
+      ),
+      practices: _eqStepPractices(px, '÷', p),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'solve_two_step_eq',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _intDistractors(x, candidates, rand),
+    steps: steps,
     explanation: [
       if (isPlus)
         'Subtract $q from both sides: ${p}x = $r − $q = ${p * x}.'
@@ -411,6 +733,79 @@ GeneratedQuestion solveTwoStepEq(Random rand) {
 // ─────────────────────────────────────────────────────────────────────────
 // expand_linear_expression (Grade 7)
 // ─────────────────────────────────────────────────────────────────────────
+
+/// The walk-through for `a(x op b)`: what the a multiplies, the two
+/// products, then the two put together.
+List<WalkthroughStep> _eqDistributeSteps(
+  int a,
+  int b,
+  String op,
+  String lastPrompt,
+) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('$a(x $op $b)');
+  final product = a * b;
+  final xDone = WorkLine('$a × x = ${a}x', mark: worked);
+  final flipped = op == '+' ? _minus : '+';
+  return [
+    WalkthroughStep(
+      prompt: 'What does the $a outside multiply?',
+      answer: 'x and $b',
+      distractors: ['only x', 'only $b'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [problem]),
+    ),
+    WalkthroughStep(
+      prompt: 'Start with the x. What is $a times x?',
+      answer: '${a}x',
+      distractors: ['x + $a', 'x'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$a × x = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now the other number inside.',
+      answer: '$product',
+      // Choices: a question answered with an expression has no pad.
+      entry: StepEntry.choices,
+      distractors: _eqStepWrong(product, [a + b, a * (b - 1), a * (b + 1)]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          xDone,
+          WorkLine('$a × $b = ?', mark: asking),
+        ],
+      ),
+      practices: _eqStepPractices(a, '×', b),
+    ),
+    WalkthroughStep(
+      prompt: lastPrompt,
+      answer: '${a}x $op $product',
+      distractors: [
+        '${a}x $flipped $product',
+        '${a}x $op $b',
+        'x $op $product',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          xDone,
+          WorkLine('$a × $b = $product', mark: worked),
+          const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+}
 
 /// "Expand 3(x + 4)" → "3x + 12". MC over four expansion variants
 /// (the right answer, the "didn't distribute" answer, the "added
@@ -437,6 +832,12 @@ GeneratedQuestion expandLinearExpression(Random rand) {
     prompt: prompt,
     correctAnswer: correct,
     distractors: distractors,
+    steps: _eqDistributeSteps(
+      a,
+      b,
+      op,
+      'Put the two parts together, with the same sign as inside.',
+    ),
     explanation: [
       'Distribute $a to both terms inside the parentheses.',
       '$a × x = ${a}x; $a × $b = $product.',
@@ -513,11 +914,100 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
     }
   }
 
+  // Walk-through: spread the minus (subtraction only), count the x's, work
+  // out the plain numbers, write the result.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine(prompt2.replaceFirst('Simplify: ', ''));
+  final spread = WorkLine('${a1}x + $b1 $_minus ${a2}x $_minus $b2');
+  final opened = [
+    problem,
+    if (!isPlus) WorkLine(spread.text, mark: worked),
+  ];
+  final xDone = WorkLine('${a1}x $op ${a2}x = ${actualA}x', mark: worked);
+  final numbersDone = WorkLine(
+    '$b1 $op $b2 = ${_signed(actualB)}',
+    mark: worked,
+  );
+  final size = actualB.abs();
+  final sign = actualB > 0 ? '+' : _minus;
+  final lastWrong = <String>{
+    '${actualA}x ${actualB > 0 ? _minus : '+'} $size',
+    if (!isPlus) '${actualA}x + ${b1 + b2}' else '${actualA + size}x',
+    '${size}x $sign $actualA',
+    '${actualA + 1}x $sign $size',
+  }..remove(correct);
+  final steps = [
+    if (!isPlus)
+      WalkthroughStep(
+        prompt: 'You take away all of (${a2}x + $b2). What do you write?',
+        answer: '$_minus ${a2}x $_minus $b2',
+        distractors: ['$_minus ${a2}x + $b2', '+ ${a2}x + $b2'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('${a1}x + $b1  ?', mark: asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'Put the x terms together. How many x do you have?',
+      answer: '$actualA',
+      // Choices: a question answered with an expression has no pad.
+      entry: StepEntry.choices,
+      distractors: _eqStepWrong(actualA, [
+        if (isPlus) (a1 - a2).abs() else a1 + a2,
+        actualA + 1,
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          ...opened,
+          WorkLine('${a1}x $op ${a2}x = ?x', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now the plain numbers. What do they make?',
+      answer: _signed(actualB),
+      entry: StepEntry.choices,
+      distractors: _eqStepWrong(actualB, [
+        if (actualB < 0) -actualB,
+        if (isPlus) b1 - b2 else b1 + b2,
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          ...opened,
+          xDone,
+          WorkLine('$b1 $op $b2 = ?', mark: asking),
+        ],
+      ),
+      practices: _eqStepPractices(b1, op, b2),
+    ),
+    WalkthroughStep(
+      prompt: 'Put both parts together. Which is it?',
+      answer: correct,
+      distractors: lastWrong.take(3).toList(),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...opened,
+          xDone,
+          numbersDone,
+          const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'add_subtract_linear_expressions',
     prompt: prompt2,
     correctAnswer: correct,
     distractors: distractors.take(3).toList(),
+    steps: steps,
     explanation: [
       'Combine x terms: ${a1}x ${isPlus ? "+" : _minus} ${a2}x = ${actualA}x.',
       'Combine constants: $b1 ${isPlus ? "+" : _minus} $b2 = $actualB.',
@@ -551,6 +1041,12 @@ GeneratedQuestion equivalentExpressionsProps(Random rand) {
     prompt: 'Which is equivalent to $a(x + $b)?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: _eqDistributeSteps(
+      a,
+      b,
+      '+',
+      'Put the two parts together. Which is equivalent?',
+    ),
     explanation: [
       'Distributive property: $a(x + $b) = $a × x + $a × $b.',
       '= ${a}x + ${a * b}.',
