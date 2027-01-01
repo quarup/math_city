@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:math_city/domain/questions/decimal.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
 /// Geometry generators — area + perimeter (Grades 3 & 6), angle
@@ -52,6 +53,25 @@ List<String> _wholeDistractors(
 // area_rectangle_formula (Grade 3)
 // ─────────────────────────────────────────────────────────────────────────
 
+/// A walk-through board for these text-only questions: the question stays
+/// on top, then what the formula gave ([given]), what has been worked out
+/// ([done]) and the line being asked about ([ask]).
+WorkBoardSpec _geometryBoard(
+  String story, {
+  List<String> lit = const [],
+  List<String> given = const [],
+  List<String> done = const [],
+  String? ask,
+}) => WorkBoardSpec(
+  story: story,
+  storyHighlights: lit,
+  lines: [
+    for (final text in given) WorkLine(text),
+    for (final text in done) WorkLine(text, mark: DiagramMark.worked),
+    if (ask != null) WorkLine(ask, mark: DiagramMark.asking),
+  ],
+);
+
 /// "A rectangle has length 7 and width 5. What is its area?" → 35.
 /// Sides chosen so the product fits in [4, 144].
 GeneratedQuestion areaRectangleFormula(Random rand) {
@@ -69,11 +89,36 @@ GeneratedQuestion areaRectangleFormula(Random rand) {
     '${(l + 1) * w}',
   ];
 
+  final story = 'A rectangle has length $l and width $w. What is its area?';
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'Area is the squares that fill the inside. How do you count them?',
+      answer: '$l × $w',
+      distractors: ['$l + $w', '$l + $w + $l + $w'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: _geometryBoard(story, lit: ['length $l', 'width $w']),
+    ),
+    WalkthroughStep(
+      prompt: '$w rows with $l squares in each. How many squares is that?',
+      answer: correct,
+      distractors: stepDistractors([
+        2 * (l + w),
+        l + w,
+        area + l,
+      ], answer: area),
+      diagram: _geometryBoard(story, ask: '$l × $w = ?'),
+      practices: l <= 10 && w <= 10 ? 'mult_facts_within_100' : null,
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'area_rectangle_formula',
-    prompt: 'A rectangle has length $l and width $w. What is its area?',
+    prompt: story,
     correctAnswer: correct,
     distractors: _wholeDistractors(area, candidates, rand),
+    steps: steps,
     explanation: [
       'Area = length × width.',
       '$l × $w = $area.',
@@ -101,9 +146,28 @@ GeneratedQuestion perimeterPolygon(Random rand) {
       // Misconception: 3s.
       '${3 * s}',
     ];
+    final story = 'A square has side length $s. What is its perimeter?';
+    final around = '$s + $s + $s + $s';
+    final steps = [
+      WalkthroughStep(
+        prompt: 'Perimeter is the walk all the way around. Which one is that?',
+        answer: around,
+        distractors: ['$s × $s', '$s + $s'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: _geometryBoard(story, lit: ['square', 'side length $s']),
+      ),
+      WalkthroughStep(
+        prompt: 'Add up all 4 sides. How far around is the square?',
+        answer: correct,
+        distractors: stepDistractors([3 * s, 2 * s, s * s], answer: p),
+        diagram: _geometryBoard(story, ask: '$around = ?'),
+      ),
+    ];
     return GeneratedQuestion(
       conceptId: 'perimeter_polygon',
-      prompt: 'A square has side length $s. What is its perimeter?',
+      prompt: story,
+      steps: steps,
       correctAnswer: correct,
       distractors: _wholeDistractors(p, candidates, rand),
       explanation: [
@@ -124,9 +188,40 @@ GeneratedQuestion perimeterPolygon(Random rand) {
       // Off by 2.
       '${p + 2}',
     ];
+    final story =
+        'A rectangle has length $l and width $w. What is its perimeter?';
+    final half = l + w;
+    final steps = [
+      WalkthroughStep(
+        prompt: 'Perimeter is the walk all the way around. Which one is that?',
+        answer: '$l + $w + $l + $w',
+        distractors: ['$l × $w', '$l + $w'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: _geometryBoard(story, lit: ['length $l', 'width $w']),
+      ),
+      WalkthroughStep(
+        prompt: 'Start with one long side and one short side. How far is that?',
+        answer: '$half',
+        distractors: stepDistractors([l * w, half + 1, half - 1], answer: half),
+        diagram: _geometryBoard(story, ask: '$l + $w = ?'),
+        practices: half <= 20 ? 'add_within_20' : null,
+      ),
+      WalkthroughStep(
+        prompt: 'The other two sides are just as long. How far all the way?',
+        answer: correct,
+        distractors: stepDistractors([half, l * w, p + 2], answer: p),
+        diagram: _geometryBoard(
+          story,
+          done: ['$l + $w = $half'],
+          ask: '$half + $half = ?',
+        ),
+      ),
+    ];
     return GeneratedQuestion(
       conceptId: 'perimeter_polygon',
-      prompt: 'A rectangle has length $l and width $w. What is its perimeter?',
+      prompt: story,
+      steps: steps,
       correctAnswer: correct,
       distractors: _wholeDistractors(p, candidates, rand),
       explanation: [
@@ -159,13 +254,44 @@ GeneratedQuestion areaParallelogram(Random rand) {
     '${2 * (base + height)}',
   ];
 
+  final story =
+      'A parallelogram has base $base and height $height. '
+      'What is its area?';
+  final slid = '$base wide, $height tall';
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'Cut the slanted end off one side and slide it to the other. '
+          'What shape do you get?',
+      answer: 'a rectangle',
+      distractors: const ['a triangle', 'a circle'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: _geometryBoard(story, lit: ['parallelogram']),
+    ),
+    WalkthroughStep(
+      prompt: 'Nothing was added or lost. What is the area of that rectangle?',
+      answer: correct,
+      distractors: stepDistractors([
+        (base * height) ~/ 2,
+        base + height,
+        2 * (base + height),
+      ], answer: area),
+      diagram: _geometryBoard(
+        story,
+        done: ['rectangle: $slid'],
+        ask: '$base × $height = ?',
+      ),
+      practices: 'area_rectangle_formula',
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'area_parallelogram',
-    prompt:
-        'A parallelogram has base $base and height $height. '
-        'What is its area?',
+    prompt: story,
     correctAnswer: correct,
     distractors: _wholeDistractors(area, candidates, rand),
+    steps: steps,
     explanation: [
       'Area of a parallelogram = base × height.',
       '$base × $height = $area.',
@@ -201,13 +327,64 @@ GeneratedQuestion areaTrapezoid(Random rand) {
     '${b1 * h}',
   ];
 
+  final story =
+      'A trapezoid has parallel sides of length $b1 and $b2, and '
+      'height $h. What is its area?';
+  final long = b1 + b2;
+  final both = long * h;
+  final longLine = 'long side: $b1 + $b2 = $long';
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Flip a copy and join it on. How long is the new long side?',
+      answer: '$long',
+      distractors: stepDistractors([
+        b1 * b2,
+        max(b1, b2),
+        long + 1,
+      ], answer: long),
+      diagram: _geometryBoard(
+        story,
+        lit: ['$b1', '$b2'],
+        ask: 'long side: $b1 + $b2 = ?',
+      ),
+      practices: 'add_within_20',
+    ),
+    WalkthroughStep(
+      prompt:
+          'The two make a parallelogram $long wide and $h tall. '
+          'What is its area?',
+      answer: '$both',
+      distractors: stepDistractors([
+        long + h,
+        area,
+        both + h,
+      ], answer: both),
+      diagram: _geometryBoard(
+        story,
+        lit: ['height $h'],
+        done: [longLine],
+        ask: 'both: $long × $h = ?',
+      ),
+      practices: 'area_parallelogram',
+    ),
+    WalkthroughStep(
+      prompt: 'That is two trapezoids. What is the area of just one?',
+      answer: correct,
+      distractors: stepDistractors([both, b1 * h, area + 1], answer: area),
+      diagram: _geometryBoard(
+        story,
+        done: [longLine, 'both: $long × $h = $both'],
+        ask: 'half of $both = ?',
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'area_trapezoid',
-    prompt:
-        'A trapezoid has parallel sides of length $b1 and $b2, and '
-        'height $h. What is its area?',
+    prompt: story,
     correctAnswer: correct,
     distractors: _wholeDistractors(area, candidates, rand),
+    steps: steps,
     explanation: [
       'Area of a trapezoid = ½ × (b₁ + b₂) × h.',
       '½ × ($b1 + $b2) × $h = ½ × ${b1 + b2} × $h = $area.',
@@ -236,11 +413,44 @@ GeneratedQuestion perimeterUnknownSide(Random rand) {
     '${p - 2 * l}',
   ];
 
+  final story =
+      'A rectangle has perimeter $p and length $l. What is its width?';
+  final half = p ~/ 2;
+  final all = '$l + __ + $l + __ = $p';
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'Going around uses 2 lengths and 2 widths. How long is one of each?',
+      answer: '$half',
+      distractors: stepDistractors([p - l, p - 2 * l, p], answer: half),
+      diagram: _geometryBoard(
+        story,
+        lit: ['perimeter $p'],
+        given: [all],
+        ask: 'half of $p = ?',
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'One length and one width make $half. How wide is it?',
+      answer: correct,
+      distractors: stepDistractors([half + l, half, l], answer: w),
+      diagram: _geometryBoard(
+        story,
+        lit: ['length $l'],
+        given: [all],
+        done: ['half of $p = $half'],
+        ask: '$l + ? = $half',
+      ),
+      practices: half <= 20 ? 'sub_within_20' : null,
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'perimeter_unknown_side',
-    prompt: 'A rectangle has perimeter $p and length $l. What is its width?',
+    prompt: story,
     correctAnswer: correct,
     distractors: _wholeDistractors(w, candidates, rand),
+    steps: steps,
     explanation: [
       'Perimeter = 2 × (length + width).',
       'So length + width = $p ÷ 2 = ${p ~/ 2}.',
@@ -275,11 +485,54 @@ GeneratedQuestion areaTriangle(Random rand) {
     '${area + 1}',
   ];
 
+  final story =
+      'A triangle has base $base and height $height. What is its area?';
+  final box = base * height;
+  final boxLine = 'rectangle: $base × $height = $box';
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'Draw a box around it, $base wide and $height tall. '
+          'What is its area?',
+      answer: '$box',
+      distractors: stepDistractors([
+        base + height,
+        2 * (base + height),
+        area,
+      ], answer: box),
+      diagram: _geometryBoard(
+        story,
+        lit: ['base $base', 'height $height'],
+        ask: 'rectangle: $base × $height = ?',
+      ),
+      practices: 'area_rectangle_formula',
+    ),
+    WalkthroughStep(
+      prompt: 'How much of that rectangle does the triangle fill?',
+      answer: 'half of it',
+      distractors: const ['all of it', 'twice as much'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: _geometryBoard(story, done: [boxLine]),
+    ),
+    WalkthroughStep(
+      prompt: 'So what is the area of the triangle?',
+      answer: correct,
+      distractors: stepDistractors([
+        box,
+        base + height,
+        area + 1,
+      ], answer: area),
+      diagram: _geometryBoard(story, done: [boxLine], ask: 'half of $box = ?'),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'area_triangle',
-    prompt: 'A triangle has base $base and height $height. What is its area?',
+    prompt: story,
     correctAnswer: correct,
     distractors: _wholeDistractors(area, candidates, rand),
+    steps: steps,
     explanation: [
       'Area of a triangle = ½ × base × height.',
       '½ × $base × $height = ${base * height} ÷ 2 = $area.',
@@ -731,13 +984,54 @@ GeneratedQuestion parallelLinesTransversal(Random rand) {
     '${answer - 10}',
   ];
 
+  final story =
+      'Two parallel lines are cut by a transversal. One angle is $a°. '
+      'What is the $relation angle?';
+  final where = switch (relation) {
+    'corresponding' =>
+      'Corresponding angles sit in the same spot at each crossing.',
+    'alternate interior' =>
+      'Alternate interior angles are between the lines, on opposite sides.',
+    'alternate exterior' =>
+      'Alternate exterior angles are outside the lines, on opposite sides.',
+    _ => 'Co-interior angles are between the lines, on the same side.',
+  };
+  final rule = isSupplementary ? 'add to 180°' : 'are equal';
+  final steps = [
+    WalkthroughStep(
+      prompt: '$where How are they related?',
+      answer: isSupplementary ? 'they add to 180°' : 'they are equal',
+      distractors: [
+        if (isSupplementary) 'they are equal' else 'they add to 180°',
+        'they add to 90°',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: _geometryBoard(story, lit: ['$relation angle']),
+    ),
+    WalkthroughStep(
+      prompt: 'One of them is $a°. How many degrees is the other?',
+      answer: correct,
+      distractors: stepDistractors([
+        if (isSupplementary) a else 180 - a,
+        if (a < 90) 90 - a,
+        answer + 10,
+      ], answer: answer),
+      diagram: _geometryBoard(
+        story,
+        lit: ['$a°'],
+        done: ['the two angles $rule'],
+        ask: isSupplementary ? '$a° + ?° = 180°' : '$a° = ?°',
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'parallel_lines_transversal',
-    prompt:
-        'Two parallel lines are cut by a transversal. One angle is $a°. '
-        'What is the $relation angle?',
+    prompt: story,
     correctAnswer: correct,
     distractors: _wholeDistractors(answer, candidates, rand),
+    steps: steps,
     explanation: [
       if (isSupplementary)
         'Co-interior (same-side interior) angles add up to 180°.'
@@ -949,13 +1243,56 @@ GeneratedQuestion volumeCylinder(Random rand) {
     Decimal(2 * _piScaled * r * h, _piScale),
   ];
 
+  final story =
+      'A cylinder has radius $r and height $h. What is its volume? '
+      'Use π ≈ 3.14.';
+  final rr = r * r;
+  final stacked = rr * h;
+  final squareLine = '$r × $r = $rr';
+  final steps = [
+    WalkthroughStep(
+      prompt: 'The bottom is a circle. Start with radius × radius. What is it?',
+      answer: '$rr',
+      distractors: stepDistractors([2 * r, r, rr + r], answer: rr),
+      diagram: _geometryBoard(story, lit: ['radius $r'], ask: '$r × $r = ?'),
+    ),
+    if (h > 1)
+      WalkthroughStep(
+        prompt: 'Stack that $h high, as tall as the cylinder. What do you get?',
+        answer: '$stacked',
+        distractors: stepDistractors([
+          rr + h,
+          r * h,
+          stacked + rr,
+        ], answer: stacked),
+        diagram: _geometryBoard(
+          story,
+          lit: ['height $h'],
+          done: [squareLine],
+          ask: '$rr × $h = ?',
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'It is round, so now times π. What is the volume?',
+      answer: correct.toCanonical(),
+      distractors: _decimalDistractors(correct, candidates),
+      answerFormat: AnswerFormat.decimal,
+      diagram: _geometryBoard(
+        story,
+        lit: ['π ≈ 3.14'],
+        done: [squareLine, if (h > 1) '$rr × $h = $stacked'],
+        ask: '3.14 × $stacked = ?',
+      ),
+      practices: 'mult_decimal_by_whole',
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'volume_cylinder',
-    prompt:
-        'A cylinder has radius $r and height $h. What is its volume? '
-        'Use π ≈ 3.14.',
+    prompt: story,
     correctAnswer: correct.toCanonical(),
     distractors: _decimalDistractors(correct, candidates),
+    steps: steps,
     explanation: [
       'Volume of a cylinder = π × r² × height.',
       '3.14 × $r × $r × $h = ${correct.toCanonical()}.',
@@ -992,13 +1329,74 @@ GeneratedQuestion volumeCone(Random rand) {
     Decimal(_piScaled * r * r, _piScale),
   ];
 
+  final story =
+      'A cone has radius $r and height $h. What is its volume? '
+      'Use π ≈ 3.14.';
+  final rr = r * r;
+  final stacked = rr * h;
+  final third = stacked ~/ 3;
+  final squareLine = '$r × $r = $rr';
+  // Both multiplications on one line once done, to keep the board short.
+  final stackedLine = h > 1 ? '$r × $r × $h = $stacked' : squareLine;
+  final steps = [
+    WalkthroughStep(
+      prompt: 'The bottom is a circle. Start with radius × radius. What is it?',
+      answer: '$rr',
+      distractors: stepDistractors([2 * r, r, rr + r], answer: rr),
+      diagram: _geometryBoard(story, lit: ['radius $r'], ask: '$r × $r = ?'),
+    ),
+    if (h > 1)
+      WalkthroughStep(
+        prompt: 'Now times the height, as for a cylinder. What do you get?',
+        answer: '$stacked',
+        distractors: stepDistractors([
+          rr + h,
+          r * h,
+          stacked + rr,
+        ], answer: stacked),
+        diagram: _geometryBoard(
+          story,
+          lit: ['height $h'],
+          done: [squareLine],
+          ask: '$rr × $h = ?',
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'A cone holds only a third of a cylinder. What is a third?',
+      answer: '$third',
+      distractors: stepDistractors([
+        stacked * 3,
+        stacked ~/ 2,
+        stacked,
+      ], answer: third),
+      diagram: _geometryBoard(
+        story,
+        lit: ['cone'],
+        done: [stackedLine],
+        ask: '$stacked ÷ 3 = ?',
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'It is round, so now times π. What is the volume?',
+      answer: correct.toCanonical(),
+      distractors: _decimalDistractors(correct, candidates),
+      answerFormat: AnswerFormat.decimal,
+      diagram: _geometryBoard(
+        story,
+        lit: ['π ≈ 3.14'],
+        done: [stackedLine, '$stacked ÷ 3 = $third'],
+        ask: '3.14 × $third = ?',
+      ),
+      practices: 'mult_decimal_by_whole',
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'volume_cone',
-    prompt:
-        'A cone has radius $r and height $h. What is its volume? '
-        'Use π ≈ 3.14.',
+    prompt: story,
     correctAnswer: correct.toCanonical(),
     distractors: _decimalDistractors(correct, candidates),
+    steps: steps,
     explanation: [
       'Volume of a cone = ⅓ × π × r² × height.',
       '⅓ × 3.14 × $r × $r × $h = ${correct.toCanonical()}.',
@@ -1032,11 +1430,76 @@ GeneratedQuestion volumeSphere(Random rand) {
     Decimal(2 * _piScaled * r * r * r, _piScale),
   ];
 
+  final story = 'A sphere has radius $r. What is its volume? Use π ≈ 3.14.';
+  final rr = r * r;
+  final cube = rr * r;
+  final third = cube ~/ 3;
+  final fourThirds = 4 * third;
+  final squareLine = '$r × $r = $rr';
+  final cubeLine = '$r × $r × $r = $cube';
+  final steps = [
+    WalkthroughStep(
+      prompt: 'A sphere uses the radius three times. Start with two of them.',
+      answer: '$rr',
+      distractors: stepDistractors([2 * r, 3 * r, rr + r], answer: rr),
+      diagram: _geometryBoard(story, lit: ['radius $r'], ask: '$r × $r = ?'),
+    ),
+    WalkthroughStep(
+      prompt: 'Now times the radius a third time. What do you get?',
+      answer: '$cube',
+      distractors: stepDistractors([rr + r, 3 * r, rr * 2], answer: cube),
+      diagram: _geometryBoard(
+        story,
+        lit: ['radius $r'],
+        done: [squareLine],
+        ask: '$rr × $r = ?',
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'A sphere takes four thirds of that. First, what is one third?',
+      answer: '$third',
+      distractors: stepDistractors([cube * 3, cube, third + 3], answer: third),
+      diagram: _geometryBoard(
+        story,
+        done: [cubeLine],
+        ask: '$cube ÷ 3 = ?',
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'You need four of those thirds. What is that?',
+      answer: '$fourThirds',
+      distractors: stepDistractors([
+        third + 4,
+        3 * third,
+        2 * third,
+      ], answer: fourThirds),
+      diagram: _geometryBoard(
+        story,
+        done: [cubeLine, '$cube ÷ 3 = $third'],
+        ask: '4 × $third = ?',
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'It is round, so now times π. What is the volume?',
+      answer: correct.toCanonical(),
+      distractors: _decimalDistractors(correct, candidates),
+      answerFormat: AnswerFormat.decimal,
+      diagram: _geometryBoard(
+        story,
+        lit: ['π ≈ 3.14'],
+        done: [cubeLine, '4/3 of $cube = $fourThirds'],
+        ask: '3.14 × $fourThirds = ?',
+      ),
+      practices: 'mult_decimal_by_whole',
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'volume_sphere',
-    prompt: 'A sphere has radius $r. What is its volume? Use π ≈ 3.14.',
+    prompt: story,
     correctAnswer: correct.toCanonical(),
     distractors: _decimalDistractors(correct, candidates),
+    steps: steps,
     explanation: [
       'Volume of a sphere = ⁴⁄₃ × π × r³.',
       '⁴⁄₃ × 3.14 × $r × $r × $r = ${correct.toCanonical()}.',
