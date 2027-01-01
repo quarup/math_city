@@ -322,8 +322,8 @@ GeneratedQuestion equivalentRatios(Random rand) {
 // Walk-through helpers for the rate word problems
 // ─────────────────────────────────────────────────────────────────────────
 
-/// The first step of a rate word problem: pick the sum, with the numbers it
-/// comes from lit up in the story.
+/// The first step of a rate word problem: pick the operation, with the
+/// numbers it works on lit up in the story.
 WalkthroughStep _chooseSumStep({
   required String prompt,
   required String story,
@@ -339,8 +339,8 @@ WalkthroughStep _chooseSumStep({
   diagram: WorkBoardSpec(story: story, storyHighlights: lit),
 );
 
-/// One sum of a rate word problem: the story, what is already worked out,
-/// and the sum being asked for.
+/// One calculation of a rate word problem: the story, what is already worked
+/// out, and the line being asked for.
 WalkthroughStep _rateSumStep({
   required String prompt,
   required String story,
@@ -479,7 +479,7 @@ GeneratedQuestion unitRate(Random rand) {
   final group = ctx.$2.substring(0, ctx.$2.length - 1);
   final steps = [
     _chooseSumStep(
-      prompt: 'Which sum finds the ${ctx.$1} for just 1 $group?',
+      prompt: 'How do you find the ${ctx.$1} for just 1 $group?',
       story: prompt,
       lit: ['$total ${ctx.$1}', '$divisor ${ctx.$2}'],
       answer: '$total ÷ $divisor',
@@ -543,7 +543,7 @@ GeneratedQuestion unitPricing(Random rand) {
       '(coins per $single)?';
   final steps = [
     _chooseSumStep(
-      prompt: 'Which sum finds the coins for just 1 $single?',
+      prompt: 'How do you find the coins for just 1 $single?',
       story: prompt,
       lit: ['$count $item', '$total coins'],
       answer: '$total ÷ $count',
@@ -551,7 +551,7 @@ GeneratedQuestion unitPricing(Random rand) {
     ),
     _rateSumStep(
       prompt:
-          'Share the coins equally over the $item. '
+          'Share the coins equally among the $item. '
           'How many coins for each one?',
       story: prompt,
       ask: '$total ÷ $count = ?',
@@ -614,7 +614,7 @@ GeneratedQuestion convertUnitsUsingRatio(Random rand) {
   final many = '$cappedQuantity ${c.$1}s';
   final steps = [
     _chooseSumStep(
-      prompt: 'Every ${c.$1} is $factor ${c.$2}. Which sum finds $many?',
+      prompt: 'How do you find the ${c.$2} in $many?',
       story: prompt,
       lit: ['$factor ${c.$2}', many],
       answer: '$factor × $cappedQuantity',
@@ -859,7 +859,12 @@ GeneratedQuestion constantOfProportionality(Random rand) {
       distractors: ['$x = k × $y', '$y = k + $x'],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: WorkBoardSpec(lines: [const WorkLine('y = k × x'), given]),
+      diagram: WorkBoardSpec(
+        lines: [
+          given,
+          const WorkLine('y = k × x', mark: DiagramMark.asking),
+        ],
+      ),
     ),
     WalkthroughStep(
       prompt: 'What number times $x gives $y?',
@@ -917,10 +922,15 @@ GeneratedQuestion proportionalEquation(Random rand) {
       distractors: ['$x = k × $y', '$y = k + $x'],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: WorkBoardSpec(lines: [given, const WorkLine('y = k × x')]),
+      diagram: WorkBoardSpec(
+        lines: [
+          given,
+          const WorkLine('y = k × x', mark: DiagramMark.asking),
+        ],
+      ),
     ),
     WalkthroughStep(
-      prompt: 'What number is k?',
+      prompt: 'What number times $x gives $y?',
       answer: '$k',
       distractors: stepDistractors([y - x, x, k + 1], answer: k),
       // The question is answered by choosing, so no number pad here.
@@ -935,7 +945,7 @@ GeneratedQuestion proportionalEquation(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Now use your k. Which equation works for every x and y?',
+      prompt: 'Write the rule with your k. Which equation is it?',
       answer: correct,
       distractors: distractors,
       entry: StepEntry.choices,
@@ -943,8 +953,9 @@ GeneratedQuestion proportionalEquation(Random rand) {
       diagram: WorkBoardSpec(
         lines: [
           given,
-          const WorkLine('y = k × x'),
+          filled,
           WorkLine('k = $k', mark: DiagramMark.worked),
+          const WorkLine('y = k × x', mark: DiagramMark.asking),
         ],
       ),
     ),
@@ -1015,7 +1026,9 @@ GeneratedQuestion constantSpeed(Random rand) {
       final tens = rate - rate % 10;
       steps = [
         _chooseSumStep(
-          prompt: 'It goes $rate km every hour. Which sum finds $time hours?',
+          prompt:
+              'It goes $rate km every hour. '
+              'How do you find the km for $time hours?',
           story: prompt,
           lit: [pace, '$time hours'],
           answer: '$rate × $time',
@@ -1064,24 +1077,38 @@ GeneratedQuestion constantSpeed(Random rand) {
     case 1:
       steps = [
         _chooseSumStep(
-          prompt: 'It goes $rate km every hour. Which sum finds the hours?',
+          prompt: 'It goes $rate km every hour. How do you find the hours?',
           story: prompt,
           lit: ['$distance $unit', pace],
           answer: '$distance ÷ $rate',
           others: ['$distance × $rate', '$distance − $rate'],
         ),
-        _rateSumStep(
-          prompt: 'How many hours of $rate km each make $distance km?',
-          story: prompt,
-          ask: '$rate × ? = $distance',
-          answer: time,
-          slips: [time + 1, time - 1, time + 2],
-        ),
+        // 15, 25, 35, 45 are past the times tables: count on, an hour at a
+        // time, until the distance is reached.
+        if (rate % 10 == 5)
+          _rateSumStep(
+            prompt:
+                'Count on in ${rate}s, one for each hour. '
+                'How many hours to reach $distance km?',
+            story: prompt,
+            goal: '$rate × ? = $distance',
+            ask: [for (var h = 1; h <= time; h++) '${rate * h}'].join(', '),
+            answer: time,
+            slips: [time + 1, time - 1, time + 2],
+          )
+        else
+          _rateSumStep(
+            prompt: 'How many hours of $rate km each make $distance km?',
+            story: prompt,
+            ask: '$rate × ? = $distance',
+            answer: time,
+            slips: [time + 1, time - 1, time + 2],
+          ),
       ];
     default:
       steps = [
         _chooseSumStep(
-          prompt: 'Which sum finds how far it goes in 1 hour?',
+          prompt: 'How do you find how far it goes in 1 hour?',
           story: prompt,
           lit: ['$distance $unit', '$time hours'],
           answer: '$distance ÷ $time',
