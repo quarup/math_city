@@ -232,8 +232,7 @@ List<WalkthroughStep> _remainderSteps({
             ? 'The $remainder left over cannot fill a box. '
                   'How many FULL boxes?'
             : 'The $remainder left over ${remainder == 1 ? 'needs' : 'need'} '
-                  'a van too. '
-                  'How many vans are needed?',
+                  'a van too. How many vans?',
         answer: '${flavor == 0 ? quotient : quotient + 1}',
         distractors: stepDistractors([
           if (flavor == 0) quotient + 1 else quotient,
@@ -506,7 +505,7 @@ GeneratedQuestion multistepRatioWord(Random rand) {
         prompt: 'How many coins does 1 apple cost?',
         answer: '$pricePerSmall',
         distractors: stepDistractors([
-          smallCost - small,
+          if (smallCost > small) smallCost - small,
           small,
           pricePerSmall + 1,
         ], answer: pricePerSmall),
@@ -575,15 +574,16 @@ GeneratedQuestion rationalsFourOpWord(Random rand) {
     final action = actualDelta >= 0
         ? 'rises by $actualDelta'
         : 'falls by ${-actualDelta}';
+    final degrees = actualDelta.abs() == 1 ? 'degree' : 'degrees';
     final story =
         'The temperature is ${_signed(startTemp)}°C in the morning. '
-        'By noon it $action degrees. What is the temperature at noon, in °C?';
+        'By noon it $action $degrees. What is the temperature at noon, in °C?';
     return GeneratedQuestion(
       conceptId: 'rationals_four_op_word',
       prompt: story,
       steps: _signedChangeSteps(
         story: story,
-        lit: '$action degrees',
+        lit: '$action $degrees',
         start: startTemp,
         delta: actualDelta,
         unit: 'degrees',
@@ -663,9 +663,11 @@ List<WalkthroughStep> _signedChangeSteps({
     prompt: prompt,
     answer: '$end',
     distractors: stepDistractors([
-      -end,
+      // The sign slip only where a sign is in play.
+      if (start < 0 || end < 0) -end,
       start - delta,
       end + 1,
+      end - 1,
     ], answer: end),
     diagram: board([...done, asked]),
   );
@@ -689,8 +691,7 @@ List<WalkthroughStep> _signedChangeSteps({
         ]),
       ),
       WalkthroughStep(
-        prompt:
-            'You move $size in all and used $toZero. How many are still left?',
+        prompt: '$size $way in all, $toZero done. How many more to go?',
         answer: '$rest',
         distractors: stepDistractors([size + toZero, size], answer: rest),
         diagram: board([
@@ -699,7 +700,11 @@ List<WalkthroughStep> _signedChangeSteps({
         ]),
       ),
       last('Go $rest more $way, $side 0. $question', [
-        WorkLine('$rest more $way', mark: DiagramMark.worked),
+        // One line: a third would shrink the board under the keypad.
+        WorkLine(
+          '$toZero $way to 0, then $rest more',
+          mark: DiagramMark.worked,
+        ),
       ]),
     ];
   }
@@ -762,7 +767,8 @@ GeneratedQuestion wordProblemTwoStepEq(Random rand) {
       distractors: [
         '${p}x − $q = $r',
         '${p + q}x = $r',
-        'x + ${p + q} = $r',
+        // With 2 coins each and 2 apples this one is true as well.
+        if (p != 2 || x != 2) 'x + ${p + q} = $r',
       ],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
