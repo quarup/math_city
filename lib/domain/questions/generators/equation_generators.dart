@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
 /// Order-of-operations + expression-evaluation + one-/two-step-equation
@@ -585,11 +586,61 @@ GeneratedQuestion factorLinearExpression(Random rand) {
     'x($k + $constant)',
   ];
 
+  // Walk-through: the shared factor, what is left of the constant, then the
+  // factored form.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final expression = WorkLine('${coeff}x + $constant');
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'What is the biggest number that goes into both $k and $constant?',
+      answer: '$k',
+      distractors: stepDistractors([b, constant, 1], answer: k),
+      practices: 'gcf_two_numbers',
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          expression,
+          const WorkLine('common factor = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '${coeff}x is $k × x. And $constant is $k times what?',
+      answer: '$b',
+      distractors: stepDistractors([constant - k, constant, k], answer: b),
+      practices: 'div_facts_within_100',
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          expression,
+          WorkLine('$k × x + $k × ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Both parts have $k. Take it outside. Which is right?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          expression,
+          WorkLine('$k × x + $k × $b', mark: worked),
+          const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'factor_linear_expression',
     prompt: prompt,
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'GCF of $coeff and $constant is $k.',
       'Split each term: ${coeff}x = $k × x and $constant = $k × $b.',
@@ -625,11 +676,66 @@ GeneratedQuestion solveTwoStepEqDistributive(Random rand) {
     '${x + 1}',
   ];
 
+  // Walk-through: multiply out, undo the adding, undo the multiplying.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final equation = WorkLine('$p(x $op $q) = $r');
+  final product = p * q;
+  final px = p * x;
+  final expanded = WorkLine('${p}x $op $product = $r', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Multiply both parts inside by $p. What is $p × $q?',
+      answer: '$product',
+      distractors: stepDistractors([p + q, q, product + p], answer: product),
+      practices: 'mult_facts_within_100',
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          WorkLine('${p}x $op ? = $r', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: isPlus
+          ? 'Take $product from both sides. What is on the right now?'
+          : 'Add $product to both sides. What is on the right now?',
+      answer: '$px',
+      distractors: stepDistractors([
+        if (isPlus) r + product else (r - product).abs(),
+        r,
+        px + p,
+      ], answer: px),
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          expanded,
+          WorkLine('${p}x = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '$p times x is $px. What is x?',
+      answer: correct,
+      distractors: stepDistractors([px - p, x + 1, x - 1], answer: x),
+      practices: 'div_facts_within_100',
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          expanded,
+          WorkLine('${p}x = $px', mark: worked),
+          const WorkLine('x = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'solve_two_step_eq_distributive',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _intDistractors(x, candidates, rand),
+    steps: steps,
     explanation: [
       'Distribute: ${p}x ${isPlus ? "+" : _minus} ${p * q} = $r.',
       'Then ${isPlus ? "subtract ${p * q}" : "add ${p * q}"} and divide by $p.',
@@ -673,11 +779,90 @@ GeneratedQuestion solveLinearEqOneSolution(Random rand) {
     '${x + 1}',
   ];
 
+  // Walk-through: take the smaller x term off both sides (so nothing goes
+  // negative), then the number on that side, then divide.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final equation = WorkLine('${a}x + $b = ${c}x + $d');
+  final xOnLeft = a > c;
+  final small = xOnLeft ? c : a;
+  final big = xOnLeft ? a : c;
+  final left = big - small;
+  final smallTerm = small == 1 ? 'x' : '${small}x';
+  final term = left == 1 ? 'x' : '${left}x';
+  final product = left * x;
+  final collected = WorkLine(
+    xOnLeft ? '$term + $b = $d' : '$b = $term + $d',
+    mark: worked,
+  );
+  // The number still beside the x term.
+  final beside = xOnLeft ? b : d;
+  final isolated = WorkLine(
+    xOnLeft ? '$term = $product' : '$product = $term',
+    mark: worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'Take $smallTerm from both sides. How many x are left on the '
+          '${xOnLeft ? "left" : "right"}?',
+      answer: '$left',
+      distractors: stepDistractors([big + small, big, small], answer: left),
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          WorkLine(
+            xOnLeft ? '?x + $b = $d' : '$b = ?x + $d',
+            mark: asking,
+          ),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          'Now take $beside from both sides. What number is on the '
+          '${xOnLeft ? "right" : "left"}?',
+      answer: '$product',
+      distractors: stepDistractors([
+        b + d,
+        if (xOnLeft) d else b,
+        product + 1,
+      ], answer: product),
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          collected,
+          WorkLine(xOnLeft ? '$term = ?' : '? = $term', mark: asking),
+        ],
+      ),
+    ),
+    if (left > 1)
+      WalkthroughStep(
+        prompt: '$left times x is $product. What is x?',
+        answer: correct,
+        distractors: stepDistractors([
+          product - left,
+          x + 1,
+          x - 1,
+        ], answer: x),
+        practices: 'div_facts_within_100',
+        diagram: WorkBoardSpec(
+          lines: [
+            equation,
+            collected,
+            isolated,
+            const WorkLine('x = ?', mark: asking),
+          ],
+        ),
+      ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'solve_linear_eq_one_solution',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _intDistractors(x, candidates, rand),
+    steps: steps,
     explanation: [
       // Full walkthrough even when a−c == 1 — the collapsed one-liner
       // ("x = 6.") restated the answer without teaching the two moves.
@@ -716,11 +901,62 @@ GeneratedQuestion inequalityOneVarIntro(Random rand) {
     if (seen.add(c)) distractors.add(c);
   }
 
+  // Walk-through: what the sign says, the "equal is not bigger" trap, then
+  // put the number in.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final value = WorkLine('x = $x');
+  const meaning = WorkLine('> means "is bigger than"', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'What does the sign > mean?',
+      answer: 'is bigger than',
+      distractors: const ['is smaller than', 'is equal to'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          value,
+          const WorkLine('>  means ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Try x > $x. Put $x in for x. Is it true?',
+      answer: 'No, $x is not bigger than $x',
+      distractors: ['Yes, $x is bigger than $x'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          value,
+          meaning,
+          WorkLine('$x > $x ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Put $x in for x in each one. Which is true?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          value,
+          meaning,
+          const WorkLine('< means "is smaller than"'),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'inequality_one_var_intro',
     prompt: 'Which inequality is true when x = $x?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Check each: is x = $x bigger than $cLess? Yes.',
       'So x > $cLess is true.',
@@ -767,11 +1003,69 @@ GeneratedQuestion solveTwoStepInequality(Random rand) {
     if (seen.add(c)) distractors.add(c);
   }
 
+  // Walk-through: undo the adding, undo the multiplying, keep the sign.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final inequality = WorkLine('${p}x + $q $op $r');
+  final product = r - q;
+  final reduced = WorkLine('${p}x $op $product', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Take $q from both sides. What is on the right now?',
+      answer: '$product',
+      distractors: stepDistractors([r + q, r, product + 1], answer: product),
+      practices: 'sub_within_100',
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          inequality,
+          WorkLine('${p}x $op ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Divide both sides by $p. What is $product ÷ $p?',
+      answer: '$boundary',
+      distractors: stepDistractors([
+        product - p,
+        boundary + 1,
+        boundary - 1,
+      ], answer: boundary),
+      practices: 'div_facts_within_100',
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          inequality,
+          reduced,
+          WorkLine('x $op ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'We divided by a positive $p. Which is the answer?',
+      answer: correct,
+      distractors: [
+        'x ${isGreater ? '<' : '>'} $boundary',
+        'x = $boundary',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          inequality,
+          reduced,
+          WorkLine('x ? $boundary', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'solve_two_step_inequality',
     prompt: prompt,
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Subtract $q from both sides: ${p}x $op ${r - q}.',
       'Divide both sides by $p: x $ansOp $boundary.',
@@ -812,11 +1106,72 @@ GeneratedQuestion substituteToCheck(Random rand) {
   final answer = isCorrect ? yesChoice : noChoice;
   final distractors = <String>[if (isCorrect) noChoice else yesChoice];
 
+  // Walk-through: put the number in, finish the left side, compare.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final equation = WorkLine('${p}x $op $q = $r');
+  final times = p * candidate;
+  final left = isPlus ? times + q : times - q;
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Put $candidate where x is. What is $p × $candidate?',
+      answer: '$times',
+      distractors: stepDistractors([
+        p + candidate,
+        times + p,
+        times - p,
+      ], answer: times),
+      practices: times <= 100 ? 'mult_facts_within_100' : null,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          WorkLine('$p × $candidate = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now finish the left side. What do you get?',
+      answer: _signed(left),
+      distractors: [
+        for (final d in stepDistractors([
+          if (isPlus) (times - q).abs() else times + q,
+          times,
+          left + 1,
+        ], answer: left))
+          _signed(int.parse(d)),
+      ],
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          WorkLine('$p × $candidate = $times', mark: worked),
+          WorkLine('$times $op $q = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Are the two sides equal? Is x = $candidate a solution?',
+      answer: answer,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          WorkLine('left side = ${_signed(left)}', mark: worked),
+          WorkLine('right side = $r'),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'substitute_to_check',
     prompt: 'Is x = $candidate a solution to ${p}x $op $q = $r?',
     correctAnswer: answer,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Substitute x = $candidate into the left side.',
       'Result: ${isPlus ? p * candidate + q : p * candidate - q}.',
@@ -853,11 +1208,82 @@ GeneratedQuestion solveLinearEqWithDistribCollect(Random rand) {
     '${x + 1}',
   ];
 
+  // Walk-through: multiply out, collect the x terms, take the number off,
+  // divide.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final equation = WorkLine('$a(x + $b) + ${c}x = $d');
+  final product = a * b;
+  final coeff = a + c;
+  final rest = d - product;
+  final cTerm = c == 1 ? 'x' : '${c}x';
+  final expanded = WorkLine('${a}x + $product + $cTerm = $d', mark: worked);
+  final collected = WorkLine('${coeff}x + $product = $d', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Multiply both parts inside by $a. What is $a × $b?',
+      answer: '$product',
+      distractors: stepDistractors([a + b, b, product + a], answer: product),
+      practices: 'mult_facts_within_100',
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          WorkLine('${a}x + ? + $cTerm = $d', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Put ${a}x and $cTerm together. How many x is that?',
+      answer: '$coeff',
+      distractors: stepDistractors([a * c, a, coeff + product], answer: coeff),
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          expanded,
+          WorkLine('?x + $product = $d', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Take $product from both sides. What is on the right now?',
+      answer: '$rest',
+      distractors: stepDistractors([
+        d + product,
+        d - b,
+        rest + 1,
+      ], answer: rest),
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          expanded,
+          collected,
+          WorkLine('${coeff}x = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '$coeff times x is $rest. What is x?',
+      answer: correct,
+      distractors: stepDistractors([rest - coeff, x + 1, x - 1], answer: x),
+      practices: rest <= 100 ? 'div_facts_within_100' : null,
+      diagram: WorkBoardSpec(
+        lines: [
+          equation,
+          expanded,
+          collected,
+          WorkLine('${coeff}x = $rest', mark: worked),
+          const WorkLine('x = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'solve_linear_eq_with_distrib_collect',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _intDistractors(x, candidates, rand),
+    steps: steps,
     explanation: [
       'Distribute: ${a}x + ${a * b} + ${c}x = $d.',
       'Combine x terms: ${a + c}x + ${a * b} = $d.',
@@ -946,6 +1372,17 @@ GeneratedQuestion solveLinearEqNoOrInf(Random rand) {
 // solve_system_substitution (Grade 8)
 // ─────────────────────────────────────────────────────────────────────────
 
+/// One side of a line `y = mx + b` as written: `−x + 4`, `3x`, `2x − 5`.
+String _systemSide(int m, int b) {
+  final term = m == 1
+      ? 'x'
+      : m == -1
+      ? '${_minus}x'
+      : '${_signed(m)}x';
+  if (b == 0) return term;
+  return b > 0 ? '$term + $b' : '$term $_minus ${-b}';
+}
+
 /// "Solve: y = 2x + 1 and y = −x + 7" → "(2, 5)". Both equations in
 /// slope-intercept form; pick (x, y) integer first and back-build two
 /// distinct lines through that point. Answer is the ordered-pair string.
@@ -989,11 +1426,151 @@ GeneratedQuestion solveSystemSubstitution(Random rand) {
     if (m1 != 0 && b1 % m1 == 0 && -b1 ~/ m1 != x)
       '(${_signed(-b1 ~/ m1)}, ${_signed(0)})',
   ];
+  // Walk-through: set the right sides equal, gather the x terms on the side
+  // with the bigger slope (so nothing goes negative), solve, then put x back.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final side1 = _systemSide(m1, b1);
+  final side2 = _systemSide(m2, b2);
+  final equations = [WorkLine('y = $side1'), WorkLine('y = $side2')];
+  final equal = '$side1 = $side2';
+  final xOnLeft = m1 > m2;
+  final coeff = (m1 - m2).abs();
+  final smallSlope = min(m1, m2);
+  final smallTerm = _systemSide(smallSlope.abs(), 0);
+  // The number beside the x terms, and the one across from them.
+  final beside = xOnLeft ? b1 : b2;
+  final across = xOnLeft ? b2 : b1;
+  final product = across - beside;
+  final term = _systemSide(coeff, 0);
+  String flip(String xSide, String other) =>
+      xOnLeft ? '$xSide = $other' : '$other = $xSide';
+  String withBeside(String xTerm) => beside == 0
+      ? xTerm
+      : beside > 0
+      ? '$xTerm + $beside'
+      : '$xTerm $_minus ${-beside}';
+  final gathered = WorkLine(
+    flip(withBeside(term), _signed(across)),
+    mark: worked,
+  );
+  final solved = WorkLine('x = $x', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Both right sides equal y. What can you write next?',
+      answer: equal,
+      distractors: ['$side1 = 0', '$side2 = 0', '$side1 = ${_minus}y'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: equations),
+    ),
+    WalkthroughStep(
+      prompt:
+          '${smallSlope < 0 ? "Add $smallTerm to" : "Take $smallTerm from"} '
+          'both sides. How many x are on the ${xOnLeft ? "left" : "right"}?',
+      answer: '$coeff',
+      distractors: stepDistractors([
+        (m1 + m2).abs(),
+        m1.abs(),
+        m2.abs(),
+      ], answer: coeff),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...equations,
+          WorkLine(equal, mark: worked),
+          WorkLine(flip(withBeside('?x'), _signed(across)), mark: asking),
+        ],
+      ),
+    ),
+    if (beside != 0)
+      WalkthroughStep(
+        prompt:
+            '${beside > 0 ? "Take $beside from" : "Add ${-beside} to"} both '
+            'sides. What number is on the ${xOnLeft ? "right" : "left"}?',
+        answer: '$product',
+        distractors: stepDistractors([
+          (across + beside).abs(),
+          across.abs(),
+          product + 1,
+        ], answer: product),
+        entry: StepEntry.choices,
+        diagram: WorkBoardSpec(
+          lines: [
+            ...equations,
+            gathered,
+            WorkLine(flip(term, '?'), mark: asking),
+          ],
+        ),
+      ),
+    if (coeff > 1)
+      WalkthroughStep(
+        prompt: '$coeff times x is $product. What is x?',
+        answer: '$x',
+        distractors: stepDistractors([
+          product - coeff,
+          x + 1,
+          x - 1,
+        ], answer: x),
+        practices: 'div_facts_within_100',
+        entry: StepEntry.choices,
+        diagram: WorkBoardSpec(
+          lines: [
+            ...equations,
+            WorkLine(flip(term, '$product'), mark: worked),
+            const WorkLine('x = ?', mark: asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'Put $x where x is in y = $side2. What is y?',
+      answer: '$y',
+      distractors: stepDistractors([
+        if (b2 > 0) b2,
+        (m2 * x - b2).abs(),
+        y + 1,
+      ], answer: y),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...equations,
+          solved,
+          const WorkLine('y = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Which point (x, y) solves both equations?',
+      answer: correct,
+      distractors: _stringDistractors(
+        correct,
+        [
+          '(${_signed(y)}, ${_signed(x)})',
+          '(${_signed(-x)}, ${_signed(y)})',
+          '(${_signed(x)}, ${_signed(-y)})',
+        ],
+        x,
+        y,
+      ),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...equations,
+          solved,
+          WorkLine('y = $y', mark: worked),
+          const WorkLine('(x, y) = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'solve_system_substitution',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _stringDistractors(correct, candidates, x, y),
+    steps: steps,
     explanation: [
       'Both equations equal y. Set the right sides equal and solve.',
       '${eqn(m1, b1).substring(4)} = ${eqn(m2, b2).substring(4)} → x = $x.',
@@ -1038,11 +1615,121 @@ GeneratedQuestion solveSystemElimination(Random rand) {
     // Forgot to back-substitute — gave x as the sole answer.
     _signed(x),
   ];
+  // Walk-through: add the equations (x terms, then right sides), solve for x,
+  // put it back into the first equation.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final first = '${term(a, "x")} + ${term(b, "y")} = ${_signed(c1)}';
+  final second = '${term(d, "x")} $_minus ${term(b, "y")} = ${_signed(c2)}';
+  final equations = [WorkLine(first), WorkLine(second)];
+  final coeff = a + d;
+  final total = c1 + c2;
+  final ax = a * x;
+  final by = b * y;
+  final solved = WorkLine('x = $x', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Add the equations, so the y terms cancel. How many x is that?',
+      answer: '$coeff',
+      distractors: stepDistractors([(a - d).abs(), a * d, a], answer: coeff),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...equations,
+          const WorkLine('?x = …', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now add the right sides of the two equations.',
+      answer: '$total',
+      distractors: stepDistractors([
+        (c1 - c2).abs(),
+        c1,
+        total + 1,
+      ], answer: total),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...equations,
+          WorkLine('${coeff}x = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '$coeff times x is $total. What is x?',
+      answer: '$x',
+      distractors: stepDistractors([total - coeff, x + 1, x - 1], answer: x),
+      practices: 'div_facts_within_100',
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...equations,
+          WorkLine('${coeff}x = $total', mark: worked),
+          const WorkLine('x = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Use x = $x in the top equation. What must ${term(b, "y")} be?',
+      answer: '$by',
+      distractors: stepDistractors([c1 + ax, c1 - a, by + 1], answer: by),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...equations,
+          solved,
+          WorkLine('$ax + ${term(b, "y")} = $c1', mark: asking),
+        ],
+      ),
+    ),
+    if (b > 1)
+      WalkthroughStep(
+        prompt: '$b times y is $by. What is y?',
+        answer: '$y',
+        distractors: stepDistractors([by - b, y + 1, y - 1], answer: y),
+        entry: StepEntry.choices,
+        practices: 'div_facts_within_100',
+        diagram: WorkBoardSpec(
+          lines: [
+            ...equations,
+            solved,
+            WorkLine('${term(b, "y")} = $by', mark: worked),
+            const WorkLine('y = ?', mark: asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'Which point (x, y) solves both equations?',
+      answer: correct,
+      distractors: _stringDistractors(
+        correct,
+        [
+          '(${_signed(y)}, ${_signed(x)})',
+          '(${_signed(x)}, ${_signed(b == 1 ? y + 1 : by)})',
+          '(${_signed(x)}, ${_signed(-y)})',
+        ],
+        x,
+        y,
+      ),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...equations,
+          solved,
+          WorkLine('y = $y', mark: worked),
+          const WorkLine('(x, y) = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'solve_system_elimination',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _stringDistractors(correct, candidates, x, y),
+    steps: steps,
     explanation: [
       'Add the equations: ${a + d}x = ${c1 + c2}, so x = $x.',
       'Substitute x = $x back: ${b}y = ${c1 - a * x}, so y = $y.',
