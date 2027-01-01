@@ -95,7 +95,12 @@ GeneratedQuestion areaRectangleFormula(Random rand) {
       prompt:
           'Area is the squares that fill the inside. How do you count them?',
       answer: '$l × $w',
-      distractors: ['$l + $w', '$l + $w + $l + $w'],
+      // A wrong choice must not also count the squares: for 2 by 2,
+      // "2 + 2" does, and for 4 by 4 (or 3 by 6) so does the perimeter sum.
+      distractors: [
+        if (l + w == area) '$l − $w' else '$l + $w',
+        if (2 * (l + w) == area) '$l + $w + $l' else '$l + $w + $l + $w',
+      ],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
       diagram: _geometryBoard(story, lit: ['length $l', 'width $w']),
@@ -152,17 +157,50 @@ GeneratedQuestion perimeterPolygon(Random rand) {
       WalkthroughStep(
         prompt: 'Perimeter is the walk all the way around. Which one is that?',
         answer: around,
-        distractors: ['$s × $s', '$s + $s'],
+        // For side 4, "4 × 4" (4 sides of 4) is the perimeter too.
+        distractors: [
+          if (s == 4) '$s + $s + $s' else '$s × $s',
+          '$s + $s',
+        ],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: _geometryBoard(story, lit: ['square', 'side length $s']),
       ),
-      WalkthroughStep(
-        prompt: 'Add up all 4 sides. How far around is the square?',
-        answer: correct,
-        distractors: stepDistractors([3 * s, 2 * s, s * s], answer: p),
-        diagram: _geometryBoard(story, ask: '$around = ?'),
-      ),
+      if (s <= 10)
+        WalkthroughStep(
+          prompt: 'Add up all 4 sides. How far around is the square?',
+          answer: correct,
+          distractors: stepDistractors([3 * s, 2 * s, s * s], answer: p),
+          diagram: _geometryBoard(story, ask: '$around = ?'),
+        )
+      else ...[
+        // Four two-digit numbers is too much for one step: two sides
+        // first, then double.
+        WalkthroughStep(
+          prompt: 'Start with two of the sides. How far is that?',
+          answer: '${2 * s}',
+          distractors: stepDistractors([
+            2 * s + 10,
+            2 * s - 10,
+            2 * s + 1,
+          ], answer: 2 * s),
+          diagram: _geometryBoard(
+            story,
+            given: ['$around = ?'],
+            ask: '$s + $s = ?',
+          ),
+        ),
+        WalkthroughStep(
+          prompt: 'The other two sides are just as long. How far all the way?',
+          answer: correct,
+          distractors: stepDistractors([3 * s, 2 * s, p + 10], answer: p),
+          diagram: _geometryBoard(
+            story,
+            done: ['$s + $s = ${2 * s}'],
+            ask: '${2 * s} + ${2 * s} = ?',
+          ),
+        ),
+      ],
     ];
     return GeneratedQuestion(
       conceptId: 'perimeter_polygon',
@@ -195,7 +233,12 @@ GeneratedQuestion perimeterPolygon(Random rand) {
       WalkthroughStep(
         prompt: 'Perimeter is the walk all the way around. Which one is that?',
         answer: '$l + $w + $l + $w',
-        distractors: ['$l × $w', '$l + $w'],
+        // Where the area happens to equal the perimeter, "l × w" would
+        // give the right number, so it is not offered as wrong.
+        distractors: [
+          if (l * w == p) '$l + $w + $l' else '$l × $w',
+          '$l + $w',
+        ],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: _geometryBoard(story, lit: ['length $l', 'width $w']),
@@ -344,15 +387,13 @@ GeneratedQuestion areaTrapezoid(Random rand) {
       ], answer: long),
       diagram: _geometryBoard(
         story,
-        lit: ['$b1', '$b2'],
+        lit: ['length $b1 and $b2'],
         ask: 'long side: $b1 + $b2 = ?',
       ),
       practices: 'add_within_20',
     ),
     WalkthroughStep(
-      prompt:
-          'The two make a parallelogram $long wide and $h tall. '
-          'What is its area?',
+      prompt: 'The two make a parallelogram. What is its area?',
       answer: '$both',
       distractors: stepDistractors([
         long + h,
@@ -420,7 +461,8 @@ GeneratedQuestion perimeterUnknownSide(Random rand) {
   final steps = [
     WalkthroughStep(
       prompt:
-          'Going around uses 2 lengths and 2 widths. How long is one of each?',
+          'Going around is 2 lengths and 2 widths. '
+          'How much is 1 length and 1 width?',
       answer: '$half',
       distractors: stepDistractors([p - l, p - 2 * l, p], answer: half),
       diagram: _geometryBoard(
@@ -492,7 +534,7 @@ GeneratedQuestion areaTriangle(Random rand) {
   final steps = [
     WalkthroughStep(
       prompt:
-          'Draw a box around it, $base wide and $height tall. '
+          'Draw a rectangle that just fits around the triangle. '
           'What is its area?',
       answer: '$box',
       distractors: stepDistractors([
@@ -1010,7 +1052,7 @@ GeneratedQuestion parallelLinesTransversal(Random rand) {
       diagram: _geometryBoard(story, lit: ['$relation angle']),
     ),
     WalkthroughStep(
-      prompt: 'One of them is $a°. How many degrees is the other?',
+      prompt: 'So how many degrees is the other angle?',
       answer: correct,
       distractors: stepDistractors([
         if (isSupplementary) a else 180 - a,
@@ -1280,7 +1322,8 @@ GeneratedQuestion volumeCylinder(Random rand) {
       diagram: _geometryBoard(
         story,
         lit: ['π ≈ 3.14'],
-        done: [squareLine, if (h > 1) '$rr × $h = $stacked'],
+        // Both multiplications on one line, to keep the board short.
+        done: [if (h > 1) '$r × $r × $h = $stacked' else squareLine],
         ask: '3.14 × $stacked = ?',
       ),
       practices: 'mult_decimal_by_whole',
@@ -1384,7 +1427,9 @@ GeneratedQuestion volumeCone(Random rand) {
       diagram: _geometryBoard(
         story,
         lit: ['π ≈ 3.14'],
-        done: [stackedLine, '$stacked ÷ 3 = $third'],
+        // Two lines at most under the story, or a typing block shrinks
+        // the board too far; the line kept still shows $stacked.
+        done: ['$stacked ÷ 3 = $third'],
         ask: '3.14 × $third = ?',
       ),
       practices: 'mult_decimal_by_whole',
@@ -1439,7 +1484,7 @@ GeneratedQuestion volumeSphere(Random rand) {
   final cubeLine = '$r × $r × $r = $cube';
   final steps = [
     WalkthroughStep(
-      prompt: 'A sphere uses the radius three times. Start with two of them.',
+      prompt: 'A sphere uses radius × radius × radius. What are the first two?',
       answer: '$rr',
       distractors: stepDistractors([2 * r, 3 * r, rr + r], answer: rr),
       diagram: _geometryBoard(story, lit: ['radius $r'], ask: '$r × $r = ?'),
@@ -1475,7 +1520,7 @@ GeneratedQuestion volumeSphere(Random rand) {
       ], answer: fourThirds),
       diagram: _geometryBoard(
         story,
-        done: [cubeLine, '$cube ÷ 3 = $third'],
+        done: ['$cube ÷ 3 = $third'],
         ask: '4 × $third = ?',
       ),
     ),
@@ -1487,7 +1532,7 @@ GeneratedQuestion volumeSphere(Random rand) {
       diagram: _geometryBoard(
         story,
         lit: ['π ≈ 3.14'],
-        done: [cubeLine, '4/3 of $cube = $fourThirds'],
+        done: ['4/3 of $cube = $fourThirds'],
         ask: '3.14 × $fourThirds = ?',
       ),
       practices: 'mult_decimal_by_whole',
