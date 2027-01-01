@@ -548,6 +548,9 @@ class TwoWayTableSpec extends DiagramSpec {
     required this.colLabels,
     required this.counts,
     this.showTotals = true,
+    this.rowMarks = const {},
+    this.colMarks = const {},
+    this.cellMarks = const [],
   }) : assert(rowLabels.length >= 2, 'need ≥ 2 rows'),
        assert(colLabels.length >= 2, 'need ≥ 2 cols');
 
@@ -556,6 +559,30 @@ class TwoWayTableSpec extends DiagramSpec {
   final List<String> colLabels;
   final List<List<int>> counts;
   final bool showTotals;
+
+  /// Walk-through only: whole rows to tint, heading and totals included,
+  /// by row index. `rowLabels.length` is the Total row and -1 the row of
+  /// column headings.
+  final Map<int, DiagramMark> rowMarks;
+
+  /// Walk-through only: whole columns to tint, by column index.
+  /// `colLabels.length` is the Total column and -1 the column of row
+  /// headings.
+  final Map<int, DiagramMark> colMarks;
+
+  /// Walk-through only: single cells to ring (asking) or keep green
+  /// (worked). A cell's mark wins over its row's and column's.
+  final List<TwoWayCellMark> cellMarks;
+}
+
+/// One marked cell of a [TwoWayTableSpec]. [row] and [col] index the body
+/// counts; `rowLabels.length` / `colLabels.length` address the totals.
+class TwoWayCellMark {
+  const TwoWayCellMark(this.row, this.col, this.mark);
+
+  final int row;
+  final int col;
+  final DiagramMark mark;
 }
 
 /// One stage of a compound experiment in a [TreeDiagramSpec]: a stage
@@ -578,10 +605,31 @@ class TreeDiagramStage {
 ///
 /// Used by `tree_diagram` and `compound_event_probability`.
 class TreeDiagramSpec extends DiagramSpec {
-  const TreeDiagramSpec({required this.stages})
-    : assert(stages.length >= 2, 'need ≥ 2 stages for a tree');
+  const TreeDiagramSpec({
+    required this.stages,
+    this.stageMarks = const [],
+    this.leavesMark = DiagramMark.none,
+    this.path = const [],
+    this.pathMark = DiagramMark.none,
+  }) : assert(stages.length >= 2, 'need ≥ 2 stages for a tree');
 
   final List<TreeDiagramStage> stages;
+
+  /// Walk-through only, one entry per stage (missing entries are
+  /// [DiagramMark.none]). Asking: the branches out of that stage's first
+  /// dot are orange, with a `?` beside the row. Worked: the number of
+  /// branches per dot is written beside the row in green.
+  final List<DiagramMark> stageMarks;
+
+  /// Walk-through only: the count of the bottom row. Asking colors the
+  /// leaf labels orange over a "? outcomes" caption; worked writes
+  /// "N outcomes" under them in green.
+  final DiagramMark leavesMark;
+
+  /// Walk-through only: one outcome index per stage, naming a route from
+  /// the top dot down to one leaf, drawn in [pathMark]'s color.
+  final List<int> path;
+  final DiagramMark pathMark;
 
   /// Total number of leaves (= number of distinct outcome sequences).
   int get leafCount {
@@ -1364,12 +1412,24 @@ enum ShapeKind {
 /// on the wedge. Sectors with the same color name are filled with
 /// the same paint. Used by probability generators.
 class SpinnerSpec extends DiagramSpec {
-  const SpinnerSpec({required this.sectors})
-    : assert(sectors.length >= 2, 'spinner needs at least 2 sectors');
+  const SpinnerSpec({
+    required this.sectors,
+    this.count = DiagramMark.none,
+    this.countOnly,
+  }) : assert(sectors.length >= 2, 'spinner needs at least 2 sectors');
 
   /// The color label for each sector. e.g. `['red', 'red', 'blue']`
   /// means 3 equal sectors, 2 red and 1 blue.
   final List<String> sectors;
+
+  /// Walk-through only: when not [DiagramMark.none], the sectors being
+  /// counted are outlined in the mark's color and numbered 1, 2, 3…, and
+  /// the rest are dimmed.
+  final DiagramMark count;
+
+  /// Which sectors [count] counts: those with this label, or all of them
+  /// when null.
+  final String? countOnly;
 }
 
 /// A circle drawn at a fixed canonical size with optional radius

@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/spoken_text.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 import 'package:math_city/presentation/widgets/speech.dart';
 
 /// Renders a [TwoWayTableSpec] as a bordered grid with header row +
 /// header column + body counts. When [TwoWayTableSpec.showTotals] is
 /// true, an extra Total row + Total column display row/column sums and
 /// the grand total in the corner.
+///
+/// In a walk-through step, [TwoWayTableSpec.rowMarks] and
+/// [TwoWayTableSpec.colMarks] tint a whole row or column (orange = look
+/// here, green = found), and [TwoWayTableSpec.cellMarks] ring one cell.
 class TwoWayTable extends StatelessWidget {
   const TwoWayTable({required this.spec, super.key});
 
@@ -37,15 +42,53 @@ class TwoWayTable extends StatelessWidget {
     ];
     final grandTotal = rowTotals.fold<int>(0, (a, b) => a + b);
 
-    Widget cell(String text, {TextStyle? style, Color? fill}) {
+    // Grid position of a cell: -1 is the heading row / column, the label
+    // count is the Total row / column. Null = unmarked (today's look).
+    final totalRow = spec.rowLabels.length;
+    final totalCol = spec.colLabels.length;
+    Widget cell(
+      String text, {
+      required int row,
+      required int col,
+      TextStyle? style,
+      Color? fill,
+    }) {
+      var ringed = DiagramMark.none;
+      for (final m in spec.cellMarks) {
+        if (m.row == row && m.col == col) ringed = m.mark;
+      }
+      final band = ringed != DiagramMark.none
+          ? ringed
+          : spec.rowMarks[row] ?? spec.colMarks[col] ?? DiagramMark.none;
+      final heading = row == -1 || col == -1;
+      var textStyle = style ?? cellStyle;
+      var background = fill;
+      if (band != DiagramMark.none) {
+        background = band == DiagramMark.asking
+            ? kStepAskingSoft
+            : kStepWorkedSoft;
+        if (heading || ringed != DiagramMark.none) {
+          textStyle = textStyle.copyWith(
+            color: markInk(band),
+            fontWeight: FontWeight.bold,
+            fontStyle: FontStyle.normal,
+          );
+        }
+      }
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        color: fill,
+        color: background,
+        // A ring drawn over the cell, so marking it never moves the grid.
+        foregroundDecoration: ringed == DiagramMark.none
+            ? null
+            : BoxDecoration(
+                border: Border.all(color: markStroke(ringed)!, width: 2.5),
+              ),
         alignment: Alignment.center,
         // Headings are words to hear; the counts are read as numbers.
         child: hasReadableWords(text)
-            ? SpokenLabel(text, style: style ?? cellStyle)
-            : Text(text, style: style ?? cellStyle),
+            ? SpokenLabel(text, style: textStyle)
+            : Text(text, style: textStyle),
       );
     }
 
@@ -64,30 +107,69 @@ class TwoWayTable extends StatelessWidget {
           children: [
             TableRow(
               children: [
-                cell('', fill: headerFill),
-                for (final col in spec.colLabels)
-                  cell(col, style: headerStyle, fill: headerFill),
+                cell('', row: -1, col: -1, fill: headerFill),
+                for (final (c, col) in spec.colLabels.indexed)
+                  cell(
+                    col,
+                    row: -1,
+                    col: c,
+                    style: headerStyle,
+                    fill: headerFill,
+                  ),
                 if (spec.showTotals)
-                  cell('Total', style: headerStyle, fill: headerFill),
+                  cell(
+                    'Total',
+                    row: -1,
+                    col: totalCol,
+                    style: headerStyle,
+                    fill: headerFill,
+                  ),
               ],
             ),
             for (var r = 0; r < spec.rowLabels.length; r++)
               TableRow(
                 children: [
-                  cell(spec.rowLabels[r], style: headerStyle, fill: headerFill),
+                  cell(
+                    spec.rowLabels[r],
+                    row: r,
+                    col: -1,
+                    style: headerStyle,
+                    fill: headerFill,
+                  ),
                   for (var c = 0; c < spec.colLabels.length; c++)
-                    cell('${spec.counts[r][c]}'),
+                    cell('${spec.counts[r][c]}', row: r, col: c),
                   if (spec.showTotals)
-                    cell('${rowTotals[r]}', style: totalStyle),
+                    cell(
+                      '${rowTotals[r]}',
+                      row: r,
+                      col: totalCol,
+                      style: totalStyle,
+                    ),
                 ],
               ),
             if (spec.showTotals)
               TableRow(
                 children: [
-                  cell('Total', style: headerStyle, fill: headerFill),
+                  cell(
+                    'Total',
+                    row: totalRow,
+                    col: -1,
+                    style: headerStyle,
+                    fill: headerFill,
+                  ),
                   for (var c = 0; c < spec.colLabels.length; c++)
-                    cell('${colTotals[c]}', style: totalStyle),
-                  cell('$grandTotal', style: totalStyle),
+                    cell(
+                      '${colTotals[c]}',
+                      row: totalRow,
+                      col: c,
+                      style: totalStyle,
+                    ),
+                  cell(
+                    '$grandTotal',
+                    row: totalRow,
+                    col: totalCol,
+                    style: totalStyle,
+                  ),
                 ],
               ),
           ],

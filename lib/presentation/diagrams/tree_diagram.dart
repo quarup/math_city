@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [TreeDiagramSpec] as a vertical tree growing top-to-bottom.
 /// Stage 0 appears at the top under the root label; each subsequent
@@ -11,6 +12,11 @@ import 'package:math_city/domain/questions/diagram_spec.dart';
 /// Layout assumes small experiments — typically 2–3 stages with 2–3
 /// branches each (≤ 9 leaves). Larger trees get crowded on phone
 /// screens; generators self-limit to keep visuals readable.
+///
+/// Walk-through marks (all optional, see [TreeDiagramSpec]): a stage's
+/// branches out of one dot with their count beside the row, the count of
+/// the bottom row as a caption under it, and one route from the top dot
+/// to a leaf.
 class TreeDiagram extends StatelessWidget {
   const TreeDiagram({
     required this.spec,
@@ -117,6 +123,24 @@ class _TreeDiagramPainter extends CustomPainter {
 
     double yForLevel(int level) => topGutter + level * rowHeight;
 
+    DiagramMark stageMark(int k) =>
+        k < spec.stageMarks.length ? spec.stageMarks[k] : DiagramMark.none;
+    final pathColor = markStroke(spec.pathMark);
+    final onPathSoFar = pathColor != null && spec.path.isNotEmpty;
+    // The node index at each level that the marked route passes through.
+    final pathNodes = <int>[0];
+    if (onPathSoFar) {
+      for (var k = 0; k < spec.path.length && k < spec.stages.length; k++) {
+        pathNodes.add(
+          pathNodes.last * spec.stages[k].outcomes.length + spec.path[k],
+        );
+      }
+    }
+    Paint thick(Color color) => Paint()
+      ..color = color
+      ..strokeWidth = 3.5
+      ..strokeCap = StrokeCap.round;
+
     // Draw the root node.
     canvas.drawCircle(Offset(xForNode(0, 0), yForLevel(0)), 4, nodePaint);
 
@@ -136,9 +160,25 @@ class _TreeDiagramPainter extends CustomPainter {
           final childIdx = p * outs.length + c;
           final cx = xForNode(childLevel, childIdx);
           final cy = yForLevel(childLevel);
+          // A marked route wins over a stage's counting highlight.
+          final onPath =
+              onPathSoFar &&
+              k + 1 < pathNodes.length &&
+              pathNodes[k] == p &&
+              pathNodes[k + 1] == childIdx;
+          final counted = stageMark(k) == DiagramMark.asking && p == 0;
+          final paint = onPath
+              ? thick(pathColor)
+              : counted
+              ? thick(kStepAsking)
+              : edgePaint;
           canvas
-            ..drawLine(Offset(px, py), Offset(cx, cy), edgePaint)
-            ..drawCircle(Offset(cx, cy), 4, nodePaint);
+            ..drawLine(Offset(px, py), Offset(cx, cy), paint)
+            ..drawCircle(
+              Offset(cx, cy),
+              onPath ? 5 : 4,
+              onPath ? (Paint()..color = pathColor) : nodePaint,
+            );
           // Edge label: outcome name at the midpoint, just to the side
           // so it doesn't overlap the line.
           _drawText(
@@ -152,17 +192,68 @@ class _TreeDiagramPainter extends CustomPainter {
       }
     }
 
-    // Leaf labels: compound outcomes "a, b, c" at the bottom row.
-    for (var i = 0; i < leaves; i++) {
-      final compound = _compoundLabelForLeaf(i);
+    // Beside each marked stage: how many branches leave one dot (`?`
+    // while that is being asked). The corner left of the first branch is
+    // always empty.
+    for (var k = 0; k < spec.stages.length; k++) {
+      final mark = stageMark(k);
+      if (mark == DiagramMark.none) continue;
       _drawText(
         canvas,
-        compound,
+        mark == DiagramMark.asking ? '?' : '${spec.stages[k].outcomes.length}',
+        Offset(3, (yForLevel(k) + yForLevel(k + 1)) / 2),
+        leafStyle.copyWith(color: markInk(mark), fontSize: 17),
+        alignLeft: true,
+      );
+    }
+
+    // Leaf labels: compound outcomes "a, b, c" at the bottom row.
+    final pathLeaf = onPathSoFar && pathNodes.length == spec.stages.length + 1
+        ? pathNodes.last
+        : -1;
+    for (var i = 0; i < leaves; i++) {
+      final compound = _compoundLabelForLeaf(i);
+      final at = Offset(
+        xForNode(spec.stages.length, i),
+        yForLevel(spec.stages.length) + 18,
+      );
+      var style = leafStyle;
+      if (i == pathLeaf) {
+        // The leaf the marked route ends at sits on a soft pill.
+        style = leafStyle.copyWith(color: markInk(spec.pathMark));
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: at,
+              width: math.min(leafSlot - 2, 44),
+              height: 22,
+            ),
+            const Radius.circular(8),
+          ),
+          Paint()
+            ..color = spec.pathMark == DiagramMark.asking
+                ? kStepAskingSoft
+                : kStepWorkedSoft,
+        );
+      } else if (spec.leavesMark == DiagramMark.asking) {
+        style = leafStyle.copyWith(color: kStepAskingDeep);
+      }
+      _drawText(canvas, compound, at, style);
+    }
+
+    // The count of the bottom row, written under it.
+    if (spec.leavesMark != DiagramMark.none) {
+      _drawText(
+        canvas,
+        spec.leavesMark == DiagramMark.asking
+            ? '? outcomes'
+            : '$leaves outcomes',
         Offset(
-          xForNode(spec.stages.length, i),
-          yForLevel(spec.stages.length) + 18,
+          leftGutter + leaves * leafSlot / 2,
+          yForLevel(spec.stages.length) + 44,
         ),
-        leafStyle,
+        leafStyle.copyWith(color: markInk(spec.leavesMark), fontSize: 15),
+        maxWidth: 160,
       );
     }
   }
@@ -194,6 +285,7 @@ class _TreeDiagramPainter extends CustomPainter {
     Offset anchor,
     TextStyle style, {
     bool alignLeft = false,
+    double? maxWidth,
   }) {
     final tp = TextPainter(
       text: TextSpan(text: text, style: style),
@@ -201,7 +293,7 @@ class _TreeDiagramPainter extends CustomPainter {
       textAlign: TextAlign.center,
       maxLines: 1,
       ellipsis: '…',
-    )..layout(maxWidth: math.max(leafSlot * 2, 64));
+    )..layout(maxWidth: maxWidth ?? math.max(leafSlot * 2, 64));
     final dx = alignLeft ? anchor.dx : anchor.dx - tp.width / 2;
     final dy = anchor.dy - tp.height / 2;
     tp.paint(canvas, Offset(dx, dy));

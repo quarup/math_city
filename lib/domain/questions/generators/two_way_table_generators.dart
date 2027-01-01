@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/fraction.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
@@ -19,6 +20,7 @@ class _TableTheme {
     required this.colLabels,
     required this.rowSubject,
     required this.colVerb,
+    required this.colVerbNot,
   });
 
   final String title;
@@ -26,6 +28,7 @@ class _TableTheme {
   final List<String> colLabels; // e.g. ["Plays sport", "Doesn't"]
   final String rowSubject; // "students" — used in prompts
   final String colVerb; // "play a sport" — used in prompts (cap-sensitive)
+  final String colVerbNot; // "don't play a sport" — the second column
 
   /// Noun phrase for one row group: "Grade 6" needs the subject appended
   /// ("grade 6 students") while "Boys" is already a noun.
@@ -42,6 +45,7 @@ const _themes = <_TableTheme>[
     colLabels: ['Plays', "Doesn't play"],
     rowSubject: 'students',
     colVerb: 'play a sport',
+    colVerbNot: "don't play a sport",
   ),
   _TableTheme(
     title: 'Pet ownership',
@@ -49,6 +53,7 @@ const _themes = <_TableTheme>[
     colLabels: ['Has pet', 'No pet'],
     rowSubject: 'people',
     colVerb: 'have a pet',
+    colVerbNot: "don't have a pet",
   ),
   _TableTheme(
     title: 'Did students walk to school?',
@@ -56,6 +61,7 @@ const _themes = <_TableTheme>[
     colLabels: ['Walked', 'Did not walk'],
     rowSubject: 'students',
     colVerb: 'walked to school',
+    colVerbNot: "didn't walk to school",
   ),
 ];
 
@@ -128,7 +134,7 @@ GeneratedQuestion twoWayTableConstruct(Random rand) {
   // (the old "How many grade 6 who walked" dropped the noun and the verb
   // never agreed).
   final positive = c == 0;
-  final colPhrase = positive ? theme.colVerb : "don't ${theme.colVerb}";
+  final colPhrase = positive ? theme.colVerb : theme.colVerbNot;
 
   // Misconception distractors: counts at other cells + row total + col
   // total + grand total.
@@ -144,20 +150,67 @@ GeneratedQuestion twoWayTableConstruct(Random rand) {
     '$grand',
   ];
 
+  TwoWayTableSpec table({
+    Map<int, DiagramMark> rowMarks = const {},
+    Map<int, DiagramMark> colMarks = const {},
+    List<TwoWayCellMark> cellMarks = const [],
+  }) => TwoWayTableSpec(
+    title: theme.title,
+    rowLabels: theme.rowLabels,
+    colLabels: theme.colLabels,
+    counts: counts,
+    rowMarks: rowMarks,
+    colMarks: colMarks,
+    cellMarks: cellMarks,
+  );
+
   return GeneratedQuestion(
     conceptId: 'two_way_table_construct',
     prompt: 'How many ${theme.rowNoun(r)} $colPhrase?',
-    diagram: TwoWayTableSpec(
-      title: theme.title,
-      rowLabels: theme.rowLabels,
-      colLabels: theme.colLabels,
-      counts: counts,
-    ),
+    diagram: table(),
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: [
       'Find the ${theme.rowLabels[r]} row and ${theme.colLabels[c]} column.',
       'That cell says $correct.',
+    ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'Which row is for the ${theme.rowNoun(r)}?',
+        answer: theme.rowLabels[r],
+        distractors: [theme.rowLabels[1 - r], 'Total'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: table(colMarks: const {-1: DiagramMark.asking}),
+      ),
+      WalkthroughStep(
+        prompt: 'Which column is for those who $colPhrase?',
+        answer: theme.colLabels[c],
+        distractors: [theme.colLabels[1 - c], 'Total'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: table(
+          rowMarks: {r: DiagramMark.worked, -1: DiagramMark.asking},
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Which number is in both the ${theme.rowLabels[r]} row '
+            'and the ${theme.colLabels[c]} column?',
+        answer: '$correct',
+        // Right row but wrong column, right column but wrong row, or the
+        // row's total.
+        distractors: stepDistractors([
+          counts[r][1 - c],
+          counts[1 - r][c],
+          rowTotal,
+        ], answer: correct),
+        diagram: table(
+          rowMarks: {r: DiagramMark.worked},
+          colMarks: {c: DiagramMark.worked},
+          cellMarks: [TwoWayCellMark(r, c, DiagramMark.asking)],
+        ),
+      ),
     ],
   );
 }
@@ -200,27 +253,39 @@ GeneratedQuestion twoWayRelativeFrequency(Random rand) {
   ];
 
   final positive = c == 0;
-  final colPhrase = positive ? theme.colVerb : "don't ${theme.colVerb}";
+  final colPhrase = positive ? theme.colVerb : theme.colVerbNot;
 
   String prompt;
   if (byRow) {
     prompt = 'Of all ${theme.rowNoun(r)}, what fraction $colPhrase?';
   } else {
-    final whoVerb = positive ? theme.colVerb : "don't ${theme.colVerb}";
+    final whoVerb = colPhrase;
     prompt =
         'Of all ${theme.rowSubject} who $whoVerb, '
         'what fraction are ${theme.rowLabels[r].toLowerCase()}?';
   }
 
+  TwoWayTableSpec table({
+    Map<int, DiagramMark> rowMarks = const {},
+    Map<int, DiagramMark> colMarks = const {},
+    List<TwoWayCellMark> cellMarks = const [],
+  }) => TwoWayTableSpec(
+    title: theme.title,
+    rowLabels: theme.rowLabels,
+    colLabels: theme.colLabels,
+    counts: counts,
+    rowMarks: rowMarks,
+    colMarks: colMarks,
+    cellMarks: cellMarks,
+  );
+  // The group's total sits at the end of its row (or foot of its column).
+  final totalCell = byRow ? (r, 2) : (2, c);
+  final rowLabelLower = theme.rowLabels[r].toLowerCase();
+
   return GeneratedQuestion(
     conceptId: 'two_way_relative_frequency',
     prompt: prompt,
-    diagram: TwoWayTableSpec(
-      title: theme.title,
-      rowLabels: theme.rowLabels,
-      colLabels: theme.colLabels,
-      counts: counts,
-    ),
+    diagram: table(),
     correctAnswer: correct,
     distractors: _distinctStrings(correct, candidates),
     explanation: [
@@ -232,5 +297,51 @@ GeneratedQuestion twoWayRelativeFrequency(Random rand) {
         'Fraction: $numerator/$denominator = $correct.',
     ],
     answerFormat: AnswerFormat.fraction,
+    // The two boxes of the fraction: the whole group on the bottom, the
+    // part asked about on top.
+    steps: [
+      WalkthroughStep(
+        prompt: byRow
+            ? 'How many ${theme.rowNoun(r)} are there in all?'
+            : 'How many ${theme.rowSubject} $colPhrase in all?',
+        answer: '$denominator',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.denominator,
+        diagram: byRow
+            ? table(rowMarks: {r: DiagramMark.asking})
+            : table(colMarks: {c: DiagramMark.asking}),
+      ),
+      WalkthroughStep(
+        prompt: byRow
+            ? 'How many of the ${theme.rowNoun(r)} $colPhrase?'
+            : 'How many of them are '
+                  '${rowLabelLower.startsWith('grade') ? 'in ' : ''}'
+                  '$rowLabelLower?',
+        answer: '$numerator',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.numerator,
+        diagram: table(
+          rowMarks: {r: DiagramMark.asking},
+          colMarks: {c: DiagramMark.asking},
+          cellMarks: [
+            TwoWayCellMark(totalCell.$1, totalCell.$2, DiagramMark.worked),
+          ],
+        ),
+      ),
+      if (correct != '$numerator/$denominator')
+        WalkthroughStep(
+          prompt: 'Write $numerator/$denominator in simplest form.',
+          answer: correct,
+          distractors: _distinctStrings(correct, candidates),
+          answerFormat: AnswerFormat.fraction,
+          diagram: table(
+            cellMarks: [
+              TwoWayCellMark(r, c, DiagramMark.worked),
+              TwoWayCellMark(totalCell.$1, totalCell.$2, DiagramMark.worked),
+            ],
+          ),
+          practices: 'simplify_fraction',
+        ),
+    ],
   );
 }

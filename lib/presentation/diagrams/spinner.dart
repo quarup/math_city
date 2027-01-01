@@ -2,11 +2,16 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [SpinnerSpec] as an equal-sector pie chart with a label
 /// on each sector and an arrow pointer at the top. Sector colors are
 /// looked up from a fixed name → color table so that "red" always
 /// renders red etc.
+///
+/// With [SpinnerSpec.count] set (a walk-through step), the sectors being
+/// counted are outlined in the mark's color and numbered 1, 2, 3…,
+/// and the rest are dimmed.
 class Spinner extends StatelessWidget {
   const Spinner({required this.spec, this.size = 200, super.key});
 
@@ -23,6 +28,7 @@ class Spinner extends StatelessWidget {
         painter: _SpinnerPainter(
           spec: spec,
           edge: theme.colorScheme.onSurface,
+          surface: theme.colorScheme.surface,
           labelStyle:
               (theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11))
                   .copyWith(color: Colors.white),
@@ -49,11 +55,13 @@ class _SpinnerPainter extends CustomPainter {
   _SpinnerPainter({
     required this.spec,
     required this.edge,
+    required this.surface,
     required this.labelStyle,
   });
 
   final SpinnerSpec spec;
   final Color edge;
+  final Color surface;
   final TextStyle labelStyle;
 
   @override
@@ -86,8 +94,16 @@ class _SpinnerPainter extends CustomPainter {
         ..drawPath(wedge, stroke);
     }
 
+    // Walk-through: which sectors a step is counting.
+    final counting = spec.count != DiagramMark.none;
+    bool counted(int i) =>
+        counting &&
+        (spec.countOnly == null || spec.sectors[i] == spec.countOnly);
+
     // Sector labels — placed at 60% of radius along the wedge midline.
+    // A sector being counted shows its counting number there instead.
     for (var i = 0; i < n; i++) {
+      if (counted(i)) continue;
       final mid = start + (i + 0.5) * sweep;
       final lp = Offset(
         centre.dx + math.cos(mid) * r * 0.6,
@@ -106,6 +122,69 @@ class _SpinnerPainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, Offset(lp.dx - tp.width / 2, lp.dy - tp.height / 2));
+    }
+
+    // Walk-through: dim what is not being counted, then outline and
+    // number what is. Done after the labels so the dimming covers them.
+    if (counting) {
+      Path wedgeAt(int i) => Path()
+        ..moveTo(centre.dx, centre.dy)
+        ..arcTo(
+          Rect.fromCircle(center: centre, radius: r),
+          start + i * sweep,
+          sweep,
+          false,
+        )
+        ..close();
+      final ring = Paint()
+        ..color = markStroke(spec.count)!
+        ..strokeWidth = 4
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke;
+      for (var i = 0; i < n; i++) {
+        if (!counted(i)) {
+          canvas.drawPath(
+            wedgeAt(i),
+            Paint()..color = surface.withValues(alpha: 0.65),
+          );
+        }
+      }
+      for (var i = 0; i < n; i++) {
+        if (counted(i)) canvas.drawPath(wedgeAt(i), ring);
+      }
+      // Numbers last, so no outline runs through one.
+      var k = 0;
+      for (var i = 0; i < n; i++) {
+        if (!counted(i)) continue;
+        k++;
+        final mid = start + (i + 0.5) * sweep;
+        final at = Offset(
+          centre.dx + math.cos(mid) * r * 0.62,
+          centre.dy + math.sin(mid) * r * 0.62,
+        );
+        canvas
+          ..drawCircle(at, 11, Paint()..color = surface)
+          ..drawCircle(
+            at,
+            11,
+            Paint()
+              ..color = markStroke(spec.count)!
+              ..strokeWidth = 2
+              ..style = PaintingStyle.stroke,
+          );
+        final tp = TextPainter(
+          text: TextSpan(
+            text: '$k',
+            style: labelStyle.copyWith(
+              color: markInk(spec.count),
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(at.dx - tp.width / 2, at.dy - tp.height / 2));
+      }
     }
 
     // Pointer — small triangle at the top.

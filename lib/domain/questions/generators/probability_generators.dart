@@ -131,6 +131,78 @@ GeneratedQuestion probabilitySimpleEvent(Random rand) {
         )
       : null;
 
+  // Walk-through: the two boxes of the fraction, the total on the bottom
+  // and the favourable ones on top; then simplify when there is
+  // something to simplify. The bag has no picture, so its story goes on
+  // a work board.
+  final sectors = [
+    for (var i = 0; i < a; i++) colors.$1,
+    for (var i = 0; i < b; i++) colors.$2,
+  ];
+  final sumLine = '$a + $b';
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: useSpinner
+          ? 'How many equal sectors does the spinner have?'
+          : 'How many marbles are in the bag in all?',
+      answer: '$total',
+      entry: StepEntry.inPlace,
+      slot: FractionSlot.denominator,
+      diagram: useSpinner
+          ? SpinnerSpec(sectors: sectors, count: DiagramMark.asking)
+          : WorkBoardSpec(
+              story: prompt,
+              storyHighlights: ['$a ${colors.$1}', '$b ${colors.$2}'],
+              lines: [WorkLine('$sumLine = ?', mark: DiagramMark.asking)],
+            ),
+    ),
+    WalkthroughStep(
+      prompt: useSpinner
+          ? 'How many sectors are ${colors.$1}?'
+          : 'How many of the marbles are ${colors.$1}?',
+      answer: '$a',
+      entry: StepEntry.inPlace,
+      slot: FractionSlot.numerator,
+      diagram: useSpinner
+          ? SpinnerSpec(
+              sectors: sectors,
+              count: DiagramMark.asking,
+              countOnly: colors.$1,
+            )
+          : WorkBoardSpec(
+              story: prompt,
+              storyHighlights: ['$a ${colors.$1}'],
+              lines: [WorkLine('$sumLine = $total', mark: DiagramMark.worked)],
+            ),
+    ),
+    if ('$a/$total' != correct)
+      WalkthroughStep(
+        prompt: 'Write $a/$total in simplest form.',
+        answer: correct,
+        // Shrank only the top, shrank only the bottom, or counted the
+        // other color.
+        distractors: {
+          '${reduced.numerator}/$total',
+          '$a/${reduced.denominator}',
+          Fraction(b, total).reduce().toCanonical(),
+        }.where((d) => d != correct).toList(),
+        answerFormat: AnswerFormat.fraction,
+        diagram: useSpinner
+            ? SpinnerSpec(
+                sectors: sectors,
+                count: DiagramMark.worked,
+                countOnly: colors.$1,
+              )
+            : WorkBoardSpec(
+                story: prompt,
+                lines: [
+                  WorkLine('$sumLine = $total', mark: DiagramMark.worked),
+                ],
+              ),
+        practices: 'simplify_fraction',
+      ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'probability_simple_event',
     prompt: prompt,
@@ -150,6 +222,7 @@ GeneratedQuestion probabilitySimpleEvent(Random rand) {
     // Shape `any`: the prompt never demands simplest form, so a typed
     // un-reduced 2/4 must grade correct (the result screen nudges toward
     // the canonical reduced form).
+    steps: steps,
   );
 }
 

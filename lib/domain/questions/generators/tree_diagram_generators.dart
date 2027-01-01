@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/fraction.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
@@ -127,6 +128,39 @@ GeneratedQuestion treeDiagram(Random rand) {
       'Stage 1 has $n1 outcomes; stage 2 has $n2 outcomes.',
       'Total outcomes = $n1 × $n2 = $correct.',
     ],
+    steps: [
+      WalkthroughStep(
+        prompt: 'How many branches start at the top dot?',
+        answer: '$n1',
+        entry: StepEntry.keypad,
+        diagram: TreeDiagramSpec(
+          stages: stages,
+          stageMarks: const [DiagramMark.asking],
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Look at one dot in the middle row. '
+            'How many branches go down from it?',
+        answer: '$n2',
+        entry: StepEntry.keypad,
+        diagram: TreeDiagramSpec(
+          stages: stages,
+          stageMarks: const [DiagramMark.worked, DiagramMark.asking],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: '$n1 branches, then $n2 from each one. How many outcomes?',
+        answer: '$correct',
+        // Added instead of multiplied, or stopped at one stage.
+        distractors: stepDistractors([n1 + n2, n1, n2], answer: correct),
+        diagram: TreeDiagramSpec(
+          stages: stages,
+          stageMarks: const [DiagramMark.worked, DiagramMark.worked],
+          leavesMark: DiagramMark.asking,
+        ),
+      ),
+    ],
   );
 }
 
@@ -178,5 +212,31 @@ GeneratedQuestion compoundEventProbability(Random rand) {
       'So P = $correct.',
     ],
     answerFormat: AnswerFormat.fraction,
+    // The two boxes of the fraction: every outcome on the bottom, the
+    // ones asked for on top.
+    steps: [
+      WalkthroughStep(
+        prompt: 'How many outcomes are in the bottom row?',
+        answer: '$leaves',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.denominator,
+        diagram: TreeDiagramSpec(
+          stages: stages,
+          leavesMark: DiagramMark.asking,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'How many of them are $outcomeStr?',
+        answer: '1',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.numerator,
+        diagram: TreeDiagramSpec(
+          stages: stages,
+          leavesMark: DiagramMark.worked,
+          path: [i, j],
+          pathMark: DiagramMark.asking,
+        ),
+      ),
+    ],
   );
 }
