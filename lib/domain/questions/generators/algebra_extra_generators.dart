@@ -42,7 +42,42 @@ GeneratedQuestion missingAddendWithin20(Random rand) {
       'To find the missing part, subtract: $sum − $a = $correct.',
       'Check: $a + $correct = $sum.',
     ],
+    steps: _missingAddendSteps(
+      a: a,
+      sum: sum,
+      blankFirst: blankFirst,
+    ),
   );
+}
+
+List<WalkthroughStep> _missingAddendSteps({
+  required int a,
+  required int sum,
+  required bool blankFirst,
+}) {
+  final equation = blankFirst ? '? + $a = $sum' : '$a + ? = $sum';
+  return [
+    WalkthroughStep(
+      prompt: '$sum is the whole. $a is one part. How do you find the other?',
+      answer: '$sum − $a',
+      distractors: ['$sum + $a', '$a − $sum'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: [WorkLine(equation)]),
+    ),
+    WalkthroughStep(
+      prompt: 'Count up from $a to $sum. How many is that?',
+      answer: '${sum - a}',
+      distractors: stepDistractors([sum - a + 1, sum + a], answer: sum - a),
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(equation),
+          WorkLine('$sum − $a = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'sub_within_20',
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -68,7 +103,50 @@ GeneratedQuestion missingFactor(Random rand) {
       'To find the missing factor, divide: $product ÷ $known = $answer.',
       'Check: $known × $answer = $product.',
     ],
+    steps: _missingFactorSteps(
+      known: known,
+      answer: answer,
+    ),
   );
+}
+
+List<WalkthroughStep> _missingFactorSteps({
+  required int known,
+  required int answer,
+}) {
+  final product = known * answer;
+  final story = 'What number, when multiplied by $known, gives $product?';
+  final equation = '? × $known = $product';
+  return [
+    WalkthroughStep(
+      prompt: 'Some number times $known is $product. How do you find it?',
+      answer: '$product ÷ $known',
+      distractors: ['$product × $known', '$product − $known'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['multiplied by $known', 'gives $product'],
+        lines: [WorkLine(equation)],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'How many ${known}s make $product?',
+      answer: '$answer',
+      distractors: stepDistractors(
+        [answer + 1, product - known, answer - 1],
+        answer: answer,
+      ),
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [
+          WorkLine(equation),
+          WorkLine('$product ÷ $known = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'div_facts_within_100',
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -105,7 +183,58 @@ GeneratedQuestion numericalPatternRule(Random rand) {
       '$t1 − $t0 = $step, $t2 − $t1 = $step, $t3 − $t2 = $step.',
       'Each term is $step more than the one before.',
     ],
+    steps: _patternRuleSteps(
+      terms: [t0, t1, t2, t3],
+      correct: correct,
+      distractors: list.take(3).toList(),
+    ),
   );
+}
+
+List<WalkthroughStep> _patternRuleSteps({
+  required List<int> terms,
+  required String correct,
+  required List<String> distractors,
+}) {
+  final step = terms[1] - terms[0];
+  final pattern = WorkLine(terms.join(',  '));
+  WorkLine gap(int i, {required bool done}) => WorkLine(
+    '${terms[i]} + ${done ? step : '?'} = ${terms[i + 1]}',
+    mark: done ? DiagramMark.worked : DiagramMark.asking,
+  );
+  WalkthroughStep jump(int i) => WalkthroughStep(
+    prompt: 'From ${terms[i]} to ${terms[i + 1]}, how much more?',
+    answer: '$step',
+    distractors: stepDistractors(
+      [step + 1, step - 1, terms[i + 1]],
+      answer: step,
+    ),
+    // Choices in every mode: the question is answered in words, so its
+    // number pad would carry a space key.
+    entry: StepEntry.choices,
+    diagram: WorkBoardSpec(
+      lines: [
+        pattern,
+        for (var k = 0; k < i; k++) gap(k, done: true),
+        gap(i, done: false),
+      ],
+    ),
+    practices: terms[i + 1] <= 20 ? 'sub_within_20' : 'sub_within_100',
+  );
+  return [
+    jump(0),
+    jump(1),
+    WalkthroughStep(
+      prompt: 'Which rule takes you to the next number every time?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [pattern, gap(0, done: true), gap(1, done: true)],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -144,7 +273,52 @@ GeneratedQuestion signedQuantitiesContext(Random rand) {
       '"$action" means the value is ${isNegative ? "below" : "above"} zero.',
       'So the integer is ${_signed(correct)}.',
     ],
+    steps: _signedQuantitySteps(
+      story: '$name $action. Which integer represents this situation?',
+      action: action,
+      correct: correct,
+    ),
   );
+}
+
+List<WalkthroughStep> _signedQuantitySteps({
+  required String story,
+  required String action,
+  required int correct,
+}) {
+  final isNegative = correct < 0;
+  final magnitude = correct.abs();
+  final side = isNegative ? 'below zero' : 'above zero';
+  // The words that say which side of zero: "owes", "has", "lost",
+  // "gained", or "below sea level" and the like.
+  final clue = RegExp('(below|above) .*').stringMatch(action);
+  return [
+    WalkthroughStep(
+      prompt: 'Read the orange words. Is that above zero or below zero?',
+      answer: side,
+      distractors: [if (isNegative) 'above zero' else 'below zero'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: [clue ?? action.split(' ').first],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '$magnitude $side. Which integer is that?',
+      answer: _signed(correct),
+      distractors: [
+        _signed(-correct),
+        '0',
+        _signed(correct + (isNegative ? -1 : 1)),
+      ],
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['$magnitude'],
+        lines: [WorkLine(side, mark: DiagramMark.worked)],
+      ),
+    ),
+  ];
 }
 
 String _signed(int n) {
@@ -306,7 +480,71 @@ GeneratedQuestion convertUnitsWithinSystem(Random rand) {
       '1 ${_singular(c.$1)} = ${c.$3} ${c.$2}.',
       '$n × ${c.$3} = $correct.',
     ],
+    steps: _convertUnitsSteps(
+      big: c.$1,
+      small: c.$2,
+      factor: c.$3,
+      n: n,
+    ),
   );
+}
+
+List<WalkthroughStep> _convertUnitsSteps({
+  required String big,
+  required String small,
+  required int factor,
+  required int n,
+}) {
+  final story = 'How many $small are in $n $big?';
+  final unit = _singular(big);
+  final fact = WorkLine('1 $unit = $factor $small', mark: DiagramMark.worked);
+  return [
+    WalkthroughStep(
+      prompt: 'How many $small are in 1 $unit?',
+      answer: '$factor',
+      distractors: stepDistractors(
+        const [10, 100, 1000, 60],
+        answer: factor,
+      ),
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: [small, big],
+        lines: [WorkLine('1 $unit = ? $small', mark: DiagramMark.asking)],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'How do you find the $small in $n $big?',
+      answer: '$n × $factor',
+      distractors: ['$n + $factor', '$factor ÷ $n'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['$n $big'],
+        lines: [fact],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '$n groups of $factor. How many $small is that?',
+      answer: '${n * factor}',
+      distractors: stepDistractors(
+        [n + factor, (n - 1) * factor, (n + 1) * factor],
+        answer: n * factor,
+      ),
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [
+          fact,
+          WorkLine('$n × $factor = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: switch (factor) {
+        10 => 'mult_facts_10',
+        60 => 'mult_1digit_by_multiple_of_10',
+        _ => null,
+      },
+    ),
+  ];
 }
 
 // Every big unit above is a regular plural ending in a bare "s" (a
@@ -346,5 +584,67 @@ GeneratedQuestion volumePrismFractionalEdges(Random rand) {
       'V = l × w × h = (1/$d) × $w × $h.',
       '= ${w * h}/$d = $correct.',
     ],
+    steps: _fractionalPrismSteps(d: d, w: w, h: h),
   );
+}
+
+List<WalkthroughStep> _fractionalPrismSteps({
+  required int d,
+  required int w,
+  required int h,
+}) {
+  final story =
+      'A rectangular prism has length 1/$d m, width $w m, '
+      'and height $h m. What is its volume, in cubic meters?';
+  final area = w * h;
+  final volume = area ~/ d;
+  final whole = WorkLine('1/$d × $w × $h');
+  return [
+    WalkthroughStep(
+      prompt: 'Which one gives the volume of this prism?',
+      answer: '1/$d × $w × $h',
+      distractors: ['1/$d + $w + $h', '$w × $h', '$d × $w × $h'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['length 1/$d m', 'width $w m', 'height $h m'],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Start with the two whole numbers. What do they make?',
+      answer: '$area',
+      distractors: stepDistractors(
+        [w + h, area + w, area - h],
+        answer: area,
+      ),
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['width $w m', 'height $h m'],
+        lines: [
+          whole,
+          WorkLine('$w × $h = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: w <= 10 && h <= 10 ? 'mult_facts_within_100' : null,
+    ),
+    WalkthroughStep(
+      prompt: 'Split $area into $d equal parts. How big is one part?',
+      answer: '$volume',
+      distractors: stepDistractors(
+        [area, area - d, area * d],
+        answer: volume,
+      ),
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['length 1/$d m'],
+        lines: [
+          whole,
+          WorkLine('$w × $h = $area', mark: DiagramMark.worked),
+          WorkLine('1/$d × $area = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'mult_fraction_by_whole',
+    ),
+  ];
 }
