@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:math_city/domain/avatar/adventurer_config.dart';
 import 'package:math_city/presentation/about/about_screen.dart';
+import 'package:math_city/presentation/about/voice_help.dart';
 import 'package:math_city/presentation/home/home_pills.dart';
 import 'package:math_city/presentation/player/name_step.dart';
 import 'package:math_city/presentation/theme/app_theme.dart';
@@ -47,6 +48,20 @@ void main() {
 
   const pills = Scaffold(body: Center(child: HomePills()));
 
+  test('the steps name the Settings menu the OS version has', () {
+    expect(
+      speechSettingsName('Version 27.0.1 (Build 24A446)'),
+      'Read & Speak',
+    );
+    expect(speechSettingsName('Version 26.0 (Build 23A341)'), 'Read & Speak');
+    expect(
+      speechSettingsName('Version 18.6 (Build 22G86)'),
+      'Spoken Content',
+    );
+    expect(speechSettingsName('Version 15.8'), 'Spoken Content');
+    expect(speechSettingsName('unknown'), 'Read & Speak');
+  });
+
   group('home pills', () {
     testWidgets('the voice pill shows only while the voice is basic', (
       tester,
@@ -72,13 +87,13 @@ void main() {
       await tester.tap(find.text('Get a better voice'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('Spoken Content'), findsOneWidget);
+      expect(find.textContaining('Accessibility'), findsOneWidget);
       expect(find.textContaining("iPhone's own voice"), findsOneWidget);
       await tester.tap(find.text('Hear the voice you have now'));
       expect(tts.spoken, hasLength(1));
       await tester.tap(find.text('Got it'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Spoken Content'), findsNothing);
+      expect(find.textContaining('Accessibility'), findsNothing);
     });
 
     testWidgets('the steps sheet fits a phone on its side', (tester) async {
@@ -123,7 +138,7 @@ void main() {
 
       await tester.tap(find.text('Show me how'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Spoken Content'), findsOneWidget);
+      expect(find.textContaining('Accessibility'), findsOneWidget);
       await tester.tap(find.text('Got it'));
       await tester.pumpAndSettle();
 

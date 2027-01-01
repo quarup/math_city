@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +13,17 @@ const kVoiceSampleText = 'Hello! I read the questions in Math City.';
 /// "iPad" on a tablet, "iPhone" on a phone: the sheet only shows on iOS.
 String _deviceName(BuildContext context) =>
     MediaQuery.sizeOf(context).shortestSide >= 600 ? 'iPad' : 'iPhone';
+
+/// What Settings calls the menu that holds the voices: *Read & Speak*
+/// from iOS 26, *Spoken Content* before it. [osVersion] is
+/// `Platform.operatingSystemVersion`, such as "Version 27.0.1 (Build
+/// 24A446)"; the newer name is the fallback when it cannot be read.
+String speechSettingsName(String osVersion) {
+  final major = int.tryParse(
+    RegExp(r'\d+').firstMatch(osVersion)?.group(0) ?? '',
+  );
+  return major != null && major < 26 ? 'Spoken Content' : 'Read & Speak';
+}
 
 /// The steps for downloading a better system voice. It only explains:
 /// an app cannot start the download or open that page of Settings, and
@@ -48,13 +60,13 @@ class _VoiceHelpSheetState extends ConsumerState<_VoiceHelpSheet> {
     final theme = Theme.of(context);
     final palette = theme.extension<AppPalette>()!;
     final device = _deviceName(context);
-    const steps = <List<String>>[
+    final steps = <List<String>>[
       ['Open the ', 'Settings', ' app.'],
       [
         'Tap ',
         'Accessibility',
         ', then ',
-        'Spoken Content',
+        speechSettingsName(Platform.operatingSystemVersion),
         ', then ',
         'Voices',
         '.',
