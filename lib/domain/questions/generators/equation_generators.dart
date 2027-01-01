@@ -688,7 +688,7 @@ GeneratedQuestion solveTwoStepEqDistributive(Random rand) {
       prompt: 'Multiply both parts inside by $p. What is $p × $q?',
       answer: '$product',
       distractors: stepDistractors([p + q, q, product + p], answer: product),
-      practices: 'mult_facts_within_100',
+      practices: q >= 2 ? 'mult_facts_within_100' : null,
       diagram: WorkBoardSpec(
         lines: [
           equation,
@@ -945,6 +945,7 @@ GeneratedQuestion inequalityOneVarIntro(Random rand) {
         lines: [
           value,
           meaning,
+          WorkLine('$x > $x is not true', mark: worked),
           const WorkLine('< means "is smaller than"'),
         ],
       ),
@@ -1024,7 +1025,7 @@ GeneratedQuestion solveTwoStepInequality(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Divide both sides by $p. What is $product ÷ $p?',
+      prompt: 'Divide both sides by $p. What is on the right now?',
       answer: '$boundary',
       distractors: stepDistractors([
         product - p,
@@ -1037,7 +1038,7 @@ GeneratedQuestion solveTwoStepInequality(Random rand) {
         lines: [
           inequality,
           reduced,
-          WorkLine('x $op ?', mark: asking),
+          WorkLine('$product ÷ $p = ?', mark: asking),
         ],
       ),
     ),
@@ -1121,7 +1122,9 @@ GeneratedQuestion substituteToCheck(Random rand) {
         times + p,
         times - p,
       ], answer: times),
-      practices: times <= 100 ? 'mult_facts_within_100' : null,
+      practices: candidate >= 2 && candidate <= 9
+          ? 'mult_facts_within_100'
+          : null,
       entry: StepEntry.choices,
       diagram: WorkBoardSpec(
         lines: [
@@ -1224,7 +1227,7 @@ GeneratedQuestion solveLinearEqWithDistribCollect(Random rand) {
       prompt: 'Multiply both parts inside by $a. What is $a × $b?',
       answer: '$product',
       distractors: stepDistractors([a + b, b, product + a], answer: product),
-      practices: 'mult_facts_within_100',
+      practices: b >= 2 ? 'mult_facts_within_100' : null,
       diagram: WorkBoardSpec(
         lines: [
           equation,
@@ -1265,7 +1268,7 @@ GeneratedQuestion solveLinearEqWithDistribCollect(Random rand) {
       prompt: '$coeff times x is $rest. What is x?',
       answer: correct,
       distractors: stepDistractors([rest - coeff, x + 1, x - 1], answer: x),
-      practices: rest <= 100 ? 'div_facts_within_100' : null,
+      practices: coeff <= 9 ? 'div_facts_within_100' : null,
       diagram: WorkBoardSpec(
         lines: [
           equation,
@@ -1455,6 +1458,21 @@ GeneratedQuestion solveSystemSubstitution(Random rand) {
     mark: worked,
   );
   final solved = WorkLine('x = $x', mark: worked);
+  // y comes from the equation with the easier slope (1 if there is one).
+  int slopeRank(int m) => m.abs() * 2 + (m < 0 ? 1 : 0);
+  final useTop = slopeRank(m1) <= slopeRank(m2);
+  final my = useTop ? m1 : m2;
+  final by = useTop ? b1 : b2;
+  final mx = my == 1
+      ? '$x'
+      : my == -1
+      ? '$_minus$x'
+      : '${_signed(my)} × $x';
+  final sum = by == 0
+      ? mx
+      : by > 0
+      ? '$mx + $by'
+      : '$mx $_minus ${-by}';
   final steps = [
     WalkthroughStep(
       prompt: 'Both right sides equal y. What can you write next?',
@@ -1523,11 +1541,13 @@ GeneratedQuestion solveSystemSubstitution(Random rand) {
         ),
       ),
     WalkthroughStep(
-      prompt: 'Put $x where x is in y = $side2. What is y?',
+      prompt:
+          'Put $x where x is in the ${useTop ? "top" : "bottom"} equation. '
+          'What is y?',
       answer: '$y',
       distractors: stepDistractors([
-        if (b2 > 0) b2,
-        (m2 * x - b2).abs(),
+        if (by > 0) by,
+        (my * x - by).abs(),
         y + 1,
       ], answer: y),
       entry: StepEntry.choices,
@@ -1535,7 +1555,8 @@ GeneratedQuestion solveSystemSubstitution(Random rand) {
         lines: [
           ...equations,
           solved,
-          const WorkLine('y = ?', mark: asking),
+          // With y = x the line would be the answer itself.
+          WorkLine(sum == '$y' ? 'y = ?' : 'y = $sum', mark: asking),
         ],
       ),
     ),
