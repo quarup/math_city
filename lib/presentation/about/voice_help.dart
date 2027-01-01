@@ -385,22 +385,28 @@ class _SettingsRow extends StatelessWidget {
   /// cloud-with-arrow download button at the end, no chevron.
   final bool voice;
 
-  /// The row to tap: ringed in orange.
+  /// The voice to get: its row tinted, its download button ringed in
+  /// orange with an arrow pointing at it.
   final bool marked;
 
   @override
   Widget build(BuildContext context) {
     final look = _SettingsLook.of(context);
+    final orange = Theme.of(context).extension<AppPalette>()!.streakOrange;
+    const download = Icon(
+      Icons.cloud_download_outlined,
+      size: 21,
+      color: _SettingsLook.blue,
+    );
     return Container(
       height: voice ? 46 : 38,
       padding: const EdgeInsets.symmetric(horizontal: 12),
+      // The row to look for is tinted; the ring goes on its download
+      // button, which is the thing to tap.
       decoration: marked
           ? BoxDecoration(
+              color: orange.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(11),
-              border: Border.all(
-                color: Theme.of(context).extension<AppPalette>()!.streakOrange,
-                width: 2.5,
-              ),
             )
           : null,
       child: Row(
@@ -453,12 +459,27 @@ class _SettingsRow extends StatelessWidget {
               ],
             ),
           ),
-          if (voice)
-            const Icon(
-              Icons.cloud_download_outlined,
-              size: 21,
-              color: _SettingsLook.blue,
+          if (voice && marked)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.arrow_forward_rounded, size: 18, color: orange),
+                const SizedBox(width: 4),
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: look.card,
+                    border: Border.all(color: orange, width: 3),
+                  ),
+                  child: download,
+                ),
+              ],
             )
+          else if (voice)
+            // Lined up with the ringed button below it.
+            const SizedBox(width: 36, child: download)
           else if (chevron)
             Icon(Icons.chevron_right_rounded, size: 20, color: look.muted),
         ],
