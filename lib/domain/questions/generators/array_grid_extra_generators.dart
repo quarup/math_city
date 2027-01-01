@@ -1046,9 +1046,7 @@ GeneratedQuestion approximateIrrational(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt:
-          'The root of $above is $hi. The root of $n is between which '
-          'integers?',
+      prompt: 'The root of $n is between which two integers?',
       answer: correct,
       distractors: [
         '${lo - 1} and $lo',
@@ -1063,6 +1061,8 @@ GeneratedQuestion approximateIrrational(Random rand) {
         lines: [
           trapped,
           WorkLine('√$below = $lo', mark: DiagramMark.worked),
+          // Handed over: the same fact as the line above, one square up.
+          WorkLine('√$above = $hi', mark: DiagramMark.worked),
           WorkLine('? < √$n < ?', mark: DiagramMark.asking),
         ],
       ),

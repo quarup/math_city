@@ -884,7 +884,9 @@ GeneratedQuestion inferenceFromSample(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Expect the same share of riders. How do you scale up $inSample?',
+      prompt:
+          'The school is $mult times as big as the sample. '
+          'How do you find its bus riders?',
       answer: '$inSample × $mult',
       distractors: [
         '$inSample + $mult',

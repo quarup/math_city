@@ -434,6 +434,11 @@ GeneratedQuestion simulateCompound(Random rand) {
       'what is the experimental probability of getting two heads?';
   // Walk-through: find all the tries, then the successful ones, then put
   // one over the other.
+  // The steps show only the two sentences with the numbers, so the story
+  // stays readable above the keypad.
+  final story =
+      'In a simulation, two coins were flipped $trials times. '
+      'Both came up heads $happened times.';
   final tries = WorkLine('All tries: $trials', mark: DiagramMark.worked);
   final steps = [
     WalkthroughStep(
@@ -441,7 +446,8 @@ GeneratedQuestion simulateCompound(Random rand) {
       answer: '$trials',
       entry: StepEntry.keypad,
       diagram: WorkBoardSpec(
-        story: prompt,
+        story: story,
+        storyHighlights: ['flipped $trials times'],
         lines: const [WorkLine('All tries: ?', mark: DiagramMark.asking)],
       ),
     ),
@@ -450,7 +456,8 @@ GeneratedQuestion simulateCompound(Random rand) {
       answer: '$happened',
       entry: StepEntry.keypad,
       diagram: WorkBoardSpec(
-        story: prompt,
+        story: story,
+        storyHighlights: ['heads $happened times'],
         lines: [
           tries,
           const WorkLine('Two heads: ?', mark: DiagramMark.asking),

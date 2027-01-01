@@ -204,6 +204,12 @@ GeneratedQuestion volumeComposite(Random rand) {
       'measures $l1 × $w1 × $h1 units. The second measures '
       '$l2 × $w2 × $h2 units. What is the total volume in cubic units?';
 
+  // The steps show only the two sentences with the sizes, so the story
+  // stays readable above the keypad.
+  final story =
+      'The first measures $l1 × $w1 × $h1 units. The second measures '
+      '$l2 × $w2 × $h2 units.';
+
   // Walk-through: each prism as one layer, then all its layers; then the
   // two volumes together.
   List<WalkthroughStep> prism(
@@ -223,7 +229,7 @@ GeneratedQuestion volumeComposite(Random rand) {
         answer: '$layer',
         distractors: stepDistractors([l + w, layer + w], answer: layer),
         diagram: WorkBoardSpec(
-          story: prompt,
+          story: story,
           storyHighlights: lit,
           lines: [
             ...done,
@@ -236,7 +242,7 @@ GeneratedQuestion volumeComposite(Random rand) {
         answer: '${layer * h}',
         distractors: stepDistractors([layer + h, layer], answer: layer * h),
         diagram: WorkBoardSpec(
-          story: prompt,
+          story: story,
           storyHighlights: lit,
           lines: [
             ...done,
