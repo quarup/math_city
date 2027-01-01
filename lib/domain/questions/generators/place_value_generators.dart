@@ -174,7 +174,11 @@ List<WalkthroughStep> _placeValueSteps(int n, String formatted, int place) {
       if (place == 5)
         (5, 'One more step left is hundred thousands. Which digit is there?'),
       if (place == 6)
-        (6, 'Millions sit just left of the first comma. Which digit is there?'),
+        (
+          6,
+          'One comma further left marks millions. '
+              'Which digit is just left of it?',
+        ),
     ],
   ];
 
@@ -315,7 +319,9 @@ List<WalkthroughStep> _roundingSteps({
           : 'place_value_2digit',
     ),
     WalkthroughStep(
-      prompt: '5 or more rounds up. Less than 5 rounds down. Which way now?',
+      prompt:
+          '5 or more rounds up. Less than 5 rounds down. '
+          'Which way for $digit?',
       answer: up ? 'up' : 'down',
       distractors: [if (up) 'down' else 'up'],
       entry: StepEntry.choices,
@@ -324,7 +330,7 @@ List<WalkthroughStep> _roundingSteps({
         lines: [
           number,
           found,
-          const WorkLine('round ?', mark: DiagramMark.asking),
+          const WorkLine('round up or down?', mark: DiagramMark.asking),
         ],
       ),
     ),
