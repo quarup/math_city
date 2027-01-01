@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/decimal.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/fraction.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
@@ -612,30 +613,33 @@ GeneratedQuestion roundDecimals(Random rand) {
       ? Decimal(rounded.scaled + 1, rounded.scale)
       : truncated;
 
+  final distractors = _decimalDistractors(
+    rounded,
+    <String>[
+      flipped.toCanonical(),
+      // Misconception: rounded to the wrong place (off by one).
+      _roundHalfAwayFromZero(
+        value,
+        (place.scale - 1).clamp(0, 3),
+      ).toCanonical(),
+      // Truncated form.
+      truncated.toCanonical(),
+    ],
+    rand,
+  );
+
   return GeneratedQuestion(
     conceptId: 'round_decimals',
     prompt: 'Round ${value.toCanonical()} to the nearest ${place.name}.',
     correctAnswer: correct,
-    distractors: _decimalDistractors(
-      rounded,
-      <String>[
-        flipped.toCanonical(),
-        // Misconception: rounded to the wrong place (off by one).
-        _roundHalfAwayFromZero(
-          value,
-          (place.scale - 1).clamp(0, 3),
-        ).toCanonical(),
-        // Truncated form.
-        truncated.toCanonical(),
-      ],
-      rand,
-    ),
+    distractors: distractors,
     explanation: [
       'Look at the digit one place to the right of the ${place.name}.',
       'If that digit is 5 or more, round up; otherwise round down.',
       '${value.toCanonical()} → $correct.',
     ],
     answerFormat: AnswerFormat.decimal,
+    steps: _roundSteps(value, place, correct, distractors),
   );
 }
 
@@ -643,6 +647,81 @@ class _RoundPlace {
   const _RoundPlace(this.scale, this.name);
   final int scale;
   final String name;
+}
+
+/// Find the digit being rounded, look one to the right, decide, write it.
+List<WalkthroughStep> _roundSteps(
+  Decimal value,
+  _RoundPlace place,
+  String correct,
+  List<String> distractors,
+) {
+  final text = value.toCanonical();
+  final digit = (value.scaled ~/ _intPow10(3 - place.scale)) % 10;
+  final next = (value.scaled ~/ _intPow10(2 - place.scale)) % 10;
+  final column = const ['ones', 'tenths', 'hundredths'][place.scale];
+  final up = next >= 5;
+  final stays = 'No, the $digit stays';
+  final goesUp = 'Yes, the $digit goes up by 1';
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final digitLine = WorkLine('$column digit: $digit', mark: worked);
+  final nextLine = WorkLine('next digit: $next', mark: worked);
+  return [
+    WalkthroughStep(
+      prompt: 'Which digit is in the $column place?',
+      answer: '$digit',
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(text),
+          WorkLine('$column digit = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Which digit is one place to the right of the $column?',
+      answer: '$next',
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(text),
+          digitLine,
+          const WorkLine('next digit = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'The next digit is $next. Is that 5 or more, so we round up?',
+      answer: up ? goesUp : stays,
+      distractors: [if (up) stays else goesUp],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(text),
+          digitLine,
+          nextLine,
+          const WorkLine('round up?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'So what is $text to the nearest ${place.name}?',
+      answer: correct,
+      distractors: distractors,
+      answerFormat: AnswerFormat.decimal,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(text),
+          digitLine,
+          nextLine,
+          WorkLine(up ? 'round up' : 'round down', mark: worked),
+          const WorkLine('≈ ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 /// Rounds [v] to [targetScale] digits after the point using half-away-
@@ -690,6 +769,10 @@ GeneratedQuestion divDecimalByWhole(Random rand) {
   final divisor = rand.nextInt(8) + 2; // 2..9
   final dividend = quotient * Decimal(divisor, 0);
   final correct = quotient.toCanonical();
+  // The dividend counted in the answer's place (tenths or hundredths). Not
+  // `dividend.scaled`: 0.25 × 4 is stored as plain 1.
+  final units = quotient.scaled * divisor;
+  final unit = _placeWord(quotient.scale);
 
   return GeneratedQuestion(
     conceptId: 'div_decimal_by_whole',
@@ -708,11 +791,88 @@ GeneratedQuestion divDecimalByWhole(Random rand) {
     ),
     explanation: [
       '${dividend.toCanonical()} ÷ $divisor',
-      'Divide as if no point: ${dividend.scaled} ÷ $divisor.',
-      '= ${dividend.scaled ~/ divisor}. Put point in same spot → $correct.',
+      if (dividend.scale == quotient.scale) ...[
+        'Divide as if no point: $units ÷ $divisor.',
+        '= ${quotient.scaled}. Put point in same spot → $correct.',
+      ] else ...[
+        'Think of ${dividend.toCanonical()} as $units $unit.',
+        '$units ÷ $divisor = ${quotient.scaled} $unit → $correct.',
+      ],
     ],
     answerFormat: AnswerFormat.decimal,
+    steps: _divDecimalByWholeSteps(dividend, divisor, quotient),
   );
+}
+
+/// `tenths` or `hundredths`, for a decimal of [scale] 1 or 2.
+String _placeWord(int scale) => scale == 1 ? 'tenths' : 'hundredths';
+
+/// Count the dividend in tenths or hundredths, share them, write it back.
+List<WalkthroughStep> _divDecimalByWholeSteps(
+  Decimal dividend,
+  int divisor,
+  Decimal quotient,
+) {
+  final total = dividend.toCanonical();
+  final each = quotient.scaled;
+  final units = each * divisor;
+  final unit = _placeWord(quotient.scale);
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('$total ÷ $divisor');
+  final counted = WorkLine('$total = $units $unit', mark: worked);
+  return [
+    WalkthroughStep(
+      prompt: 'How many $unit is $total?',
+      answer: '$units',
+      distractors: stepDistractors([
+        units * 10,
+        units ~/ 10,
+        units + 10,
+      ], answer: units),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$total = ? $unit', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Share them into $divisor equal groups. How many $unit in each?',
+      answer: '$each',
+      distractors: stepDistractors([
+        each + 1,
+        each - 1,
+        each + 10,
+      ], answer: each),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          counted,
+          WorkLine('$units ÷ $divisor = ?', mark: asking),
+        ],
+      ),
+      practices: units >= 1000 ? 'div_4digit_by_1digit' : null,
+    ),
+    WalkthroughStep(
+      prompt: 'Each group gets $each $unit. Write that as a decimal.',
+      answer: quotient.toCanonical(),
+      distractors: [
+        _shiftPoint(quotient, 1).toCanonical(),
+        _shiftPoint(quotient, -1).toCanonical(),
+        _shiftPoint(quotient, -2).toCanonical(),
+      ].where((d) => d != quotient.toCanonical()).toList(),
+      answerFormat: AnswerFormat.decimal,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          counted,
+          WorkLine('$units ÷ $divisor = $each', mark: worked),
+          WorkLine('$each $unit = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 /// `div_by_decimal`: "6 ÷ 0.3 = ?" → "20". Quotient is always a whole
@@ -729,6 +889,9 @@ GeneratedQuestion divByDecimal(Random rand) {
   final quotient = rand.nextInt(19) + 2; // 2..20
   final dividend = divisor * Decimal(quotient, 0);
   final correct = '$quotient';
+  // Both numbers after the shift. Not `dividend.scaled`: 0.5 × 4 is stored
+  // as plain 2, which shifts to 20.
+  final shifted = divisor.scaled * quotient;
 
   return GeneratedQuestion(
     conceptId: 'div_by_decimal',
@@ -748,10 +911,74 @@ GeneratedQuestion divByDecimal(Random rand) {
     explanation: [
       '${dividend.toCanonical()} ÷ ${divisor.toCanonical()}',
       'Shift the point in both by ${divisor.scale} so the divisor is whole.',
-      'Then divide: ${dividend.scaled} ÷ ${divisor.scaled} = $correct.',
+      'Then divide: $shifted ÷ ${divisor.scaled} = $correct.',
     ],
     // answerFormat: integer (default) — answer is always a whole number.
+    steps: _divByDecimalSteps(dividend, divisor, quotient),
   );
+}
+
+/// Make the divisor whole, do the same to the dividend, then divide.
+List<WalkthroughStep> _divByDecimalSteps(
+  Decimal dividend,
+  Decimal divisor,
+  int quotient,
+) {
+  final a = dividend.toCanonical();
+  final b = divisor.toCanonical();
+  final factor = _intPow10(divisor.scale);
+  final whole = divisor.scaled;
+  final shifted = whole * quotient;
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('$a ÷ $b');
+  final wholeLine = WorkLine('$b × $factor = $whole', mark: worked);
+  return [
+    WalkthroughStep(
+      prompt: 'What is the smallest of 10, 100 or 1000 that makes $b whole?',
+      answer: '$factor',
+      distractors: ['1', if (factor == 10) '100' else '10', '1000'],
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$b × ? = a whole number', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Do the same to $a. What do you get?',
+      answer: '$shifted',
+      distractors: stepDistractors([
+        shifted * 10,
+        shifted ~/ 10,
+        dividend.scaled,
+      ], answer: shifted),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          wholeLine,
+          WorkLine('$a × $factor = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'The new division has the same answer. What is it?',
+      answer: '$quotient',
+      distractors: stepDistractors([
+        quotient * 10,
+        quotient + 1,
+        quotient - 1,
+      ], answer: quotient),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          wholeLine,
+          WorkLine('$a × $factor = $shifted', mark: worked),
+          WorkLine('$shifted ÷ $whole = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -811,7 +1038,90 @@ GeneratedQuestion decimalToFraction(Random rand) {
     ],
     answerFormat: AnswerFormat.fraction,
     answerShape: AnswerShape.exactString,
+    steps: _decimalToFractionSteps(value, reduced),
   );
+}
+
+/// Name the place, find the shared number, then write top and bottom in the
+/// two boxes. A decimal already in lowest terms (0.3) skips the sharing.
+List<WalkthroughStep> _decimalToFractionSteps(
+  Decimal value,
+  Fraction reduced,
+) {
+  final text = value.toCanonical();
+  final top = value.scaled;
+  final bottom = _intPow10(value.scale);
+  final shared = bottom ~/ reduced.denominator;
+  final unit = _placeWord(value.scale);
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine(text);
+  final raw = WorkLine('$text = $top/$bottom', mark: worked);
+  final box = WorkBoardSpec(
+    lines: [
+      problem,
+      raw,
+      if (shared > 1) WorkLine('shared number: $shared', mark: worked),
+      WorkLine(
+        shared > 1 ? '$top/$bottom = ?' : 'lowest terms = ?',
+        mark: asking,
+      ),
+    ],
+  );
+  return [
+    WalkthroughStep(
+      prompt: 'Read $text out loud. It is $top what?',
+      answer: unit,
+      distractors: [
+        if (value.scale == 1) 'hundredths' else 'tenths',
+        'thousandths',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$text = $top ?', mark: asking),
+        ],
+      ),
+    ),
+    if (shared > 1)
+      WalkthroughStep(
+        prompt:
+            'What is the biggest number that divides both $top and $bottom?',
+        answer: '$shared',
+        distractors: stepDistractors([
+          if (shared > 2) 2,
+          if (shared != 5) 5 else 10,
+          top,
+        ], answer: shared),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            raw,
+            const WorkLine('shared number = ?', mark: asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: shared > 1
+          ? 'Divide the top, $top, by $shared. What goes on top?'
+          : '$top and $bottom share nothing but 1. What goes on top?',
+      answer: '${reduced.numerator}',
+      entry: StepEntry.inPlace,
+      slot: FractionSlot.numerator,
+      diagram: box,
+    ),
+    WalkthroughStep(
+      prompt: shared > 1
+          ? 'Now divide the bottom, $bottom, by $shared. What goes there?'
+          : 'And what goes on the bottom?',
+      answer: '${reduced.denominator}',
+      entry: StepEntry.inPlace,
+      slot: FractionSlot.denominator,
+      diagram: box,
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -932,7 +1242,98 @@ GeneratedQuestion repeatingDecimalToFraction(Random rand) {
     ],
     answerFormat: AnswerFormat.fraction,
     answerShape: AnswerShape.exactString,
+    steps: _repeatingToFractionSteps(pick.$1, pick.$2, pick.$3),
   );
+}
+
+/// The 10x − x method: the repeating tails cancel and leave 9x. Thirds come
+/// out as 3/9 or 6/9 first, so they get two more steps to simplify.
+List<WalkthroughStep> _repeatingToFractionSteps(
+  String text,
+  int numerator,
+  int denominator,
+) {
+  final digit = numerator * (9 ~/ denominator);
+  final tenTimes = '$digit.$digit$digit$digit...';
+  final reducible = denominator != 9;
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final x = WorkLine('x = $text');
+  final ten = WorkLine('10x = $tenTimes', mark: worked);
+  final nine = WorkLine('9x = $digit', mark: worked);
+  final simplify = WorkBoardSpec(
+    lines: [
+      x,
+      nine,
+      WorkLine('x = $digit/9', mark: worked),
+      const WorkLine('lowest terms = ?', mark: asking),
+    ],
+  );
+  return [
+    WalkthroughStep(
+      prompt: 'Call the number x. What is 10 times x?',
+      answer: tenTimes,
+      distractors: [
+        '0.0$digit$digit$digit...',
+        '$digit$digit.$digit$digit$digit...',
+        '10.$digit$digit$digit...',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          x,
+          const WorkLine('10x = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '10x take away x is 9x. What is $tenTimes take away $text?',
+      answer: '$digit',
+      distractors: stepDistractors([
+        digit * 10,
+        9,
+        digit + 1,
+      ], answer: digit),
+      diagram: WorkBoardSpec(
+        lines: [
+          x,
+          ten,
+          const WorkLine('9x = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '9 of x make $digit. So what fraction is x?',
+      answer: '$digit/9',
+      distractors: ['9/$digit', '$digit/10', '$digit/100'],
+      answerFormat: AnswerFormat.fraction,
+      diagram: WorkBoardSpec(
+        lines: [
+          x,
+          ten,
+          nine,
+          const WorkLine('x = ?', mark: asking),
+        ],
+      ),
+    ),
+    if (reducible) ...[
+      WalkthroughStep(
+        prompt: 'Make $digit/9 simpler. What goes on top?',
+        answer: '$numerator',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.numerator,
+        diagram: simplify,
+      ),
+      WalkthroughStep(
+        prompt: 'Now the bottom. What goes there?',
+        answer: '$denominator',
+        entry: StepEntry.inPlace,
+        slot: FractionSlot.denominator,
+        diagram: simplify,
+      ),
+    ],
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -952,6 +1353,7 @@ GeneratedQuestion rationalToDecimalTerminating(Random rand) {
     explanation: inner.explanation,
     answerFormat: inner.answerFormat,
     answerShape: inner.answerShape,
+    steps: inner.steps,
   );
 }
 
@@ -997,7 +1399,91 @@ GeneratedQuestion rationalToDecimalRepeating(Random rand) {
       '${pick.$1} = $correct (the digit repeats forever).',
     ],
     answerFormat: AnswerFormat.string,
+    steps: _fractionToRepeatingSteps(pick.$1, correct),
   );
+}
+
+/// Long division until the remainder comes back: the same digit forever.
+List<WalkthroughStep> _fractionToRepeatingSteps(
+  String fraction,
+  String correct,
+) {
+  final parts = fraction.split('/');
+  final top = int.parse(parts[0]);
+  final bottom = int.parse(parts[1]);
+  final tenths = top * 10;
+  final digit = tenths ~/ bottom;
+  final left = tenths % bottom;
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('$fraction = $top ÷ $bottom');
+  final counted = WorkLine('$top = $tenths tenths', mark: worked);
+  final first = WorkLine('first digit: 0.$digit', mark: worked);
+  final again = '$digit again, forever';
+  return [
+    WalkthroughStep(
+      prompt:
+          'Share $tenths tenths into $bottom equal groups. How many whole '
+          'tenths in each?',
+      answer: '$digit',
+      distractors: stepDistractors([
+        digit + 1,
+        digit - 1,
+        top,
+      ], answer: digit),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          counted,
+          WorkLine('$tenths ÷ $bottom = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'How many tenths are left over?',
+      answer: '$left',
+      distractors: stepDistractors([0, bottom - left, digit], answer: left),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          counted,
+          first,
+          WorkLine('$tenths − $digit × $bottom = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '$left is left, just what we started with. What comes next?',
+      answer: again,
+      distractors: const ['0, so it stops', 'a bigger digit each time'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          first,
+          WorkLine('left over: $left', mark: worked),
+          const WorkLine('next digits = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'So what is $fraction as a decimal?',
+      answer: correct,
+      distractors: ['0.$digit', '$top.$bottom', '0.0$digit$digit$digit...'],
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          first,
+          WorkLine('then $again', mark: worked),
+          const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -1025,6 +1511,7 @@ GeneratedQuestion decimalsFluent4ops(Random rand) {
     answerFormat: inner.answerFormat,
     answerShape: inner.answerShape,
     diagram: inner.diagram,
+    steps: inner.steps,
   );
 }
 
@@ -1080,5 +1567,118 @@ GeneratedQuestion fractionToDecimal(Random rand) {
       '$numerator ÷ $denominator = $correct.',
     ],
     answerFormat: AnswerFormat.decimal,
+    steps: _fractionToDecimalSteps(numerator, denominator, answer),
   );
+}
+
+/// Turn the bottom into 10, 100 or 1000, then read the fraction as a
+/// decimal.
+List<WalkthroughStep> _fractionToDecimalSteps(
+  int numerator,
+  int denominator,
+  Decimal value,
+) {
+  var power = 10;
+  while (power % denominator != 0) {
+    power *= 10;
+  }
+  final factor = power ~/ denominator;
+  final top = numerator * factor;
+  final unit = switch (power) {
+    10 => 'tenths',
+    100 => 'hundredths',
+    _ => 'thousandths',
+  };
+  final fraction = '$numerator/$denominator';
+  final correct = value.toCanonical();
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine(fraction);
+  final rewritten = WorkLine('$fraction = $top/$power', mark: worked);
+  final write = WalkthroughStep(
+    prompt: 'Write $top $unit as a decimal.',
+    answer: correct,
+    distractors: [
+      '0.$numerator$denominator',
+      _shiftPoint(value, 1).toCanonical(),
+      _shiftPoint(value, -1).toCanonical(),
+    ].where((d) => !Decimal.tryParse(d)!.equalsByValue(value)).toList(),
+    answerFormat: AnswerFormat.decimal,
+    diagram: WorkBoardSpec(
+      lines: [
+        problem,
+        if (factor > 1) rewritten,
+        const WorkLine('= ?', mark: asking),
+      ],
+    ),
+  );
+  // Already over 10: only its name is left to say.
+  if (factor == 1) {
+    return [
+      WalkthroughStep(
+        prompt: 'Read $fraction out loud. It is $numerator what?',
+        answer: unit,
+        distractors: const ['hundredths', 'ones'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('$fraction = $numerator ?', mark: asking),
+          ],
+        ),
+      ),
+      write,
+    ];
+  }
+  return [
+    WalkthroughStep(
+      prompt:
+          'What is the smallest of 10, 100 or 1000 that $denominator goes '
+          'into evenly?',
+      answer: '$power',
+      distractors: [
+        for (final p in const [10, 100, 1000])
+          if (p != power) '$p',
+      ],
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('new bottom = ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'What do you multiply $denominator by to get $power?',
+      answer: '$factor',
+      distractors: stepDistractors([
+        factor * 10,
+        power - denominator,
+        factor + 1,
+      ], answer: factor),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$denominator × ? = $power', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Multiply the top by $factor too. What goes on top?',
+      answer: '$top',
+      distractors: stepDistractors([
+        numerator,
+        numerator + factor,
+        top + factor,
+      ], answer: top),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$denominator × $factor = $power', mark: worked),
+          WorkLine('$fraction = ?/$power', mark: asking),
+        ],
+      ),
+    ),
+    write,
+  ];
 }
