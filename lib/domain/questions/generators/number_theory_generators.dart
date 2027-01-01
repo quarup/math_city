@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/superscripts.dart';
 
@@ -71,11 +72,74 @@ GeneratedQuestion factorsOfN(Random rand) {
   ]..shuffle(rand);
   final distractors = nonFactors.take(3).map((v) => '$v').toList();
 
+  // Walk-through: try one number that leaves something over, then the one
+  // that does not, then say which is the factor.
+  final miss = int.parse(distractors.first);
+  final leftOver = n % miss;
+  final tried = WorkLine(
+    '$n ÷ $miss: $leftOver left over',
+    mark: DiagramMark.worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'A factor leaves nothing over. Put $n into groups of $miss. '
+          'How many are left over?',
+      answer: '$leftOver',
+      distractors: stepDistractors([
+        miss - leftOver,
+        n ~/ miss,
+        0,
+      ], answer: leftOver),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(
+            '$n ÷ $miss: ? left over',
+            mark: DiagramMark.asking,
+          ),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now try groups of $factor. How many groups make exactly $n?',
+      answer: '${n ~/ factor}',
+      distractors: stepDistractors([
+        n - factor,
+        n ~/ factor + 1,
+        n ~/ factor - 1,
+      ], answer: n ~/ factor),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          tried,
+          WorkLine('? × $factor = $n', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'So which number is a factor of $n?',
+      answer: '$factor',
+      distractors: distractors,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          tried,
+          WorkLine(
+            '${n ~/ factor} × $factor = $n',
+            mark: DiagramMark.worked,
+          ),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'factors_of_n',
     prompt: 'Which of these is a factor of $n?',
     correctAnswer: '$factor',
     distractors: distractors,
+    steps: steps,
     explanation: [
       '$n ÷ $factor = ${n ~/ factor}, with no remainder.',
       'So $factor is a factor of $n.',
@@ -105,11 +169,84 @@ GeneratedQuestion multiplesOfN(Random rand) {
   }
   final distractors = candidates.map((v) => '$v').toList();
 
+  // Walk-through: count by n to see what a multiple is, then test a wrong
+  // number and the right one for something left over.
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+  final counted = WorkLine('$n, ${n * 2}, ${n * 3}, …', mark: worked);
+  // A number below n would make a confusing "left over" to work out.
+  final miss = candidates.where((v) => v > n).firstOrNull;
+  final leftOver = miss == null ? 0 : miss % n;
+  final missLine = miss == null
+      ? null
+      : WorkLine('$miss ÷ $n: $leftOver left over', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'Multiples of $n are the numbers you say counting by $n. '
+          'What comes after ${n * 2}?',
+      answer: '${n * 3}',
+      distractors: stepDistractors([
+        n * 2 + 1,
+        n * 4,
+        n * 2 + 2,
+      ], answer: n * 3),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [WorkLine('$n, ${n * 2}, ?', mark: asking)],
+      ),
+    ),
+    if (miss != null)
+      WalkthroughStep(
+        prompt: 'Is $miss in the count? Take out ${n}s. What is left over?',
+        answer: '$leftOver',
+        distractors: stepDistractors([
+          n - leftOver,
+          miss ~/ n,
+          0,
+        ], answer: leftOver),
+        entry: StepEntry.choices,
+        diagram: WorkBoardSpec(
+          lines: [
+            counted,
+            WorkLine('$miss ÷ $n: ? left over', mark: asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'Now try $correct. Take out ${n}s. What is left over?',
+      answer: '0',
+      distractors: stepDistractors([1, n - 1, k], answer: 0),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          counted,
+          ?missLine,
+          WorkLine('$correct ÷ $n: ? left over', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'So which number is a multiple of $n?',
+      answer: '$correct',
+      distractors: distractors,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          counted,
+          ?missLine,
+          WorkLine('$correct ÷ $n: 0 left over', mark: worked),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'multiples_of_n',
     prompt: 'Which of these is a multiple of $n?',
     correctAnswer: '$correct',
     distractors: distractors,
+    steps: steps,
     explanation: [
       '$correct = $n × $k.',
       'So $correct is a multiple of $n.',
@@ -167,6 +304,22 @@ bool _isPrime(int n) {
 // exponents_whole_number (Grade 6)
 // ─────────────────────────────────────────────────────────────────────────
 
+/// [value] multiplied by itself, written out: `6 × 6 × 6`.
+String _times(int value, int count) => List.filled(count, '$value').join(' × ');
+
+/// Wrong readings of `base` to the `exp`, for a "what does it mean?" step.
+List<String> _meaningSlips(int base, int exp) {
+  final right = _times(base, exp);
+  // 2² is the one power where `2 × 2` and `2 + 2` are also right.
+  final twoSquared = base == 2 && exp == 2;
+  return <String>{
+    if (!twoSquared) '$base × $exp',
+    if (!twoSquared) List.filled(exp, '$base').join(' + '),
+    if (base <= 4 && base != exp) _times(exp, base),
+    _times(base, exp + 1),
+  }.where((s) => s != right).take(3).toList();
+}
+
 /// "What is 2³?" → 8. Base ∈ [2, 9], exponent ∈ [2, 4] so the answer
 /// stays kid-tractable.
 GeneratedQuestion exponentsWholeNumber(Random rand) {
@@ -194,11 +347,64 @@ GeneratedQuestion exponentsWholeNumber(Random rand) {
     '${value * base}',
   ];
 
+  // Walk-through: write the power out, then multiply one factor at a time.
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+  final problem = WorkLine('$base${sup(exp)}');
+  final writtenOut = WorkLine('= ${_times(base, exp)}', mark: worked);
+  final steps = <WalkthroughStep>[
+    // Six factors already take five multiplications; there the board just
+    // shows them written out.
+    if (exp <= 5)
+      WalkthroughStep(
+        prompt: 'What does $base${sup(exp)} mean?',
+        answer: _times(base, exp),
+        distractors: _meaningSlips(base, exp),
+        answerFormat: AnswerFormat.string,
+        entry: StepEntry.choices,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            const WorkLine('= ?', mark: asking),
+          ],
+        ),
+      ),
+  ];
+  var soFar = base;
+  for (var used = 2; used <= exp; used++) {
+    final next = soFar * base;
+    final rest = List.filled(exp - used + 1, '$base');
+    steps.add(
+      WalkthroughStep(
+        prompt: used == 2
+            ? 'Start with two of them. What is $base × $base?'
+            : 'One more $base. What do you get now?',
+        answer: '$next',
+        distractors: stepDistractors([
+          soFar + base,
+          next + base,
+          next - base,
+        ], answer: next),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            writtenOut,
+            if (used > 2)
+              WorkLine('= ${[soFar, ...rest].join(' × ')}', mark: worked),
+            WorkLine('$soFar × $base = ?', mark: asking),
+          ],
+        ),
+      ),
+    );
+    soFar = next;
+  }
+
   return GeneratedQuestion(
     conceptId: 'exponents_whole_number',
     prompt: 'What is $base${sup(exp)}?',
     correctAnswer: correct,
     distractors: _wholeDistractors(value, candidates, rand),
+    steps: steps,
     explanation: [
       '$base${sup(exp)} means $base used as a factor $exp times.',
       '${List.filled(exp, '$base').join(' × ')} = $value.',
@@ -247,11 +453,61 @@ GeneratedQuestion orderOfOperationsWithExp(Random rand) {
     '${answer + bSquared}',
   ];
 
+  // Walk-through: pick what goes first, work out the square, then finish.
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+  final op = const ['+', '×', '−'][shape];
+  final problem = WorkLine('$a $op $b²');
+  final squared = WorkLine('$b² = $bSquared', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Which part do you work out first?',
+      answer: '$b²',
+      distractors: ['$a $op $b', 'Left to right'],
+      answerFormat: AnswerFormat.string,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(lines: [problem]),
+    ),
+    WalkthroughStep(
+      prompt: 'What is $b²?',
+      answer: '$bSquared',
+      distractors: stepDistractors([
+        b * 2,
+        b + 2,
+        bSquared + b,
+      ], answer: bSquared),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$b × $b = ?', mark: asking),
+        ],
+      ),
+      practices: 'exponents_whole_number',
+    ),
+    WalkthroughStep(
+      prompt: 'Put $bSquared where $b² was. What is the answer?',
+      answer: correct,
+      distractors: stepDistractors([
+        if (shape == 0) a + b else if (shape == 1) a * b else a - b,
+        answer + bSquared,
+        answer + 1,
+      ], answer: answer),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          squared,
+          WorkLine('$a $op $bSquared = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'order_of_operations_with_exp',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _wholeDistractors(answer, candidates, rand),
+    steps: steps,
     explanation: [
       'Do the exponent before adding, subtracting, or multiplying.',
       '$b² = $bSquared.',
@@ -356,11 +612,73 @@ GeneratedQuestion scientificNotationRead(Random rand) {
   final shiftStep =
       '$coeffStr × 10${sup(exp)} means shift the decimal point '
       '$exp places right.';
+  // Walk-through: how far the point moves, the first move, then the rest.
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+  final problem = WorkLine('$coeffStr × 10${sup(exp)}');
+  final places = WorkLine('move $exp places right', mark: worked);
+  final firstMove = WorkLine(
+    '$coeffStr moved 1 place: $coeffTenths',
+    mark: worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'Each × 10 moves the decimal point one place right. '
+          'How many places for 10${sup(exp)}?',
+      answer: '$exp',
+      distractors: stepDistractors([exp - 1, exp + 1, 10], answer: exp),
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('move ? places right', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Move the point in $coeffStr one place. What number is that?',
+      answer: '$coeffTenths',
+      distractors: stepDistractors([
+        coeffTenths * 10,
+        coeffTenths ~/ 10,
+        coeffTenths + 10,
+      ], answer: coeffTenths),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          places,
+          WorkLine('$coeffStr moved 1 place: ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          '${exp - 1} more ${exp == 2 ? 'place' : 'places'} to go, '
+          'one zero for each. What is the number?',
+      answer: correct,
+      distractors: stepDistractors([
+        value * 10,
+        value ~/ 10,
+        coeffTenths * exp ~/ 10,
+      ], answer: value),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          places,
+          firstMove,
+          WorkLine('$coeffStr moved $exp places: ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'scientific_notation_read',
     prompt: 'What is $coeffStr × 10${sup(exp)} written as a whole number?',
     correctAnswer: correct,
     distractors: _wholeDistractors(value, candidates, rand),
+    steps: steps,
     explanation: [
       shiftStep,
       '$coeffStr → $correct.',
@@ -405,11 +723,66 @@ GeneratedQuestion scientificNotationWrite(Random rand) {
     }
   }
 
+  // Walk-through: the number in front, the places the point moved, then the
+  // two put together.
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+  final problem = WorkLine('$value');
+  final front = WorkLine('in front: $coeffStr', mark: worked);
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'Put a decimal point in $value so only one digit, not 0, is '
+          'before it. Which number?',
+      answer: coeffStr,
+      distractors: ['$coeffTenths', '0.$coeffTenths'],
+      answerFormat: AnswerFormat.decimal,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('in front: ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          'In $coeffStr the point is after the first digit. How many places '
+          'right to get $value?',
+      answer: '$exp',
+      distractors: stepDistractors([exp - 1, exp + 1], answer: exp),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          front,
+          const WorkLine('places moved: ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Each place is one 10. How do you write $value?',
+      answer: correct,
+      distractors: distractors.take(3).toList(),
+      answerFormat: AnswerFormat.string,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          front,
+          WorkLine('places moved: $exp', mark: worked),
+          WorkLine('$value = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'scientific_notation_write',
     prompt: 'Write $value in scientific notation.',
     correctAnswer: correct,
     distractors: distractors.take(3).toList(),
+    steps: steps,
     explanation: [
       'Move the decimal point until exactly one non-zero digit sits before it.',
       '$value → $coeffStr × 10${sup(exp)}.',
@@ -471,11 +844,107 @@ GeneratedQuestion integerExponentProps(Random rand) {
     if (seen.add(c)) distractors.add(c);
   }
 
+  // Walk-through: say what a power means, count the factors, write the
+  // count back as a power.
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+  final expression = prompt.substring('Simplify: '.length);
+  final problem = WorkLine(expression);
+  final power = '$base${sup(shape == 2 ? n : m)}';
+  final meaning = shape == 2
+      ? List.filled(n, '$base${sup(m)}').join(' × ')
+      : _times(base, m);
+  final factorLines = switch (shape) {
+    0 => [
+      WorkLine('$base${sup(m)} = ${_times(base, m)}', mark: worked),
+      WorkLine('$base${sup(n)} = ${_times(base, n)}'),
+    ],
+    1 => [
+      WorkLine('top: ${_times(base, m)}'),
+      WorkLine('bottom: ${_times(base, n)}'),
+    ],
+    _ => [WorkLine(meaning, mark: worked)],
+  };
+  final counted = switch (shape) {
+    0 => '${base}s in all: $newExp',
+    1 => '${base}s left: $newExp',
+    _ => '${base}s in all: $newExp',
+  };
+  final steps = [
+    WalkthroughStep(
+      prompt: shape == 2
+          ? 'What does ($base${sup(m)})${sup(n)} mean?'
+          : 'First, what does $power mean?',
+      answer: meaning,
+      distractors: shape == 2
+          ? <String>{
+              '$base${sup(m)} × $n',
+              '$base${sup(m)} × $base${sup(n)}',
+              List.filled(n, '$base${sup(m)}').join(' + '),
+            }.where((s) => s != meaning).toList()
+          : _meaningSlips(base, m),
+      answerFormat: AnswerFormat.string,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine(
+            shape == 2 ? '= ?' : '$power = ?',
+            mark: asking,
+          ),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: switch (shape) {
+        0 => 'How many ${base}s are multiplied together in all?',
+        1 =>
+          'Each $base on the bottom cancels one on top. '
+              'How many ${base}s are left?',
+        _ =>
+          'Each $base${sup(m)} uses $base as a factor $m times. '
+              'How many ${base}s is that in all?',
+      },
+      answer: '$newExp',
+      distractors: stepDistractors([
+        wrongExp,
+        if (shape == 1) m else m + n,
+        newExp + 1,
+      ], answer: newExp),
+      entry: StepEntry.keypad,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          ...factorLines,
+          WorkLine(
+            shape == 1 ? '${base}s left: ?' : '${base}s in all: ?',
+            mark: asking,
+          ),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Write that as one power. Which is it?',
+      answer: correct,
+      distractors: distractors,
+      answerFormat: AnswerFormat.string,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          ...factorLines,
+          WorkLine(counted, mark: worked),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'integer_exponent_props',
     prompt: prompt,
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: switch (shape) {
       0 => [
         'aᵐ × aⁿ = a${sup('m+n')}.',
@@ -497,6 +966,56 @@ GeneratedQuestion integerExponentProps(Random rand) {
 // ─────────────────────────────────────────────────────────────────────────
 // gcf_two_numbers (Grade 6)
 // ─────────────────────────────────────────────────────────────────────────
+
+/// The factors of [n] as board rows (`20: 1, 2, 4, 5, 10, 20`), with
+/// [hidden] shown as `?` on the row being asked about. A long list takes two
+/// rows so it stays readable on a phone.
+List<WorkLine> _factorRows(int n, {int? hidden}) {
+  final factors = [
+    for (var i = 1; i <= n; i++)
+      if (n % i == 0) i,
+  ];
+  final half = factors.length > 7 ? (factors.length + 1) ~/ 2 : factors.length;
+  WorkLine row(List<int> part, {required bool first}) {
+    final text = part.map((f) => f == hidden ? '?' : '$f').join(', ');
+    return WorkLine(
+      first ? '$n: $text' : text,
+      mark: part.contains(hidden) ? DiagramMark.asking : DiagramMark.worked,
+    );
+  }
+
+  return [
+    row(factors.sublist(0, half), first: true),
+    if (half < factors.length) row(factors.sublist(half), first: false),
+  ];
+}
+
+/// The step that reads the greatest common factor [g] of [a] and [b] off
+/// their two factor lists.
+WalkthroughStep _gcfFromListsStep(
+  int a,
+  int b,
+  int g, {
+  StepEntry entry = StepEntry.auto,
+  String? practices,
+}) {
+  var smaller = 1;
+  for (var d = 2; d < g; d++) {
+    if (g % d == 0) smaller = d;
+  }
+  return WalkthroughStep(
+    prompt:
+        'These are the factors of $a and of $b. What is the biggest number '
+        'in both lists?',
+    answer: '$g',
+    distractors: stepDistractors([smaller, min(a, b), 1], answer: g),
+    diagram: WorkBoardSpec(
+      lines: [..._factorRows(a), ..._factorRows(b)],
+    ),
+    entry: entry,
+    practices: practices,
+  );
+}
 
 /// "Find the GCF of 12 and 18" → 6. Picks two numbers with a clean
 /// GCF in [2, 12].
@@ -523,6 +1042,31 @@ GeneratedQuestion gcfTwoNumbers(Random rand) {
     '${a + b}',
   ];
 
+  // Walk-through: finish each list of factors, then take the biggest number
+  // in both.
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Factors come in pairs. What goes with $p to make $a?',
+      answer: '$g',
+      distractors: stepDistractors([p, a - p, g + 1], answer: g),
+      diagram: WorkBoardSpec(
+        lines: _factorRows(a, hidden: g),
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Now $b. What goes with $g to make $b?',
+      answer: '$q',
+      distractors: stepDistractors([g, b - g, q + 1], answer: q),
+      diagram: WorkBoardSpec(
+        lines: [
+          ..._factorRows(a),
+          ..._factorRows(b, hidden: q),
+        ],
+      ),
+    ),
+    _gcfFromListsStep(a, b, g),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'gcf_two_numbers',
     // Spelled out, per Common Core 6.NS.B.4 — the standard says "greatest
@@ -531,6 +1075,7 @@ GeneratedQuestion gcfTwoNumbers(Random rand) {
     prompt: 'What is the greatest common factor of $a and $b?',
     correctAnswer: correct,
     distractors: _wholeDistractors(g, candidates, rand),
+    steps: steps,
     explanation: [
       '$a = $g × $p; $b = $g × $q.',
       'Greatest common factor = $g.',
@@ -593,6 +1138,61 @@ GeneratedQuestion distributiveWithGcf(Random rand) {
     if (seen.add(cand)) distractors.add(cand);
   }
 
+  // Walk-through: the greatest common factor, each number as that factor
+  // times something, then the two put together.
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+  final problem = WorkLine('$a + $b');
+  final steps = [
+    _gcfFromListsStep(
+      a,
+      b,
+      g,
+      entry: StepEntry.choices,
+      practices: 'gcf_two_numbers',
+    ),
+    WalkthroughStep(
+      prompt: '$g goes outside. $g times what makes $a?',
+      answer: '$p',
+      distractors: stepDistractors([a - g, g, p + 1], answer: p),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$a = $g × ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '$g times what makes $b?',
+      answer: '$q',
+      distractors: stepDistractors([b - g, g, q + 1], answer: q),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$a = $g × $p', mark: worked),
+          WorkLine('$b = $g × ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Take the $g out of both. How do you write $a + $b?',
+      answer: correct,
+      distractors: distractors,
+      answerFormat: AnswerFormat.string,
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$a = $g × $p', mark: worked),
+          WorkLine('$b = $g × $q', mark: worked),
+          WorkLine('$a + $b = ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'distributive_with_gcf',
     // "Factor out the GCF" packed an acronym and a procedure name into four
@@ -601,6 +1201,7 @@ GeneratedQuestion distributiveWithGcf(Random rand) {
     prompt: 'Rewrite $a + $b using the greatest common factor.',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'The greatest common factor of $a and $b is $g.',
       '$a = $g × $p; $b = $g × $q.',
@@ -613,6 +1214,10 @@ GeneratedQuestion distributiveWithGcf(Random rand) {
 // ─────────────────────────────────────────────────────────────────────────
 // lcm_two_numbers (Grade 6)
 // ─────────────────────────────────────────────────────────────────────────
+
+/// `Count by 4: 4, 8, 12` — the first [count] multiples of [n].
+String _countBy(int n, int count) =>
+    'by $n: ${[for (var i = 1; i <= count; i++) n * i].join(', ')}';
 
 /// "Find the LCM of 4 and 6" → 12. Same `g × p / q` parametrisation
 /// as `gcf_two_numbers`; the LCM is `a × b ÷ gcd(a, b)`.
@@ -639,12 +1244,45 @@ GeneratedQuestion lcmTwoNumbers(Random rand) {
     '$b',
   ];
 
+  // Walk-through: count by each number, then take the first number both
+  // counts reach. Each list runs one past it, so its end gives nothing away.
+  const worked = DiagramMark.worked;
+  const asking = DiagramMark.asking;
+  final listA = WorkLine(_countBy(a, lcm ~/ a + 1), mark: worked);
+  final listB = WorkLine(_countBy(b, lcm ~/ b + 1), mark: worked);
+  WalkthroughStep countStep(int n, List<WorkLine> above) => WalkthroughStep(
+    prompt: 'Count by $n. What comes after ${n * 2}?',
+    answer: '${n * 3}',
+    distractors: stepDistractors([
+      n * 4,
+      n * 2 + 1,
+      n * 2 + 2,
+    ], answer: n * 3),
+    diagram: WorkBoardSpec(
+      lines: [
+        ...above,
+        WorkLine('by $n: $n, ${n * 2}, ?', mark: asking),
+      ],
+    ),
+  );
+  final steps = [
+    countStep(a, const []),
+    countStep(b, [listA]),
+    WalkthroughStep(
+      prompt: 'What is the smallest number in both counts?',
+      answer: correct,
+      distractors: stepDistractors([a * b, g, lcm * 2], answer: lcm),
+      diagram: WorkBoardSpec(lines: [listA, listB]),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'lcm_two_numbers',
     // Spelled out — see the greatest-common-factor prompt above.
     prompt: 'What is the least common multiple of $a and $b?',
     correctAnswer: correct,
     distractors: _wholeDistractors(lcm, candidates, rand),
+    steps: steps,
     explanation: [
       'Multiples of $a: $a, ${a * 2}, ${a * 3}, …',
       'Smallest one divisible by $b is $lcm.',
