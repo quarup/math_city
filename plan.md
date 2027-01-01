@@ -752,7 +752,7 @@ Each phase ends with something demonstrable. We do **not** start a phase until t
 - **Block length.** A walk-through takes the slot of the question it rescues; a block stays the same number of problems.
 - **Fallbacks.** Concepts without `steps` keep today's red screen, so this rolls out concept by concept. Recall facts (7 × 8) need a strategy hint plus repetition, not steps. Dataset questions have no parameters and keep the static explanation.
 
-**Inventory (2027-01-01).** One sample question and its explanation were dumped for every concept (354 have generators; 6 do not) and sorted by rule into the families below. The counts are approximate: the sort was by ID and diagram type, not by hand, and some concepts sit on a border. 113 of the 354 have a one-line explanation that only restates the answer (`6 × 7 = 42`, `555 + 89 = 644`), so for those the steps must be written from nothing.
+**Inventory (2027-01-01).** One sample question and its explanation were dumped for every concept (354 have generators; 6 do not) and sorted by rule into the families below. The counts are approximate: the sort was by ID and diagram type, not by hand, and some concepts sit on a border. The per-concept list is [tools/curriculum/walkthrough_families.tsv](tools/curriculum/walkthrough_families.tsv); correct it by hand as concepts are taken on. 113 of the 354 have a one-line explanation that only restates the answer (`6 × 7 = 42`, `555 + 89 = 644`), so for those the steps must be written from nothing.
 
 | Family | About | Examples | How a walk-through would work | Fit |
 |---|---|---|---|---|
