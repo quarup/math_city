@@ -856,6 +856,10 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
         // short phone has no room for at full key height: the keys give
         // up some of theirs.
         final shortScreen = field != null && box.maxHeight < 600;
+        // On a phone a picture shares the height with the answers: those
+        // are drawn lower then, so that the picture stays readable.
+        final pictureOnPhone =
+            (_step?.diagram ?? question.diagram) != null && box.maxHeight < 720;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -869,6 +873,8 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
               // Beside a diagram or a long story, short answers go two by two
               // and leave it the height.
               _choiceGrid(question)
+            else if (_showsChoices && pictureOnPhone)
+              _choiceRows()
             else if (_showsChoices)
               for (var i = 0; i < _choices.length; i++)
                 Padding(
@@ -886,12 +892,14 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
                   child: _numberPad(question, fill: true),
                 )
               else if (_step == null &&
-                  question.prompt.length > 120 &&
-                  box.maxHeight < 600)
-                // A long story on a short phone: smaller keys (the pad's own
-                // answer field is part of this height).
+                  field == null &&
+                  (pictureOnPhone ||
+                      (question.prompt.length > 120 && box.maxHeight < 600)))
+                // A picture, or a long story on a short phone: smaller keys,
+                // the symbols beside the digits (the pad's own answer field
+                // is part of this height).
                 SizedBox(
-                  height: 250,
+                  height: box.maxHeight < 600 ? 250 : 290,
                   child: _numberPad(question, fill: true),
                 )
               else
@@ -1275,10 +1283,12 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
     );
   }
 
-  /// The choices under the paper when one is too long for the grid
-  /// ("Infinitely many"): one per row, in rows lower than the plain list's.
+  /// The choices under the paper, or under a picture on a phone, when one
+  /// is too long for the grid ("Infinitely many"): one per row, in rows
+  /// lower than the plain list's.
   Widget _choiceRows() => Column(
     mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (var i = 0; i < _choices.length; i++)
         Padding(
@@ -1782,10 +1792,14 @@ class _PromptCard extends StatelessWidget {
       final text = Theme.of(context).textTheme;
       // Long word problems step down a text size so four-line prompts fit
       // above the keypad instead of scrolling out of view mid-word.
+      // So does a prompt whose diagram has little height to share: the
+      // picture is what the question is about.
       final tight =
           compact &&
-          overKeypad &&
-          (prompt.length > 24 || prompt.contains('\n'));
+          (overKeypad || box.maxHeight < _crowdedHeight) &&
+          // On the smallest phones even a few words wrap at the big size.
+          (prompt.length > (box.maxHeight < 180 ? 14 : 24) ||
+              prompt.contains('\n'));
       final small = step || tight || prompt.length > (compact ? 76 : 120);
       // Then down again for the bundled stories, some of them six hundred
       // characters long, until one fits the height there is.
@@ -1826,6 +1840,10 @@ class _PromptCard extends StatelessWidget {
       );
     },
   );
+
+  /// A card offered less than this shares a pane under 480 dp with its
+  /// diagram (see [_DiagramThenCardLayout]).
+  static const double _crowdedHeight = 480 * _DiagramThenCardLayout._cardShare;
 
   static EdgeInsets _padding({required bool slim, required bool step}) =>
       EdgeInsets.symmetric(
