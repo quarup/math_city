@@ -217,8 +217,9 @@ GeneratedQuestion _placeValueGen({
   required String conceptId,
   required int n,
   required int maxPlace, // inclusive — e.g. 1 for 2-digit (ones, tens)
+  int? askedPlace, // drawn from 0..maxPlace when not given
 }) {
-  final place = rand.nextInt(maxPlace + 1); // 0..maxPlace
+  final place = askedPlace ?? rand.nextInt(maxPlace + 1);
   final correct = _digitAt(n, place);
   final placeName = placeNames[place];
   final formatted = maxPlace >= 3 ? formatWithCommas(n) : n.toString();
@@ -251,14 +252,22 @@ GeneratedQuestion placeValue2digit(Random rand) {
   );
 }
 
-/// 3-digit place value: ones / tens / hundreds.
+/// 3-digit place value: ones / tens / hundreds. The asked digit is in the
+/// number only once: in 114, a kid who mixes up the tens and the hundreds
+/// would still be right.
 GeneratedQuestion placeValue3digit(Random rand) {
-  final n = 100 + rand.nextInt(900); // 100..999
+  int n;
+  int place;
+  do {
+    n = 100 + rand.nextInt(900); // 100..999
+    place = rand.nextInt(3);
+  } while ('${_digitAt(n, place)}'.allMatches('$n').length > 1);
   return _placeValueGen(
     rand: rand,
     conceptId: 'place_value_3digit',
     n: n,
     maxPlace: 2,
+    askedPlace: place,
   );
 }
 
@@ -380,6 +389,31 @@ List<WalkthroughStep> roundingSteps({
   ];
 }
 
+/// Why [n] rounds to [correct] and not to [other], the multiple on its other
+/// side: the digit rule, then the closeness fact it implements. [number],
+/// [correct] and [other] are written the way the question writes numbers.
+List<String> roundingReason({
+  required int n,
+  required int place,
+  required String placeLabel,
+  required String number,
+  required String correct,
+  required String other,
+}) {
+  final digit = _digitAt(n, place - 1);
+  final halfway = n % _pow10(place) * 2 == _pow10(place);
+  final digitRule =
+      'Look at the digit one place right of the $placeLabel place: '
+      'it is $digit, so round ${digit >= 5 ? "up" : "down"}.';
+  return [
+    digitRule,
+    if (halfway)
+      '$number is halfway between $other and $correct, and halfway rounds up.'
+    else
+      '$number is closer to $correct than to $other.',
+  ];
+}
+
 GeneratedQuestion _roundingGen({
   required Random rand,
   required String conceptId,
@@ -389,7 +423,6 @@ GeneratedQuestion _roundingGen({
 }) {
   final correct = _roundToPlace(n, place);
   final factor = _pow10(place);
-  final decidingDigit = (n ~/ _pow10(place - 1)) % 10;
   // Distractors: the next multiple in either direction, plus a "rounded
   // wrong direction" misconception.
   final misconception = correct == n - (n % factor)
@@ -402,11 +435,6 @@ GeneratedQuestion _roundingGen({
   final misconceptionStr = misconception.toString().length > 3
       ? formatWithCommas(misconception)
       : '$misconception';
-  // The digit rule, then the closeness fact it implements.
-  final digitRule =
-      'Look at the digit one place right of the $placeLabel place: '
-      'it is $decidingDigit, so round '
-      '${decidingDigit >= 5 ? "up" : "down"}.';
 
   return GeneratedQuestion(
     conceptId: conceptId,
@@ -418,10 +446,14 @@ GeneratedQuestion _roundingGen({
       factor: factor,
       rand: rand,
     ),
-    explanation: [
-      digitRule,
-      '$formatted is closer to $correctStr than to $misconceptionStr.',
-    ],
+    explanation: roundingReason(
+      n: n,
+      place: place,
+      placeLabel: placeLabel,
+      number: formatted,
+      correct: correctStr,
+      other: misconceptionStr,
+    ),
     steps: roundingSteps(
       n: n,
       place: place,

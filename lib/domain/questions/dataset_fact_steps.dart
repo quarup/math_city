@@ -187,7 +187,21 @@ const _roundPlaces = {
   'million': 6,
 };
 
-List<WalkthroughStep>? _roundWholeSteps(DatasetQuestion q) {
+/// The numbers in a whole-number rounding question, or null when its
+/// wording isn't known. `text` is the number as the question writes it,
+/// `below` the multiple of `factor` it sits on or above, and `plain` says
+/// the question writes all its numbers without commas.
+({
+  String text,
+  int n,
+  String label,
+  int place,
+  int factor,
+  int below,
+  int correct,
+  bool plain,
+})?
+_readRounding(DatasetQuestion q) {
   final m = _roundTo.firstMatch(q.prompt);
   if (m == null) return null;
   final text = m[1] ?? m[2]!;
@@ -198,11 +212,47 @@ List<WalkthroughStep>? _roundWholeSteps(DatasetQuestion q) {
   if (n == null || place == null) return null;
   final factor = int.parse('1${'0' * place}');
   final below = n - n % factor;
-  final correct = n % factor * 2 >= factor ? below + factor : below;
-  // Some questions write all their numbers without commas.
-  final plain = ![q.prompt, q.correctAnswer, ...q.distractors].any(
-    (s) => s.contains(','),
+  return (
+    text: text,
+    n: n,
+    label: label,
+    place: place,
+    factor: factor,
+    below: below,
+    correct: n % factor * 2 >= factor ? below + factor : below,
+    plain: ![q.prompt, q.correctAnswer, ...q.distractors].any(
+      (s) => s.contains(','),
+    ),
   );
+}
+
+/// The red-screen lines for a bundled whole-number rounding question, whose
+/// own line often only repeats the answer ("Round 9187 to the nearest 100
+/// gives 9200."): the reason the concept's generator gives. Null for any
+/// other question, which keeps its own lines.
+List<String>? datasetRoundingReason(DatasetQuestion q) {
+  final r = _readRounding(q);
+  if (r == null) return null;
+  String show(int v) => r.plain ? '$v' : formatWithCommas(v);
+  if (show(r.correct) != q.correctAnswer) return null;
+  final factor = show(r.factor);
+  if (r.correct == r.n) {
+    return ['${r.text} is a multiple of $factor already, so it stays.'];
+  }
+  return roundingReason(
+    n: r.n,
+    place: r.place,
+    placeLabel: factor,
+    number: r.text,
+    correct: q.correctAnswer,
+    other: show(r.correct > r.n ? r.below : r.below + r.factor),
+  );
+}
+
+List<WalkthroughStep>? _roundWholeSteps(DatasetQuestion q) {
+  final r = _readRounding(q);
+  if (r == null) return null;
+  final (:text, :n, :label, :place, :factor, below: _, :correct, :plain) = r;
   if (correct == n) return _alreadyRoundSteps(text, n, label, factor);
   // The deciding digit of a big number is found by the commas.
   final needsCommas = plain && place >= 3 && n >= 10000;

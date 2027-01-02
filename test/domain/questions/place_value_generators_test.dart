@@ -74,6 +74,12 @@ void main() {
           _ => -1,
         };
         expect(int.parse(q.correctAnswer), expected);
+        // Mixing up two places is never right by luck.
+        expect(
+          q.correctAnswer.allMatches('$n'),
+          hasLength(1),
+          reason: q.prompt,
+        );
         _expectThreeDistinctDistractors(q);
       }
     });
@@ -142,6 +148,10 @@ void main() {
         final correct = int.parse(q.correctAnswer.replaceAll(',', ''));
         expect(correct % 100, 0);
         expect((n - correct).abs(), lessThanOrEqualTo(50));
+        expect(
+          q.explanation.last,
+          contains(n % 100 == 50 ? 'halfway' : 'closer to'),
+        );
         _expectThreeDistinctDistractors(q);
       }
     });

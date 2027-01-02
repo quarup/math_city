@@ -19,6 +19,30 @@ void main() {
     expect(bad, isEmpty, reason: bad.take(20).join('\n'));
   });
 
+  test('a rounding miss is told the reason, not the answer again', () {
+    for (final id in const [
+      'round_to_10',
+      'round_to_100',
+      'round_multidigit_any_place',
+    ]) {
+      for (final item in bundled[id]!) {
+        final lines = QuestionSource.fromDataset(item).explanation;
+        expect(
+          lines.last,
+          matches('closer to|halfway|already'),
+          reason: '${item.prompt} $lines',
+        );
+      }
+    }
+    final item = bundled['round_to_100']!.firstWhere(
+      (q) => q.prompt.contains('9187'),
+    );
+    expect(QuestionSource.fromDataset(item).explanation, [
+      contains('it is 8, so round up'),
+      '9187 is closer to 9200 than to 9100.',
+    ]);
+  });
+
   test('an answer the number pad cannot take is offered as choices', () {
     for (final item in [
       ...bundled['elapsed_time']!, // "2:23 PM"

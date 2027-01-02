@@ -112,9 +112,11 @@ class QuestionSource {
       prompt: q.prompt,
       correctAnswer: q.correctAnswer,
       distractors: q.distractors,
-      explanation: q.explanation.isEmpty
-          ? ['The correct answer is ${q.correctAnswer}.']
-          : q.explanation,
+      explanation:
+          datasetRoundingReason(q) ??
+          (q.explanation.isEmpty
+              ? ['The correct answer is ${q.correctAnswer}.']
+              : q.explanation),
       answerFormat: q.answerFormat,
       multipleChoiceOnly:
           _multipleChoiceOnlyConcepts.contains(q.conceptId) ||
