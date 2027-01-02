@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
 /// Kindergarten and Grade-1 counting generators (`counting` category).
@@ -38,6 +40,107 @@ List<String> _distinctIntStrings(int correct, List<String> candidates) {
 /// terms, not one: a single "n, ___" never established the counting
 /// direction, so typing n−1 (counting down) was a defensible answer
 /// that got marked wrong.
+///
+/// Walk-through: up to 20 the numbers are counters, each with its number,
+/// and the next one is orange. Past 20 nobody counts from 1: the ones go
+/// up by one (or, after 9 ones, the tens do).
+List<WalkthroughStep> _countUpSteps(int n) {
+  final next = n + 1;
+  if (next <= 20) {
+    return [
+      WalkthroughStep(
+        prompt: 'What number does the orange counter get?',
+        answer: '$next',
+        distractors: stepDistractors([n, n + 2, n - 1], answer: next),
+        diagram: AreaGridSpec.count(
+          cols: next <= 10 ? 5 : 10,
+          count: next,
+          countedObjects: n,
+          askingObjects: 1,
+        ),
+      ),
+    ];
+  }
+  final tens = n ~/ 10;
+  final ones = n % 10;
+  final given = [
+    WorkLine('${n - 1}, $n, ?'),
+    WorkLine('$n is $tens tens and $ones ones'),
+  ];
+  if (ones == 9) {
+    return [
+      WalkthroughStep(
+        prompt: 'After 9 ones comes a new ten. How many tens now?',
+        answer: '${tens + 1}',
+        distractors: stepDistractors([tens, 10, tens - 1], answer: tens + 1),
+        diagram: WorkBoardSpec(
+          lines: [
+            ...given,
+            WorkLine('tens: $tens + 1 = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'The ones start again at 0. What number comes next?',
+        answer: '$next',
+        distractors: stepDistractors([
+          tens * 10, // kept the old tens
+          n + 10,
+          n - 1,
+        ], answer: next),
+        diagram: WorkBoardSpec(
+          lines: [
+            ...given,
+            WorkLine(
+              'tens: $tens + 1 = ${tens + 1}',
+              mark: DiagramMark.worked,
+            ),
+            WorkLine(
+              '${tens + 1} tens and 0 ones = ?',
+              mark: DiagramMark.asking,
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+  return [
+    WalkthroughStep(
+      prompt: 'Counting up gives 1 more one. How many ones now?',
+      answer: '${ones + 1}',
+      distractors: stepDistractors([
+        ones,
+        if (ones > 0) ones - 1,
+        ones + 2,
+      ], answer: ones + 1),
+      diagram: WorkBoardSpec(
+        lines: [
+          ...given,
+          WorkLine('ones: $ones + 1 = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'The tens stay the same. What number comes next?',
+      answer: '$next',
+      distractors: stepDistractors([n - 1, n + 10, n + 2], answer: next),
+      diagram: WorkBoardSpec(
+        lines: [
+          ...given,
+          WorkLine(
+            'ones: $ones + 1 = ${ones + 1}',
+            mark: DiagramMark.worked,
+          ),
+          WorkLine(
+            '$tens tens and ${ones + 1} ones = ?',
+            mark: DiagramMark.asking,
+          ),
+        ],
+      ),
+    ),
+  ];
+}
+
 GeneratedQuestion _counterUpTo(int max, String conceptId, Random rand) {
   // n in [2, max - 1] so the shown n-1 stays ≥ 1 and the answer n+1 ≤ max.
   final n = rand.nextInt(max - 2) + 2;
@@ -53,6 +156,7 @@ GeneratedQuestion _counterUpTo(int max, String conceptId, Random rand) {
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: ['Counting up by 1: ${n - 1}, $n, then ${n + 1}.'],
+    steps: _countUpSteps(n),
   );
 }
 
@@ -69,6 +173,10 @@ GeneratedQuestion countTo100By1(Random rand) =>
 
 /// "What is one more than `n`?" or "What is one less than `n`?" —
 /// 50/50; `n` chosen so both options stay in `[0, 20]`.
+///
+/// Walk-through: which way to count (more is up, less is down), then
+/// the hop itself on a short number line whose two neighbors of `n` are
+/// left blank.
 GeneratedQuestion oneMoreOneLessWithin20(Random rand) {
   // n ∈ [1, 19] so both n-1 and n+1 land in [0, 20].
   final n = rand.nextInt(19) + 1;
@@ -88,6 +196,63 @@ GeneratedQuestion oneMoreOneLessWithin20(Random rand) {
     explanation: [
       'Count ${isMore ? "up" : "down"} by 1: $n → $correct.',
     ],
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'For one ${isMore ? "more" : "less"} than $n, '
+            'do you count up or down?',
+        answer: isMore ? 'up' : 'down',
+        distractors: [if (isMore) 'down' else 'up'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: _neighborLine(n),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Count ${isMore ? "up" : "down"} 1 from $n. '
+            'Where do you land?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          if (isMore) n - 1 else n + 1, // hopped the wrong way
+          n,
+          if (isMore) n + 2 else if (n >= 2) n - 2,
+        ], answer: correct),
+        diagram: _neighborLine(n, hopTo: correct),
+      ),
+    ],
+  );
+}
+
+/// A number line around [n] with a dot on it. The numbers right before
+/// and right after `n` are not written, so a hop from `n` has to be
+/// counted, not read. [hopTo] draws the hop being asked about.
+NumberLineSpec _neighborLine(int n, {int? hopTo}) {
+  final lo = max(0, n - 2);
+  final hi = n + 2;
+  return NumberLineSpec(
+    min: lo,
+    max: hi,
+    divisions: hi - lo,
+    markedPoints: [n],
+    labelledValues: [
+      for (var v = lo; v <= hi; v++)
+        if (v != n - 1 && v != n + 1) v,
+    ],
+    hops: [
+      if (hopTo != null)
+        NumberLineHop(
+          from: n,
+          to: hopTo,
+          label: hopTo > n ? '+1' : '−1',
+          mark: DiagramMark.asking,
+        ),
+    ],
+    ticks: [
+      if (hopTo != null)
+        NumberLineTick(value: hopTo, mark: DiagramMark.asking, label: '?')
+      else
+        NumberLineTick(value: n, mark: DiagramMark.asking),
+    ],
   );
 }
 
@@ -97,6 +262,10 @@ GeneratedQuestion oneMoreOneLessWithin20(Random rand) {
 
 /// "Which number is greater: `a` or `b`?" — answer is the larger of
 /// the two distinct integers in `[1, 10]`.
+///
+/// Walk-through: what decides it is the counting order. Which of the two
+/// do you say first when you count up (it sits further left on the line)?
+/// Then the verdict.
 GeneratedQuestion compareNumerals1to10(Random rand) {
   late int a;
   late int b;
@@ -107,6 +276,25 @@ GeneratedQuestion compareNumerals1to10(Random rand) {
   final isGreater = rand.nextBool();
   final correct = isGreater ? max(a, b) : min(a, b);
   final wrong = isGreater ? min(a, b) : max(a, b);
+  final first = min(a, b);
+  NumberLineSpec countingLine({required bool found}) => NumberLineSpec(
+    min: 0,
+    max: 10,
+    divisions: 10,
+    markedPoints: [a, b],
+    ticks: [
+      for (final v in [a, b])
+        NumberLineTick(
+          value: v,
+          label: '$v',
+          mark: !found
+              ? DiagramMark.asking
+              : v == first
+              ? DiagramMark.worked
+              : DiagramMark.none,
+        ),
+    ],
+  );
   return GeneratedQuestion(
     conceptId: 'compare_numerals_1_10',
     prompt: 'Which number is ${isGreater ? "greater" : "smaller"}: $a or $b?',
@@ -118,7 +306,91 @@ GeneratedQuestion compareNumerals1to10(Random rand) {
       'The ${isGreater ? "greater" : "smaller"} of $a and $b is $correct.',
     ],
     multipleChoiceOnly: true,
+    steps: [
+      WalkthroughStep(
+        prompt: 'Count up from 1. Which do you say first: $a or $b?',
+        answer: '$first',
+        distractors: ['${max(a, b)}'],
+        entry: StepEntry.choices,
+        diagram: countingLine(found: false),
+      ),
+      WalkthroughStep(
+        prompt: isGreater
+            ? 'The one you say later is greater. Which is greater?'
+            : 'The one you say first is smaller. Which is smaller?',
+        answer: '$correct',
+        distractors: ['$wrong'],
+        entry: StepEntry.choices,
+        diagram: countingLine(found: true),
+      ),
+    ],
   );
+}
+
+/// Walk-through of a counting sequence with one blank ([terms] with the
+/// number at [blank] left out): how big a jump is, read off the terms
+/// before the blank, then one more jump of that size into the blank.
+/// Every term is a tick on the line.
+List<WalkthroughStep> _jumpSteps(List<int> terms, {required int blank}) {
+  final step = terms[1] - terms[0];
+  final answer = terms[blank];
+  final from = terms[blank - 1];
+  NumberLineSpec line({required bool found}) => NumberLineSpec(
+    min: terms.first,
+    max: terms.last,
+    divisions: terms.length - 1,
+    labelledValues: const [],
+    hops: [
+      for (var i = 0; i + 1 <= blank; i++)
+        if (i + 1 < blank)
+          NumberLineHop(
+            from: terms[i],
+            to: terms[i + 1],
+            label: found ? '+$step' : '?',
+            mark: found ? DiagramMark.worked : DiagramMark.asking,
+          )
+        else if (found)
+          NumberLineHop(
+            from: terms[i],
+            to: terms[i + 1],
+            label: '+$step',
+            mark: DiagramMark.asking,
+          ),
+    ],
+    ticks: [
+      for (final (i, t) in terms.indexed)
+        if (i != blank)
+          NumberLineTick(value: t, label: '$t')
+        else if (found)
+          NumberLineTick(value: t, mark: DiagramMark.asking, label: '?'),
+    ],
+  );
+  return [
+    WalkthroughStep(
+      prompt: blank > 2
+          ? 'How big is each jump?'
+          : 'How big is the jump from ${terms[0]} to ${terms[1]}?',
+      answer: '$step',
+      distractors: stepDistractors([
+        1, // counting by ones
+        terms[1], // gave the number landed on
+        terms[0],
+        step * 2,
+      ], answer: step),
+      diagram: line(found: false),
+    ),
+    WalkthroughStep(
+      prompt: 'Jump $step more from $from. Where do you land?',
+      answer: '$answer',
+      distractors: stepDistractors([
+        from + 1, // counted by 1 instead
+        from, // did not jump
+        if (blank + 1 < terms.length) terms[blank + 1],
+        answer + 1,
+      ], answer: answer),
+      diagram: line(found: true),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -146,6 +418,7 @@ GeneratedQuestion countTo100By10(Random rand) {
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: ['Each step adds 10: ${shown.last} + 10 = $correct.'],
+    steps: _jumpSteps([...shown, correct], blank: 3),
   );
 }
 
@@ -172,6 +445,49 @@ GeneratedQuestion countTo120(Random rand) {
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: ['Counting up by 1: ${n - 1}, $n, then $correct.'],
+    // Past 100 the count is the one the kid knows, with 100 in front.
+    steps: [
+      WalkthroughStep(
+        prompt: 'Leave out the 100 for now. What comes after ${n - 100}?',
+        answer: '${correct - 100}',
+        distractors: stepDistractors([
+          n - 101,
+          n - 100,
+          n - 98,
+        ], answer: correct - 100),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('${n - 1}, $n, ?'),
+            WorkLine(
+              '${n - 101}, ${n - 100}, ?',
+              mark: DiagramMark.asking,
+            ),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'Now put the 100 back. What number comes next?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          correct - 100, // left the 100 out
+          n - 1,
+          n + 10,
+        ], answer: correct),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('${n - 1}, $n, ?'),
+            WorkLine(
+              '${n - 101}, ${n - 100}, ${correct - 100}',
+              mark: DiagramMark.worked,
+            ),
+            WorkLine(
+              '100 + ${correct - 100} = ?',
+              mark: DiagramMark.asking,
+            ),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
@@ -206,12 +522,139 @@ GeneratedQuestion countForwardFromN(Random rand) {
       'Count up: ${List.generate(count, (i) => start + i + 1).join(', ')}.',
       '$start + $count = $correct.',
     ],
+    // One step is one hop: the first hop already leaves the start number
+    // (the off-by-one), the rest are counted on.
+    steps: [
+      WalkthroughStep(
+        prompt: 'Hop 1 step forward from $start. Where do you land?',
+        answer: '${start + 1}',
+        distractors: stepDistractors([
+          start, // counted the start as step 1
+          start - 1,
+          start + 2,
+        ], answer: start + 1),
+        diagram: _countOnLine(start, count, done: 0),
+      ),
+      WalkthroughStep(
+        prompt: count == 2
+            ? 'Now hop 1 more step. Where do you land?'
+            : 'Now hop ${count - 1} more steps. Where do you land?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          correct - 1,
+          correct + 1,
+          start + 1,
+        ], answer: correct),
+        diagram: _countOnLine(start, count, done: 1),
+      ),
+    ],
+  );
+}
+
+/// The number line of `count_forward_from_n`: a dot on [start], a tick per
+/// number, and the hops. The first [done] hops are made (green, with where
+/// they landed); the next one (before any is made) or all the rest are
+/// being asked about.
+NumberLineSpec _countOnLine(int start, int count, {required int done}) {
+  final asked = done == 0 ? 1 : count;
+  return NumberLineSpec(
+    min: start,
+    max: start + count + 1,
+    divisions: count + 1,
+    markedPoints: [start],
+    labelledValues: [start],
+    hops: [
+      for (var i = 0; i < asked; i++)
+        NumberLineHop(
+          from: start + i,
+          to: start + i + 1,
+          mark: i < done ? DiagramMark.worked : DiagramMark.asking,
+        ),
+    ],
+    ticks: [
+      for (var i = 1; i <= done; i++)
+        NumberLineTick(
+          value: start + i,
+          mark: DiagramMark.worked,
+          label: '${start + i}',
+        ),
+      NumberLineTick(
+        value: start + asked,
+        mark: DiagramMark.asking,
+        label: '?',
+      ),
+    ],
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────
 // ten_more_ten_less (G1)
 // ─────────────────────────────────────────────────────────────────────────
+
+/// Walk-through of `ten_more_ten_less` on the blocks of the answer: ten
+/// more or less is one ten rod more or less (count the rods), and the ones
+/// do not change. With no rod left there is nothing to count, so that case
+/// is worked on a board.
+List<WalkthroughStep> _tenMoreLessSteps(int n, int correct) {
+  final isMore = correct > n;
+  final tens = correct ~/ 10;
+  final ones = n % 10;
+  final noRods = tens == 0;
+  return [
+    WalkthroughStep(
+      prompt: isMore
+          ? 'Add one ten rod to $n. How many ten rods now?'
+          : 'Take one ten rod from $n. How many ten rods are left?',
+      answer: '$tens',
+      distractors: stepDistractors([
+        n ~/ 10, // the rods of n itself
+        if (isMore) n ~/ 10 - 1 else n ~/ 10 + 1, // wrong direction
+        ones,
+      ], answer: tens),
+      diagram: noRods
+          ? WorkBoardSpec(
+              lines: [
+                WorkLine('$n is 1 ten and $ones ones'),
+                const WorkLine('tens: 1 − 1 = ?', mark: DiagramMark.asking),
+              ],
+            )
+          : BaseTenBlocksSpec(
+              tens: tens,
+              ones: ones,
+              tensMark: DiagramMark.asking,
+              tensLabel: '?',
+            ),
+    ),
+    WalkthroughStep(
+      prompt: noRods
+          ? 'The ones do not change. What number is that?'
+          : '$tens tens, and the ones are still $ones. '
+                'What number is that?',
+      answer: '$correct',
+      distractors: stepDistractors([
+        if (isMore) n - 10 else n + 10, // wrong direction
+        if (isMore) n + 1 else n - 1, // changed the ones
+        n,
+      ], answer: correct),
+      diagram: noRods
+          ? WorkBoardSpec(
+              lines: [
+                WorkLine('$n is 1 ten and $ones ones'),
+                const WorkLine('tens: 1 − 1 = 0', mark: DiagramMark.worked),
+                WorkLine('0 tens and $ones ones = ?', mark: DiagramMark.asking),
+              ],
+            )
+          : BaseTenBlocksSpec(
+              tens: tens,
+              ones: ones,
+              tensMark: DiagramMark.worked,
+              tensLabel: '$tens',
+              onesMark: DiagramMark.asking,
+              onesLabel: '$ones',
+            ),
+    ),
+  ];
+}
 
 /// "What is ten more / ten less than `n`?" with `n ∈ [10, 90]` so both
 /// directions stay in [0, 100].
@@ -234,6 +677,7 @@ GeneratedQuestion tenMoreTenLess(Random rand) {
     explanation: [
       '$n ${isMore ? "+ 10" : "− 10"} = $correct.',
     ],
+    steps: _tenMoreLessSteps(n, correct),
   );
 }
 
@@ -269,6 +713,9 @@ GeneratedQuestion _skipCountByStep(
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: ['Each step adds $step: ${start + step} + $step = $correct.'],
+    steps: _jumpSteps([
+      for (var i = 0; i < 4; i++) start + i * step,
+    ], blank: 2),
   );
 }
 
@@ -320,5 +767,8 @@ GeneratedQuestion skipCount2(Random rand) {
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: ['Each step adds 2: ${start + 2} + 2 = $correct.'],
+    steps: _jumpSteps([
+      for (var i = 0; i < 4; i++) start + i * 2,
+    ], blank: 2),
   );
 }

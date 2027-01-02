@@ -16,6 +16,21 @@ import 'package:math_city/domain/questions/word_problems/word_problem_framework.
 // read_numerals_0_20 (K) — words → MC over digit strings
 // ─────────────────────────────────────────────────────────────────────────
 
+/// How the ones of a teen number are said in front of "teen", for 13 to
+/// 19. Eleven, twelve and the numbers up to ten have no such parts.
+const _teenStems = {
+  13: 'thir',
+  14: 'four',
+  15: 'fif',
+  16: 'six',
+  17: 'seven',
+  18: 'eigh',
+  19: 'nine',
+};
+
+/// Walk-through for 13 to 19 only: the word is the ones and then "teen"
+/// for the ten. The other number words are names to know, with no parts
+/// to take apart, so they get no steps.
 GeneratedQuestion readNumerals0to20(Random rand) {
   final n = rand.nextInt(21); // 0..20
   final correct = '$n';
@@ -40,6 +55,24 @@ GeneratedQuestion readNumerals0to20(Random rand) {
     correctAnswer: correct,
     distractors: list.take(3).toList(),
     explanation: ['"$words" is the number $correct.'],
+    steps: _teenStems.containsKey(n)
+        ? [
+            WalkthroughStep(
+              prompt: 'A ten and ${n - 10} more. What number is that?',
+              answer: correct,
+              distractors: list.take(3).toList(),
+              entry: StepEntry.choices,
+              diagram: WorkBoardSpec(
+                lines: [
+                  WorkLine(words),
+                  WorkLine('“${_teenStems[n]}” is ${n - 10}'),
+                  const WorkLine('“teen” is 10'),
+                  WorkLine('10 + ${n - 10} = ?', mark: DiagramMark.asking),
+                ],
+              ),
+            ),
+          ]
+        : null,
     // "Which number…" presupposes the choice list; there is nothing to
     // read the answer against on the keypad band.
     multipleChoiceOnly: true,
@@ -50,6 +83,8 @@ GeneratedQuestion readNumerals0to20(Random rand) {
 // write_numerals_0_20 (K) — "How do you write 17?" → MC over word strings
 // ─────────────────────────────────────────────────────────────────────────
 
+/// Walk-through for 13 to 19 only (see [readNumerals0to20]): split the
+/// number into ten and ones, then say the ones first and "teen" after.
 GeneratedQuestion writeNumerals0to20(Random rand) {
   final n = rand.nextInt(21); // 0..20
   final correct = numberToWords(n);
@@ -68,6 +103,35 @@ GeneratedQuestion writeNumerals0to20(Random rand) {
     answerFormat: AnswerFormat.string,
     distractors: list.take(3).toList(),
     explanation: ['$n is written as "$correct".'],
+    steps: _teenStems.containsKey(n)
+        ? [
+            WalkthroughStep(
+              prompt: '$n is 10 and how many more?',
+              answer: '${n - 10}',
+              distractors: stepDistractors([n, 10, 1], answer: n - 10),
+              entry: StepEntry.keypad,
+              diagram: WorkBoardSpec(
+                lines: [WorkLine('$n = 10 + ?', mark: DiagramMark.asking)],
+              ),
+            ),
+            WalkthroughStep(
+              prompt:
+                  'Say the ${n - 10} first, then the ten. '
+                  'Which word is $n?',
+              answer: correct,
+              distractors: list.take(3).toList(),
+              entry: StepEntry.choices,
+              answerFormat: AnswerFormat.string,
+              diagram: WorkBoardSpec(
+                lines: [
+                  WorkLine('$n = 10 + ${n - 10}', mark: DiagramMark.worked),
+                  WorkLine('${n - 10} is “${_teenStems[n]}”'),
+                  const WorkLine('10 is “teen”'),
+                ],
+              ),
+            ),
+          ]
+        : null,
   );
 }
 
