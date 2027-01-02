@@ -19,6 +19,7 @@ import 'package:math_city/domain/city/chapter_one.dart';
 import 'package:math_city/domain/city/citizen.dart';
 import 'package:math_city/domain/city/construction_site.dart';
 import 'package:math_city/domain/city/day_clock.dart';
+import 'package:math_city/domain/city/demolition.dart';
 import 'package:math_city/domain/city/land_blocks.dart';
 import 'package:math_city/domain/city/land_fit.dart';
 import 'package:math_city/domain/city/placement_rules.dart';
@@ -38,6 +39,7 @@ import 'package:math_city/game/city/land_window.dart';
 import 'package:math_city/game/city/sky_component.dart';
 import 'package:math_city/presentation/city/celebration_overlay.dart';
 import 'package:math_city/presentation/city/clock_debug_sheet.dart';
+import 'package:math_city/presentation/city/demolish_sheet.dart';
 import 'package:math_city/presentation/city/letter_overlay.dart';
 import 'package:math_city/presentation/city/spin_overlay.dart';
 import 'package:math_city/presentation/city/times_overlay.dart';
@@ -935,6 +937,90 @@ class _CityScreenState extends ConsumerState<CityScreen> with RouteAware {
     final result = await ref.read(cityActionsProvider).applyCredit(site.id);
     if (!mounted || result == null) return;
     if (result.opened) _celebrate(result.site);
+  }
+
+  /// The bin on the move bar: asks (press and hold to go through with it),
+  /// then takes the picked-up building down and flies half its price into
+  /// the credit pill. *Put it back* then floats over the map.
+  Future<void> _demolish(
+    BuildingPlacement placement,
+    BuildingType type,
+    List<BuildingPlacement> placements,
+    List<CitySite> sites,
+  ) async {
+    final busy = sites.any(
+      (s) => switch (s.goal) {
+        BuildingGoal(:final upgrade) =>
+          upgrade?.sourcePlacementId == placement.id,
+        EventGoal(:final venuePlacementId) => venuePlacementId == placement.id,
+        LandBlockGoal() => false,
+      },
+    );
+    if (busy) {
+      _toast('Not while it’s being upgraded or hosting a party');
+      return;
+    }
+    final confirmed = await showDemolishSheet(
+      context,
+      type: type,
+      lostService: serviceLostWithout(
+        type,
+        placed: [
+          for (final p in placements) ?findBuildingTypeById(p.buildingTypeId),
+        ],
+        population: ref.read(activeCityProvider).value?.population ?? 0,
+      ),
+    );
+    if (!confirmed || !mounted) return;
+    final refund = await ref
+        .read(cityActionsProvider)
+        .demolishBuilding(placement.id);
+    if (!mounted || refund == null) return;
+    // Not _dropMoved: there is nothing left to have moved.
+    setState(() {
+      _movingId = null;
+      _moveOrigin = null;
+    });
+    if (refund > 0) {
+      final size = MediaQuery.sizeOf(context);
+      unawaited(
+        flyCoins(
+          context,
+          from: Rect.fromCenter(
+            center: size.center(Offset.zero),
+            width: 40,
+            height: 40,
+          ),
+          to: () => globalRectOf(_creditChipKey),
+          count: refund.clamp(3, 8),
+        ),
+      );
+    }
+  }
+
+  /// The building *Put it back* can restore right now: remembered, its
+  /// refund unspent, and its plot still free.
+  BuildingType? _restorable(
+    DemolishedBuildingRow? row,
+    List<BuildingPlacement> placements,
+    List<CitySite> sites,
+    Set<(int, int)> ownedTiles,
+  ) {
+    if (row == null) return null;
+    final type = findBuildingTypeById(row.buildingTypeId);
+    if (type == null) return null;
+    final check = checkPlacement(
+      ownedTiles: ownedTiles,
+      existing: _footprintsOf(placements, sites),
+      candidate: GridFootprint(
+        col: row.gridX,
+        row: row.gridY,
+        width: type.footprint.$1,
+        height: type.footprint.$2,
+      ),
+      through: _highway(),
+    );
+    return check.isLegal ? type : null;
   }
 
   /// *Place here* on the move bar (or a tap on the moved building itself):
@@ -2221,6 +2307,12 @@ class _CityScreenState extends ConsumerState<CityScreen> with RouteAware {
             name: movingType?.name,
             onPlace: _dropMoved,
             onCancel: _cancelMove,
+            onDemolish:
+                chapterOne || movingType == null || !canDemolish(movingType)
+                ? null
+                : () => unawaited(
+                    _demolish(moving!, movingType, placements!, sites),
+                  ),
           )
         : _growTarget != null && _growCandidates.isNotEmpty
         ? _GrowBar(
@@ -2360,6 +2452,15 @@ class _CityScreenState extends ConsumerState<CityScreen> with RouteAware {
 
     final side = _onSide;
     final railUp = side && bar is _BuildBar;
+    // Floats over the map above the catalog, so the bar never grows.
+    final restorable = bar is _BuildBar && letterBeat == null
+        ? _restorable(
+            ref.watch(demolishedBuildingProvider).value,
+            placements ?? const [],
+            sites,
+            ownedTiles,
+          )
+        : null;
     // Measure the bar once it has laid out; a height change re-renders the
     // overlays that sit above it and tells the game how much it covers. On
     // a side the catalog rail covers the right edge instead, and a
@@ -2506,13 +2607,29 @@ class _CityScreenState extends ConsumerState<CityScreen> with RouteAware {
                       Positioned(
                         right: side ? null : 16,
                         left: side ? 12 : null,
-                        bottom: side ? 12 : _kDebugFabBottom,
+                        bottom: side
+                            ? 12
+                            : _kDebugFabBottom + (restorable == null ? 0 : 64),
                         child: FloatingActionButton.small(
                           heroTag: 'cityDebugFab',
                           onPressed: _openDebugSheet,
                           backgroundColor: Colors.deepPurple,
                           foregroundColor: Colors.white,
                           child: const Icon(Icons.bug_report_rounded),
+                        ),
+                      ),
+                    if (restorable != null)
+                      Positioned(
+                        left: 12,
+                        right: railUp ? _kRailWidth + 12 : 12,
+                        bottom: railUp ? 12 : _barHeight + 10,
+                        child: Center(
+                          child: _PutBackPill(
+                            name: restorable.name,
+                            onPutBack: () => unawaited(
+                              ref.read(cityActionsProvider).putBackBuilding(),
+                            ),
+                          ),
                         ),
                       ),
                     // The bottom bar, over the game rather than beside it.
@@ -3506,12 +3623,17 @@ class _MoveModeBar extends StatelessWidget {
     required this.onPlace,
     required this.onCancel,
     this.name,
+    this.onDemolish,
   });
 
   /// Name of the picked-up building.
   final String? name;
   final VoidCallback onPlace;
   final VoidCallback onCancel;
+
+  /// The bin at the left end, as far as it gets from the other buttons.
+  /// Null (a building site, the civic core, chapter one) shows none.
+  final VoidCallback? onDemolish;
 
   @override
   Widget build(BuildContext context) {
@@ -3523,7 +3645,18 @@ class _MoveModeBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
-              const Icon(Icons.open_with_rounded),
+              if (onDemolish == null)
+                const Icon(Icons.open_with_rounded)
+              else
+                IconButton(
+                  onPressed: onDemolish,
+                  tooltip: 'Take it down',
+                  style: IconButton.styleFrom(
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                    foregroundColor: theme.colorScheme.onSurfaceVariant,
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -3531,6 +3664,7 @@ class _MoveModeBar extends StatelessWidget {
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -3540,6 +3674,54 @@ class _MoveModeBar extends StatelessWidget {
               FilledButton(onPressed: onPlace, child: const Text('Place here')),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// After a building was taken down: says so and offers the way back. Stays
+/// until the refund is spent, the plot is used or another building goes.
+class _PutBackPill extends StatelessWidget {
+  const _PutBackPill({required this.name, required this.onPutBack});
+
+  final String name;
+  final VoidCallback onPutBack;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final palette = theme.extension<AppPalette>()!;
+    return Material(
+      color: theme.colorScheme.inverseSurface,
+      elevation: 4,
+      shape: const StadiumBorder(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 4, 6, 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                '$name taken down',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onInverseSurface,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            FilledButton.icon(
+              onPressed: onPutBack,
+              style: FilledButton.styleFrom(
+                backgroundColor: palette.coinGold,
+                foregroundColor: Colors.black87,
+              ),
+              icon: const Icon(Icons.undo_rounded),
+              label: const Text('Put it back'),
+            ),
+          ],
         ),
       ),
     );
@@ -4107,8 +4289,8 @@ class _SiteBar extends StatelessWidget {
   }
 }
 
-/// AppBar pill showing credit from cancelled sites — coins with no site
-/// yet. Only shown while the balance is above zero.
+/// Pill showing credit from cancelled sites and buildings taken down:
+/// coins with no site yet. Only shown while the balance is above zero.
 class _CreditChip extends StatelessWidget {
   const _CreditChip({required this.amount, super.key});
 

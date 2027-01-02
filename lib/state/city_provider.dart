@@ -10,6 +10,7 @@ import 'package:math_city/domain/city/chapter_one.dart';
 import 'package:math_city/domain/city/citizen.dart';
 import 'package:math_city/domain/city/construction_site.dart';
 import 'package:math_city/domain/city/dag_engine.dart';
+import 'package:math_city/domain/city/demolition.dart';
 import 'package:math_city/domain/city/population_model.dart';
 import 'package:math_city/domain/city/story_beat.dart';
 import 'package:math_city/domain/city/trigger_rule.dart';
@@ -33,6 +34,19 @@ final placementsProvider = FutureProvider<List<BuildingPlacement>>((ref) async {
   final city = await ref.watch(activeCityProvider.future);
   final db = ref.read(appDatabaseProvider);
   return db.placementsForCity(city.id);
+});
+
+/// The building *Put it back* would restore, or null once its refund has
+/// been spent. Whether its plot is still free is for the city screen, which
+/// has the map. Re-read whenever placements or credit change.
+final demolishedBuildingProvider = FutureProvider<DemolishedBuildingRow?>((
+  ref,
+) async {
+  final city = await ref.watch(activeCityProvider.future);
+  await ref.watch(placementsProvider.future);
+  final player = await ref.watch(activePlayerProvider.future);
+  final row = await ref.read(appDatabaseProvider).demolishedForCity(city.id);
+  return row == null || player.creditBalance < row.refund ? null : row;
 });
 
 /// The set of owned 4×4 land blocks (block coords) for the active city. Drives
@@ -272,7 +286,10 @@ class CityActions {
   /// the population toward the new capacity so the change gives immediate
   /// feedback, then re-evaluate beats (a placement clears a demand /
   /// triggers praise).
-  Future<void> _afterCityChange({String? justOpened}) async {
+  Future<void> _afterCityChange({
+    String? justOpened,
+    bool tick = true,
+  }) async {
     _ref
       ..invalidate(placementsProvider)
       ..invalidate(ownedBlocksProvider)
@@ -282,7 +299,7 @@ class CityActions {
       ..invalidate(activePlayerProvider)
       ..invalidate(allPlayersProvider);
     if (justOpened == kBlockPartyId) await _fillToCapacity();
-    await tickPopulation();
+    if (tick) await tickPopulation();
     await fireBeats(justOpened: justOpened);
   }
 
@@ -411,6 +428,52 @@ class CityActions {
     return refund;
   }
 
+  /// Takes a finished building down (city_builder.md §8.11): half its price
+  /// comes back as credit and [putBackBuilding] can undo it. Returns the
+  /// refund, or null when it may not go (the civic core, chapter one, being
+  /// upgraded, hosting a party) or is gone already. Residents drift away
+  /// tick by tick, and letters are re-evaluated, so a town left without
+  /// power asks for it again.
+  Future<int?> demolishBuilding(int placementId) async {
+    final playerId = _ref.read(activePlayerIdProvider);
+    if (playerId == null) return null;
+    final db = _ref.read(appDatabaseProvider);
+    final player = await db.getPlayerById(playerId);
+    if (player.guideStep < kChapterOneDone) return null;
+    final city = await db.cityForPlayer(playerId);
+    final placement = (await db.placementsForCity(
+      city.id,
+    )).where((p) => p.id == placementId).firstOrNull;
+    final type = placement == null
+        ? null
+        : findBuildingTypeById(placement.buildingTypeId);
+    if (type == null || !canDemolish(type)) return null;
+    final refund = demolitionRefund(type);
+    final gone = await db.demolishBuilding(
+      placementId,
+      playerId: playerId,
+      refund: refund,
+    );
+    if (!gone) return null;
+    _ref.invalidate(activeCityProvider);
+    await _afterCityChange();
+    return refund;
+  }
+
+  /// *Put it back*: undoes the last [demolishBuilding] exactly and takes
+  /// its refund back. Returns whether it did.
+  Future<bool> putBackBuilding() async {
+    final playerId = _ref.read(activePlayerIdProvider);
+    if (playerId == null) return false;
+    final db = _ref.read(appDatabaseProvider);
+    final city = await db.cityForPlayer(playerId);
+    if (!await db.putBackDemolished(city.id, playerId: playerId)) return false;
+    _ref.invalidate(activeCityProvider);
+    // No growth tick: taking down and putting back must not pay.
+    await _afterCityChange(tick: false);
+    return true;
+  }
+
   /// Puts as much of the player's credit as site [siteId] still needs into
   /// it, opening it when that fills the bar (the same path a block's coins
   /// take). Leftover credit stays. Returns what happened, or null when
@@ -430,6 +493,12 @@ class CityActions {
     final result = site.payIn(amount);
     await db.setSitePaidCoins(siteId, result.site.paidCoins);
     await db.addCredit(playerId, -amount);
+    // Once the refund of a building taken down is spent, it is gone for
+    // good: credit from elsewhere must not bring *Put it back* up again.
+    final gone = await db.demolishedForCity(row.cityId);
+    if (gone != null && credit - amount < gone.refund) {
+      await db.forgetDemolished(row.cityId);
+    }
     if (result.site.isFull) {
       await db.openSite(siteId, playerId: playerId);
       await _afterCityChange(justOpened: _openedTypeOf(site.goal));

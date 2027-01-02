@@ -4684,6 +4684,530 @@ class ConstructionSitesCompanion extends UpdateCompanion<ConstructionSiteRow> {
   }
 }
 
+class $DemolishedBuildingsTable extends DemolishedBuildings
+    with TableInfo<$DemolishedBuildingsTable, DemolishedBuildingRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DemolishedBuildingsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _cityIdMeta = const VerificationMeta('cityId');
+  @override
+  late final GeneratedColumn<int> cityId = GeneratedColumn<int>(
+    'city_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES cities (id)',
+    ),
+  );
+  static const VerificationMeta _placementIdMeta = const VerificationMeta(
+    'placementId',
+  );
+  @override
+  late final GeneratedColumn<int> placementId = GeneratedColumn<int>(
+    'placement_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _buildingTypeIdMeta = const VerificationMeta(
+    'buildingTypeId',
+  );
+  @override
+  late final GeneratedColumn<String> buildingTypeId = GeneratedColumn<String>(
+    'building_type_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _gridXMeta = const VerificationMeta('gridX');
+  @override
+  late final GeneratedColumn<int> gridX = GeneratedColumn<int>(
+    'grid_x',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _gridYMeta = const VerificationMeta('gridY');
+  @override
+  late final GeneratedColumn<int> gridY = GeneratedColumn<int>(
+    'grid_y',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _placedAtRoundMeta = const VerificationMeta(
+    'placedAtRound',
+  );
+  @override
+  late final GeneratedColumn<int> placedAtRound = GeneratedColumn<int>(
+    'placed_at_round',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _refundMeta = const VerificationMeta('refund');
+  @override
+  late final GeneratedColumn<int> refund = GeneratedColumn<int>(
+    'refund',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _populationMeta = const VerificationMeta(
+    'population',
+  );
+  @override
+  late final GeneratedColumn<int> population = GeneratedColumn<int>(
+    'population',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    cityId,
+    placementId,
+    buildingTypeId,
+    gridX,
+    gridY,
+    placedAtRound,
+    refund,
+    population,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'demolished_buildings';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DemolishedBuildingRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('city_id')) {
+      context.handle(
+        _cityIdMeta,
+        cityId.isAcceptableOrUnknown(data['city_id']!, _cityIdMeta),
+      );
+    }
+    if (data.containsKey('placement_id')) {
+      context.handle(
+        _placementIdMeta,
+        placementId.isAcceptableOrUnknown(
+          data['placement_id']!,
+          _placementIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_placementIdMeta);
+    }
+    if (data.containsKey('building_type_id')) {
+      context.handle(
+        _buildingTypeIdMeta,
+        buildingTypeId.isAcceptableOrUnknown(
+          data['building_type_id']!,
+          _buildingTypeIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_buildingTypeIdMeta);
+    }
+    if (data.containsKey('grid_x')) {
+      context.handle(
+        _gridXMeta,
+        gridX.isAcceptableOrUnknown(data['grid_x']!, _gridXMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_gridXMeta);
+    }
+    if (data.containsKey('grid_y')) {
+      context.handle(
+        _gridYMeta,
+        gridY.isAcceptableOrUnknown(data['grid_y']!, _gridYMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_gridYMeta);
+    }
+    if (data.containsKey('placed_at_round')) {
+      context.handle(
+        _placedAtRoundMeta,
+        placedAtRound.isAcceptableOrUnknown(
+          data['placed_at_round']!,
+          _placedAtRoundMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_placedAtRoundMeta);
+    }
+    if (data.containsKey('refund')) {
+      context.handle(
+        _refundMeta,
+        refund.isAcceptableOrUnknown(data['refund']!, _refundMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_refundMeta);
+    }
+    if (data.containsKey('population')) {
+      context.handle(
+        _populationMeta,
+        population.isAcceptableOrUnknown(data['population']!, _populationMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_populationMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {cityId};
+  @override
+  DemolishedBuildingRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DemolishedBuildingRow(
+      cityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}city_id'],
+      )!,
+      placementId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}placement_id'],
+      )!,
+      buildingTypeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}building_type_id'],
+      )!,
+      gridX: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}grid_x'],
+      )!,
+      gridY: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}grid_y'],
+      )!,
+      placedAtRound: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}placed_at_round'],
+      )!,
+      refund: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}refund'],
+      )!,
+      population: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}population'],
+      )!,
+    );
+  }
+
+  @override
+  $DemolishedBuildingsTable createAlias(String alias) {
+    return $DemolishedBuildingsTable(attachedDatabase, alias);
+  }
+}
+
+class DemolishedBuildingRow extends DataClass
+    implements Insertable<DemolishedBuildingRow> {
+  final int cityId;
+
+  /// The placement's own id, reused on restore: the sprite variant and the
+  /// night lights hang off it. (Ids autoincrement, so it is never taken.)
+  final int placementId;
+  final String buildingTypeId;
+  final int gridX;
+  final int gridY;
+  final int placedAtRound;
+
+  /// Credit given for it, taken back on restore.
+  final int refund;
+
+  /// The city's population just before, so the residents come back too.
+  final int population;
+  const DemolishedBuildingRow({
+    required this.cityId,
+    required this.placementId,
+    required this.buildingTypeId,
+    required this.gridX,
+    required this.gridY,
+    required this.placedAtRound,
+    required this.refund,
+    required this.population,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['city_id'] = Variable<int>(cityId);
+    map['placement_id'] = Variable<int>(placementId);
+    map['building_type_id'] = Variable<String>(buildingTypeId);
+    map['grid_x'] = Variable<int>(gridX);
+    map['grid_y'] = Variable<int>(gridY);
+    map['placed_at_round'] = Variable<int>(placedAtRound);
+    map['refund'] = Variable<int>(refund);
+    map['population'] = Variable<int>(population);
+    return map;
+  }
+
+  DemolishedBuildingsCompanion toCompanion(bool nullToAbsent) {
+    return DemolishedBuildingsCompanion(
+      cityId: Value(cityId),
+      placementId: Value(placementId),
+      buildingTypeId: Value(buildingTypeId),
+      gridX: Value(gridX),
+      gridY: Value(gridY),
+      placedAtRound: Value(placedAtRound),
+      refund: Value(refund),
+      population: Value(population),
+    );
+  }
+
+  factory DemolishedBuildingRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DemolishedBuildingRow(
+      cityId: serializer.fromJson<int>(json['cityId']),
+      placementId: serializer.fromJson<int>(json['placementId']),
+      buildingTypeId: serializer.fromJson<String>(json['buildingTypeId']),
+      gridX: serializer.fromJson<int>(json['gridX']),
+      gridY: serializer.fromJson<int>(json['gridY']),
+      placedAtRound: serializer.fromJson<int>(json['placedAtRound']),
+      refund: serializer.fromJson<int>(json['refund']),
+      population: serializer.fromJson<int>(json['population']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'cityId': serializer.toJson<int>(cityId),
+      'placementId': serializer.toJson<int>(placementId),
+      'buildingTypeId': serializer.toJson<String>(buildingTypeId),
+      'gridX': serializer.toJson<int>(gridX),
+      'gridY': serializer.toJson<int>(gridY),
+      'placedAtRound': serializer.toJson<int>(placedAtRound),
+      'refund': serializer.toJson<int>(refund),
+      'population': serializer.toJson<int>(population),
+    };
+  }
+
+  DemolishedBuildingRow copyWith({
+    int? cityId,
+    int? placementId,
+    String? buildingTypeId,
+    int? gridX,
+    int? gridY,
+    int? placedAtRound,
+    int? refund,
+    int? population,
+  }) => DemolishedBuildingRow(
+    cityId: cityId ?? this.cityId,
+    placementId: placementId ?? this.placementId,
+    buildingTypeId: buildingTypeId ?? this.buildingTypeId,
+    gridX: gridX ?? this.gridX,
+    gridY: gridY ?? this.gridY,
+    placedAtRound: placedAtRound ?? this.placedAtRound,
+    refund: refund ?? this.refund,
+    population: population ?? this.population,
+  );
+  DemolishedBuildingRow copyWithCompanion(DemolishedBuildingsCompanion data) {
+    return DemolishedBuildingRow(
+      cityId: data.cityId.present ? data.cityId.value : this.cityId,
+      placementId: data.placementId.present
+          ? data.placementId.value
+          : this.placementId,
+      buildingTypeId: data.buildingTypeId.present
+          ? data.buildingTypeId.value
+          : this.buildingTypeId,
+      gridX: data.gridX.present ? data.gridX.value : this.gridX,
+      gridY: data.gridY.present ? data.gridY.value : this.gridY,
+      placedAtRound: data.placedAtRound.present
+          ? data.placedAtRound.value
+          : this.placedAtRound,
+      refund: data.refund.present ? data.refund.value : this.refund,
+      population: data.population.present
+          ? data.population.value
+          : this.population,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DemolishedBuildingRow(')
+          ..write('cityId: $cityId, ')
+          ..write('placementId: $placementId, ')
+          ..write('buildingTypeId: $buildingTypeId, ')
+          ..write('gridX: $gridX, ')
+          ..write('gridY: $gridY, ')
+          ..write('placedAtRound: $placedAtRound, ')
+          ..write('refund: $refund, ')
+          ..write('population: $population')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    cityId,
+    placementId,
+    buildingTypeId,
+    gridX,
+    gridY,
+    placedAtRound,
+    refund,
+    population,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DemolishedBuildingRow &&
+          other.cityId == this.cityId &&
+          other.placementId == this.placementId &&
+          other.buildingTypeId == this.buildingTypeId &&
+          other.gridX == this.gridX &&
+          other.gridY == this.gridY &&
+          other.placedAtRound == this.placedAtRound &&
+          other.refund == this.refund &&
+          other.population == this.population);
+}
+
+class DemolishedBuildingsCompanion
+    extends UpdateCompanion<DemolishedBuildingRow> {
+  final Value<int> cityId;
+  final Value<int> placementId;
+  final Value<String> buildingTypeId;
+  final Value<int> gridX;
+  final Value<int> gridY;
+  final Value<int> placedAtRound;
+  final Value<int> refund;
+  final Value<int> population;
+  const DemolishedBuildingsCompanion({
+    this.cityId = const Value.absent(),
+    this.placementId = const Value.absent(),
+    this.buildingTypeId = const Value.absent(),
+    this.gridX = const Value.absent(),
+    this.gridY = const Value.absent(),
+    this.placedAtRound = const Value.absent(),
+    this.refund = const Value.absent(),
+    this.population = const Value.absent(),
+  });
+  DemolishedBuildingsCompanion.insert({
+    this.cityId = const Value.absent(),
+    required int placementId,
+    required String buildingTypeId,
+    required int gridX,
+    required int gridY,
+    required int placedAtRound,
+    required int refund,
+    required int population,
+  }) : placementId = Value(placementId),
+       buildingTypeId = Value(buildingTypeId),
+       gridX = Value(gridX),
+       gridY = Value(gridY),
+       placedAtRound = Value(placedAtRound),
+       refund = Value(refund),
+       population = Value(population);
+  static Insertable<DemolishedBuildingRow> custom({
+    Expression<int>? cityId,
+    Expression<int>? placementId,
+    Expression<String>? buildingTypeId,
+    Expression<int>? gridX,
+    Expression<int>? gridY,
+    Expression<int>? placedAtRound,
+    Expression<int>? refund,
+    Expression<int>? population,
+  }) {
+    return RawValuesInsertable({
+      if (cityId != null) 'city_id': cityId,
+      if (placementId != null) 'placement_id': placementId,
+      if (buildingTypeId != null) 'building_type_id': buildingTypeId,
+      if (gridX != null) 'grid_x': gridX,
+      if (gridY != null) 'grid_y': gridY,
+      if (placedAtRound != null) 'placed_at_round': placedAtRound,
+      if (refund != null) 'refund': refund,
+      if (population != null) 'population': population,
+    });
+  }
+
+  DemolishedBuildingsCompanion copyWith({
+    Value<int>? cityId,
+    Value<int>? placementId,
+    Value<String>? buildingTypeId,
+    Value<int>? gridX,
+    Value<int>? gridY,
+    Value<int>? placedAtRound,
+    Value<int>? refund,
+    Value<int>? population,
+  }) {
+    return DemolishedBuildingsCompanion(
+      cityId: cityId ?? this.cityId,
+      placementId: placementId ?? this.placementId,
+      buildingTypeId: buildingTypeId ?? this.buildingTypeId,
+      gridX: gridX ?? this.gridX,
+      gridY: gridY ?? this.gridY,
+      placedAtRound: placedAtRound ?? this.placedAtRound,
+      refund: refund ?? this.refund,
+      population: population ?? this.population,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (cityId.present) {
+      map['city_id'] = Variable<int>(cityId.value);
+    }
+    if (placementId.present) {
+      map['placement_id'] = Variable<int>(placementId.value);
+    }
+    if (buildingTypeId.present) {
+      map['building_type_id'] = Variable<String>(buildingTypeId.value);
+    }
+    if (gridX.present) {
+      map['grid_x'] = Variable<int>(gridX.value);
+    }
+    if (gridY.present) {
+      map['grid_y'] = Variable<int>(gridY.value);
+    }
+    if (placedAtRound.present) {
+      map['placed_at_round'] = Variable<int>(placedAtRound.value);
+    }
+    if (refund.present) {
+      map['refund'] = Variable<int>(refund.value);
+    }
+    if (population.present) {
+      map['population'] = Variable<int>(population.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DemolishedBuildingsCompanion(')
+          ..write('cityId: $cityId, ')
+          ..write('placementId: $placementId, ')
+          ..write('buildingTypeId: $buildingTypeId, ')
+          ..write('gridX: $gridX, ')
+          ..write('gridY: $gridY, ')
+          ..write('placedAtRound: $placedAtRound, ')
+          ..write('refund: $refund, ')
+          ..write('population: $population')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ConceptBandMilestonesTable extends ConceptBandMilestones
     with TableInfo<$ConceptBandMilestonesTable, ConceptBandMilestone> {
   @override
@@ -5808,6 +6332,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $BuildingPlacementsTable(this);
   late final $ConstructionSitesTable constructionSites =
       $ConstructionSitesTable(this);
+  late final $DemolishedBuildingsTable demolishedBuildings =
+      $DemolishedBuildingsTable(this);
   late final $ConceptBandMilestonesTable conceptBandMilestones =
       $ConceptBandMilestonesTable(this);
   late final $StoryBeatStatesTable storyBeatStates = $StoryBeatStatesTable(
@@ -5828,6 +6354,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ownedLandBlocks,
     buildingPlacements,
     constructionSites,
+    demolishedBuildings,
     conceptBandMilestones,
     storyBeatStates,
     appSettings,
@@ -8106,6 +8633,33 @@ final class $$CitiesTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<
+    $DemolishedBuildingsTable,
+    List<DemolishedBuildingRow>
+  >
+  _demolishedBuildingsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.demolishedBuildings,
+        aliasName: $_aliasNameGenerator(
+          db.cities.id,
+          db.demolishedBuildings.cityId,
+        ),
+      );
+
+  $$DemolishedBuildingsTableProcessedTableManager get demolishedBuildingsRefs {
+    final manager = $$DemolishedBuildingsTableTableManager(
+      $_db,
+      $_db.demolishedBuildings,
+    ).filter((f) => f.cityId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _demolishedBuildingsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$CitiesTableFilterComposer
@@ -8226,6 +8780,31 @@ class $$CitiesTableFilterComposer
           }) => $$ConstructionSitesTableFilterComposer(
             $db: $db,
             $table: $db.constructionSites,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> demolishedBuildingsRefs(
+    Expression<bool> Function($$DemolishedBuildingsTableFilterComposer f) f,
+  ) {
+    final $$DemolishedBuildingsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.demolishedBuildings,
+      getReferencedColumn: (t) => t.cityId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DemolishedBuildingsTableFilterComposer(
+            $db: $db,
+            $table: $db.demolishedBuildings,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8411,6 +8990,32 @@ class $$CitiesTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> demolishedBuildingsRefs<T extends Object>(
+    Expression<T> Function($$DemolishedBuildingsTableAnnotationComposer a) f,
+  ) {
+    final $$DemolishedBuildingsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: $db.demolishedBuildings,
+          getReferencedColumn: (t) => t.cityId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$DemolishedBuildingsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.demolishedBuildings,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$CitiesTableTableManager
@@ -8431,6 +9036,7 @@ class $$CitiesTableTableManager
             bool ownedLandBlocksRefs,
             bool buildingPlacementsRefs,
             bool constructionSitesRefs,
+            bool demolishedBuildingsRefs,
           })
         > {
   $$CitiesTableTableManager(_$AppDatabase db, $CitiesTable table)
@@ -8484,6 +9090,7 @@ class $$CitiesTableTableManager
                 ownedLandBlocksRefs = false,
                 buildingPlacementsRefs = false,
                 constructionSitesRefs = false,
+                demolishedBuildingsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -8491,6 +9098,7 @@ class $$CitiesTableTableManager
                     if (ownedLandBlocksRefs) db.ownedLandBlocks,
                     if (buildingPlacementsRefs) db.buildingPlacements,
                     if (constructionSitesRefs) db.constructionSites,
+                    if (demolishedBuildingsRefs) db.demolishedBuildings,
                   ],
                   addJoins:
                       <
@@ -8589,6 +9197,27 @@ class $$CitiesTableTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (demolishedBuildingsRefs)
+                        await $_getPrefetchedData<
+                          City,
+                          $CitiesTable,
+                          DemolishedBuildingRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CitiesTableReferences
+                              ._demolishedBuildingsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CitiesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).demolishedBuildingsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.cityId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -8614,6 +9243,7 @@ typedef $$CitiesTableProcessedTableManager =
         bool ownedLandBlocksRefs,
         bool buildingPlacementsRefs,
         bool constructionSitesRefs,
+        bool demolishedBuildingsRefs,
       })
     >;
 typedef $$OwnedLandBlocksTableCreateCompanionBuilder =
@@ -9765,6 +10395,402 @@ typedef $$ConstructionSitesTableProcessedTableManager =
       ConstructionSiteRow,
       PrefetchHooks Function({bool cityId})
     >;
+typedef $$DemolishedBuildingsTableCreateCompanionBuilder =
+    DemolishedBuildingsCompanion Function({
+      Value<int> cityId,
+      required int placementId,
+      required String buildingTypeId,
+      required int gridX,
+      required int gridY,
+      required int placedAtRound,
+      required int refund,
+      required int population,
+    });
+typedef $$DemolishedBuildingsTableUpdateCompanionBuilder =
+    DemolishedBuildingsCompanion Function({
+      Value<int> cityId,
+      Value<int> placementId,
+      Value<String> buildingTypeId,
+      Value<int> gridX,
+      Value<int> gridY,
+      Value<int> placedAtRound,
+      Value<int> refund,
+      Value<int> population,
+    });
+
+final class $$DemolishedBuildingsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $DemolishedBuildingsTable,
+          DemolishedBuildingRow
+        > {
+  $$DemolishedBuildingsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $CitiesTable _cityIdTable(_$AppDatabase db) => db.cities.createAlias(
+    $_aliasNameGenerator(db.demolishedBuildings.cityId, db.cities.id),
+  );
+
+  $$CitiesTableProcessedTableManager get cityId {
+    final $_column = $_itemColumn<int>('city_id')!;
+
+    final manager = $$CitiesTableTableManager(
+      $_db,
+      $_db.cities,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_cityIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$DemolishedBuildingsTableFilterComposer
+    extends Composer<_$AppDatabase, $DemolishedBuildingsTable> {
+  $$DemolishedBuildingsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get placementId => $composableBuilder(
+    column: $table.placementId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get buildingTypeId => $composableBuilder(
+    column: $table.buildingTypeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get gridX => $composableBuilder(
+    column: $table.gridX,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get gridY => $composableBuilder(
+    column: $table.gridY,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get placedAtRound => $composableBuilder(
+    column: $table.placedAtRound,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get refund => $composableBuilder(
+    column: $table.refund,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get population => $composableBuilder(
+    column: $table.population,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$CitiesTableFilterComposer get cityId {
+    final $$CitiesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cityId,
+      referencedTable: $db.cities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CitiesTableFilterComposer(
+            $db: $db,
+            $table: $db.cities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DemolishedBuildingsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DemolishedBuildingsTable> {
+  $$DemolishedBuildingsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get placementId => $composableBuilder(
+    column: $table.placementId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get buildingTypeId => $composableBuilder(
+    column: $table.buildingTypeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get gridX => $composableBuilder(
+    column: $table.gridX,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get gridY => $composableBuilder(
+    column: $table.gridY,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get placedAtRound => $composableBuilder(
+    column: $table.placedAtRound,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get refund => $composableBuilder(
+    column: $table.refund,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get population => $composableBuilder(
+    column: $table.population,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$CitiesTableOrderingComposer get cityId {
+    final $$CitiesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cityId,
+      referencedTable: $db.cities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CitiesTableOrderingComposer(
+            $db: $db,
+            $table: $db.cities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DemolishedBuildingsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DemolishedBuildingsTable> {
+  $$DemolishedBuildingsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get placementId => $composableBuilder(
+    column: $table.placementId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get buildingTypeId => $composableBuilder(
+    column: $table.buildingTypeId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get gridX =>
+      $composableBuilder(column: $table.gridX, builder: (column) => column);
+
+  GeneratedColumn<int> get gridY =>
+      $composableBuilder(column: $table.gridY, builder: (column) => column);
+
+  GeneratedColumn<int> get placedAtRound => $composableBuilder(
+    column: $table.placedAtRound,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get refund =>
+      $composableBuilder(column: $table.refund, builder: (column) => column);
+
+  GeneratedColumn<int> get population => $composableBuilder(
+    column: $table.population,
+    builder: (column) => column,
+  );
+
+  $$CitiesTableAnnotationComposer get cityId {
+    final $$CitiesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cityId,
+      referencedTable: $db.cities,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CitiesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.cities,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DemolishedBuildingsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DemolishedBuildingsTable,
+          DemolishedBuildingRow,
+          $$DemolishedBuildingsTableFilterComposer,
+          $$DemolishedBuildingsTableOrderingComposer,
+          $$DemolishedBuildingsTableAnnotationComposer,
+          $$DemolishedBuildingsTableCreateCompanionBuilder,
+          $$DemolishedBuildingsTableUpdateCompanionBuilder,
+          (DemolishedBuildingRow, $$DemolishedBuildingsTableReferences),
+          DemolishedBuildingRow,
+          PrefetchHooks Function({bool cityId})
+        > {
+  $$DemolishedBuildingsTableTableManager(
+    _$AppDatabase db,
+    $DemolishedBuildingsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DemolishedBuildingsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DemolishedBuildingsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DemolishedBuildingsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> cityId = const Value.absent(),
+                Value<int> placementId = const Value.absent(),
+                Value<String> buildingTypeId = const Value.absent(),
+                Value<int> gridX = const Value.absent(),
+                Value<int> gridY = const Value.absent(),
+                Value<int> placedAtRound = const Value.absent(),
+                Value<int> refund = const Value.absent(),
+                Value<int> population = const Value.absent(),
+              }) => DemolishedBuildingsCompanion(
+                cityId: cityId,
+                placementId: placementId,
+                buildingTypeId: buildingTypeId,
+                gridX: gridX,
+                gridY: gridY,
+                placedAtRound: placedAtRound,
+                refund: refund,
+                population: population,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> cityId = const Value.absent(),
+                required int placementId,
+                required String buildingTypeId,
+                required int gridX,
+                required int gridY,
+                required int placedAtRound,
+                required int refund,
+                required int population,
+              }) => DemolishedBuildingsCompanion.insert(
+                cityId: cityId,
+                placementId: placementId,
+                buildingTypeId: buildingTypeId,
+                gridX: gridX,
+                gridY: gridY,
+                placedAtRound: placedAtRound,
+                refund: refund,
+                population: population,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$DemolishedBuildingsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({cityId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (cityId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.cityId,
+                                referencedTable:
+                                    $$DemolishedBuildingsTableReferences
+                                        ._cityIdTable(db),
+                                referencedColumn:
+                                    $$DemolishedBuildingsTableReferences
+                                        ._cityIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$DemolishedBuildingsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DemolishedBuildingsTable,
+      DemolishedBuildingRow,
+      $$DemolishedBuildingsTableFilterComposer,
+      $$DemolishedBuildingsTableOrderingComposer,
+      $$DemolishedBuildingsTableAnnotationComposer,
+      $$DemolishedBuildingsTableCreateCompanionBuilder,
+      $$DemolishedBuildingsTableUpdateCompanionBuilder,
+      (DemolishedBuildingRow, $$DemolishedBuildingsTableReferences),
+      DemolishedBuildingRow,
+      PrefetchHooks Function({bool cityId})
+    >;
 typedef $$ConceptBandMilestonesTableCreateCompanionBuilder =
     ConceptBandMilestonesCompanion Function({
       required int playerId,
@@ -10641,6 +11667,8 @@ class $AppDatabaseManager {
       $$BuildingPlacementsTableTableManager(_db, _db.buildingPlacements);
   $$ConstructionSitesTableTableManager get constructionSites =>
       $$ConstructionSitesTableTableManager(_db, _db.constructionSites);
+  $$DemolishedBuildingsTableTableManager get demolishedBuildings =>
+      $$DemolishedBuildingsTableTableManager(_db, _db.demolishedBuildings);
   $$ConceptBandMilestonesTableTableManager get conceptBandMilestones =>
       $$ConceptBandMilestonesTableTableManager(_db, _db.conceptBandMilestones);
   $$StoryBeatStatesTableTableManager get storyBeatStates =>
