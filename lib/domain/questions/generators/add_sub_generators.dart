@@ -148,9 +148,7 @@ List<WalkthroughStep> _borrowSteps(int a, int b) {
   );
   return [
     WalkthroughStep(
-      prompt:
-          'You can’t take $bOnes from $aOnes, so trade 1 ten. '
-          'How many tens are left in $a?',
+      prompt: 'Trade 1 ten for ones. How many tens are left in $a?',
       answer: '$tensLeft',
       distractors: stepDistractors([a ~/ 10, tensLeft - 1], answer: tensLeft),
       diagram: WorkBoardSpec(

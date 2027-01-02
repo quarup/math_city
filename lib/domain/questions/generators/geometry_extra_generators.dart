@@ -159,8 +159,7 @@ GeneratedQuestion scaleDrawing(Random rand) {
       prompt: prompt,
       steps: [
         WalkthroughStep(
-          prompt:
-              'Every cm stands for $s $short. Which finds what $d cm stand for?',
+          prompt: '1 cm is $s $short. Which finds how far $d cm is?',
           answer: '$d × $s',
           distractors: [
             '$d + $s',
@@ -190,6 +189,7 @@ GeneratedQuestion scaleDrawing(Random rand) {
             story: prompt,
             lines: [
               scaleLine,
+              WorkLine('$d cm = ? $short'),
               WorkLine('$d × $s = ?', mark: DiagramMark.asking),
             ],
           ),
@@ -461,7 +461,7 @@ GeneratedQuestion areaPolygonDecompose(Random rand) {
     prompt: prompt,
     correctAnswer: '$total',
     distractors: distractors,
-    steps: _decomposeAreaSteps(prompt, w, h, base, triH),
+    steps: _decomposeAreaSteps(w, h, base, triH),
     explanation: [
       'Rectangle: $w × $h = $rectArea square units.',
       'Triangle: $base × $triH ÷ 2 = $triArea square units.',
@@ -473,7 +473,6 @@ GeneratedQuestion areaPolygonDecompose(Random rand) {
 /// Walk-through: the rectangle, the triangle (a box, then half of it),
 /// then the two together.
 List<WalkthroughStep> _decomposeAreaSteps(
-  String story,
   int w,
   int h,
   int base,
@@ -487,6 +486,9 @@ List<WalkthroughStep> _decomposeAreaSteps(
   final total = rect + tri;
   final rectPiece = 'rectangle $w units by $h units';
   final triPiece = 'base $base units and height $triH units';
+  // Only the two shapes: the whole question above a three-line board is
+  // too much for a phone with the number pad up.
+  final story = 'A $rectPiece and a triangle with $triPiece.';
   final rectDone = WorkLine('rectangle: $w × $h = $rect', mark: worked);
   return [
     WalkthroughStep(

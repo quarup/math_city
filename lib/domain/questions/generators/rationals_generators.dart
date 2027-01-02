@@ -483,9 +483,10 @@ List<WalkthroughStep> _rationalMulDivSteps(
   final opSym = isMult ? '×' : '÷';
   final problem = WorkLine('$aStr $opSym ${_trailing(b)}');
   final times = '$aStr × ${_trailing(r)}';
+  // Once a division is flipped, the product takes the problem's place, so
+  // the board never grows past four lines.
   final given = [
-    problem,
-    if (!isMult) WorkLine('= $times', mark: worked),
+    if (isMult) problem else WorkLine(times, mark: worked),
   ];
   final sign = result.numerator < 0 ? '−' : '+';
   final signDone = WorkLine('sign: $sign', mark: worked);
