@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [LineFigureSpec] as a schematic one-dimensional figure:
 /// a single line / ray / segment (with arrows or dots to indicate the
@@ -16,6 +17,14 @@ class LineFigure extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // A walk-through step draws small marks on the figure (a ring round an
+    // end, a square where the lines cross), so it gets the figure larger.
+    final marked =
+        spec.endsMark != DiagramMark.none ||
+        spec.linesMark != DiagramMark.none ||
+        spec.crossingMark != DiagramMark.none ||
+        spec.gapMark != DiagramMark.none;
+    final size = this.size * (marked ? 1.35 : 1);
     return SizedBox(
       width: size,
       height: size * 0.7,
@@ -42,13 +51,44 @@ class _LineFigurePainter extends CustomPainter {
   final Color dotColor;
 
   @override
-  void paint(Canvas canvas, Size size) {
+  void paint(Canvas canvas, Size canvasSize) {
+    // Drawn on a 200-wide sheet and scaled to the widget, so a larger
+    // figure has thicker lines and larger arrowheads too.
+    final scale = canvasSize.width / 200;
+    canvas.scale(scale);
+    final size = canvasSize / scale;
+    final lines = markStroke(spec.linesMark);
     final stroke = Paint()
-      ..color = color
-      ..strokeWidth = 2.2
+      ..color = lines ?? color
+      ..strokeWidth = lines == null ? 2.2 : 3.2
       ..style = PaintingStyle.stroke;
     const pad = 14.0;
     final mid = Offset(size.width / 2, size.height / 2);
+    final ends = markStroke(spec.endsMark);
+    if (ends != null) {
+      // Behind the figure, so the dot or arrow inside each ring stays
+      // sharp.
+      final inset = spec.kind == LineFigureKind.line ? pad + 5 : pad + 6;
+      for (final x in [inset, size.width - inset]) {
+        canvas
+          ..drawCircle(
+            Offset(x, mid.dy),
+            13,
+            Paint()
+              ..color = spec.endsMark == DiagramMark.asking
+                  ? kStepAskingSoft
+                  : kStepWorkedSoft,
+          )
+          ..drawCircle(
+            Offset(x, mid.dy),
+            13,
+            Paint()
+              ..color = ends
+              ..strokeWidth = 2.5
+              ..style = PaintingStyle.stroke,
+          );
+      }
+    }
 
     switch (spec.kind) {
       case LineFigureKind.line:
@@ -97,6 +137,32 @@ class _LineFigurePainter extends CustomPainter {
           arrowLeft: true,
           arrowRight: true,
         );
+        final gap = markStroke(spec.gapMark);
+        if (gap != null) {
+          // The same gap measured in two places.
+          final paint = Paint()
+            ..color = gap
+            ..strokeWidth = 2.5
+            ..strokeCap = StrokeCap.round;
+          for (final x in [size.width * 0.3, size.width * 0.7]) {
+            canvas
+              ..drawLine(
+                Offset(x, mid.dy - 19),
+                Offset(x, mid.dy + 19),
+                paint,
+              )
+              ..drawLine(
+                Offset(x - 5, mid.dy - 19),
+                Offset(x + 5, mid.dy - 19),
+                paint,
+              )
+              ..drawLine(
+                Offset(x - 5, mid.dy + 19),
+                Offset(x + 5, mid.dy + 19),
+                paint,
+              );
+          }
+        }
       case LineFigureKind.perpendicularLines:
         // Horizontal + vertical line, intersecting at the centre.
         _drawSingle(
@@ -115,13 +181,17 @@ class _LineFigurePainter extends CustomPainter {
           arrowLeft: true,
           arrowRight: true,
         );
-        // Small right-angle marker at the intersection.
-        const m = 10.0;
-        final marker = Path()
-          ..moveTo(mid.dx + m, mid.dy)
-          ..lineTo(mid.dx + m, mid.dy - m)
-          ..lineTo(mid.dx, mid.dy - m);
-        canvas.drawPath(marker, stroke);
+        if (spec.crossingMark == DiagramMark.none) {
+          // Small right-angle marker at the intersection.
+          const m = 10.0;
+          final marker = Path()
+            ..moveTo(mid.dx + m, mid.dy)
+            ..lineTo(mid.dx + m, mid.dy - m)
+            ..lineTo(mid.dx, mid.dy - m);
+          canvas.drawPath(marker, stroke);
+        } else {
+          _drawCrossing(canvas, mid, const Offset(1, 0), const Offset(0, -1));
+        }
       case LineFigureKind.intersectingLines:
         // Two lines crossing at a non-right angle.
         _drawSingle(
@@ -140,7 +210,51 @@ class _LineFigurePainter extends CustomPainter {
           arrowLeft: true,
           arrowRight: true,
         );
+        if (spec.crossingMark != DiagramMark.none) {
+          final half = size.width / 2 - pad;
+          final len = math.sqrt(half * half + 22 * 22);
+          _drawCrossing(
+            canvas,
+            mid,
+            Offset(half / len, 22 / len),
+            Offset(half / len, -22 / len),
+          );
+        }
     }
+  }
+
+  /// The mark where two lines cross at [at], between the directions [u1]
+  /// and [u2]. Asking: a square corner laid along [u1], which lines up
+  /// with [u2] only at a right angle. Worked: the right-angle square, or
+  /// an arc for any other angle.
+  void _drawCrossing(Canvas canvas, Offset at, Offset u1, Offset u2) {
+    const m = 18.0;
+    final mark = spec.crossingMark;
+    final dot = u1.dx * u2.dx + u1.dy * u2.dy;
+    final line = Paint()
+      ..color = markStroke(mark)!
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round;
+    if (mark == DiagramMark.worked && dot.abs() > 0.02) {
+      final cross = u1.dx * u2.dy - u1.dy * u2.dx;
+      canvas.drawArc(
+        Rect.fromCircle(center: at, radius: 40),
+        math.atan2(u1.dy, u1.dx),
+        math.atan2(cross, dot),
+        false,
+        line,
+      );
+      return;
+    }
+    var up = Offset(-u1.dy, u1.dx);
+    if (up.dx * u2.dx + up.dy * u2.dy < 0) up = -up;
+    final square = Path()
+      ..addPolygon([at, at + u1 * m, at + u1 * m + up * m, at + up * m], true);
+    canvas
+      // See-through, so a line that cuts across the square still shows.
+      ..drawPath(square, Paint()..color = line.color.withValues(alpha: 0.25))
+      ..drawPath(square, line);
   }
 
   /// Draws one straight segment from [a] to [b], optionally with

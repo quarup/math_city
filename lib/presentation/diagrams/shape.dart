@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [ShapeSpec] as an outline figure. 2D polygons use a fixed
 /// canonical orientation (the triangle apex on top, the rectangle wider
@@ -18,6 +19,16 @@ class Shape extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // A walk-through step draws small marks on the shape (a square in a
+    // corner, a length on a side), so it gets the shape a third larger.
+    final marked =
+        spec.sideMarks.isNotEmpty ||
+        spec.sideLabels.isNotEmpty ||
+        spec.cornerMarks.isNotEmpty ||
+        spec.folds.isNotEmpty ||
+        spec.outlineMark != DiagramMark.none ||
+        spec.faceMark != DiagramMark.none;
+    final size = this.size * (marked ? _markedScale : 1);
     return SizedBox(
       width: size,
       height: size,
@@ -33,6 +44,9 @@ class Shape extends StatelessWidget {
     );
   }
 }
+
+/// How much larger a shape with walk-through marks is drawn.
+const double _markedScale = 4 / 3;
 
 class _ShapePainter extends CustomPainter {
   _ShapePainter({
@@ -65,41 +79,36 @@ class _ShapePainter extends CustomPainter {
       size.height - 2 * pad,
     );
 
-    switch (spec.kind) {
-      case ShapeKind.circle:
-        _drawCircle(canvas, box, fill, stroke);
-      case ShapeKind.triangleRight:
-        _drawTriangleRight(canvas, box, fill, stroke);
-      case ShapeKind.triangleEquilateral:
-        _drawTriangleEquilateral(canvas, box, fill, stroke);
-      case ShapeKind.triangleIsosceles:
-        _drawTriangleIsosceles(canvas, box, fill, stroke);
-      case ShapeKind.triangleScalene:
-        _drawTriangleScalene(canvas, box, fill, stroke);
-      case ShapeKind.square:
-        _drawSquare(canvas, box, fill, stroke);
-      case ShapeKind.rectangle:
-        _drawRectangle(canvas, box, fill, stroke);
-      case ShapeKind.parallelogram:
-        _drawParallelogram(canvas, box, fill, stroke);
-      case ShapeKind.rhombus:
-        _drawRhombus(canvas, box, fill, stroke);
-      case ShapeKind.trapezoid:
-        _drawTrapezoid(canvas, box, fill, stroke);
-      case ShapeKind.pentagon:
-        _drawRegular(canvas, box, fill, stroke, 5, rotateDeg: -90);
-      case ShapeKind.hexagon:
-        _drawRegular(canvas, box, fill, stroke, 6, rotateDeg: -90);
-      case ShapeKind.octagon:
-        _drawRegular(canvas, box, fill, stroke, 8, rotateDeg: -90 - 360 / 16);
-      case ShapeKind.cube:
-        _drawCube(canvas, box, fill, stroke);
-      case ShapeKind.sphere:
-        _drawSphere(canvas, box, fill, stroke);
-      case ShapeKind.cylinder:
-        _drawCylinder(canvas, box, fill, stroke);
-      case ShapeKind.cone:
-        _drawCone(canvas, box, fill, stroke);
+    final pts = _vertices(box);
+    if (pts != null) {
+      _drawPolygon(canvas, pts, fill, stroke);
+    } else {
+      switch (spec.kind) {
+        case ShapeKind.circle:
+          _drawCircle(canvas, box, fill, stroke);
+        case ShapeKind.cube:
+          _drawCube(canvas, box, fill, stroke);
+        case ShapeKind.sphere:
+          _drawSphere(canvas, box, fill, stroke);
+        case ShapeKind.cylinder:
+          _drawCylinder(canvas, box, fill, stroke);
+        case ShapeKind.cone:
+          _drawCone(canvas, box, fill, stroke);
+        // The polygons, drawn above.
+        case ShapeKind.triangleRight:
+        case ShapeKind.triangleEquilateral:
+        case ShapeKind.triangleIsosceles:
+        case ShapeKind.triangleScalene:
+        case ShapeKind.square:
+        case ShapeKind.rectangle:
+        case ShapeKind.parallelogram:
+        case ShapeKind.rhombus:
+        case ShapeKind.trapezoid:
+        case ShapeKind.pentagon:
+        case ShapeKind.hexagon:
+        case ShapeKind.octagon:
+          break;
+      }
     }
 
     if (spec.label != null) {
@@ -114,164 +123,168 @@ class _ShapePainter extends CustomPainter {
     c
       ..drawCircle(box.center, r, fill)
       ..drawCircle(box.center, r, stroke);
+    final color = markStroke(spec.outlineMark);
+    if (color != null) c.drawCircle(box.center, r, _markPaint(color));
   }
 
-  void _drawTriangleRight(Canvas c, Rect box, Paint fill, Paint stroke) {
-    // Right angle at the bottom-left.
-    final p = Path()
-      ..moveTo(box.left, box.bottom)
-      ..lineTo(box.right, box.bottom)
-      ..lineTo(box.left, box.top)
-      ..close();
-    c
-      ..drawPath(p, fill)
-      ..drawPath(p, stroke);
-    if (spec.showRightAngleMark) {
+  /// The corners of a polygon kind, in the order documented on
+  /// [ShapeSpec]; null for the circle and the solids. Each kind is drawn
+  /// so that it is only what its name says: the rhombus has no right
+  /// angles, the parallelogram's sides are not all equal, the scalene and
+  /// right triangles have no two equal sides.
+  List<Offset>? _vertices(Rect box) {
+    final w = box.width;
+    final h = box.height;
+    final c = box.center;
+    switch (spec.kind) {
+      case ShapeKind.triangleRight:
+        // Right angle at the bottom-left; legs 10 : 7.
+        final half = w * 0.35;
+        return [
+          Offset(box.left, c.dy + half),
+          Offset(box.right, c.dy + half),
+          Offset(box.left, c.dy - half),
+        ];
+      case ShapeKind.triangleEquilateral:
+        // Apex on top. Base width fills the box; height = base · √3/2.
+        final height = w * math.sqrt(3) / 2;
+        final dy = (h - height) / 2;
+        return [
+          Offset(box.left, box.bottom - dy),
+          Offset(box.right, box.bottom - dy),
+          Offset(c.dx, box.bottom - dy - height),
+        ];
+      case ShapeKind.triangleIsosceles:
+        // Taller than equilateral so kids see "narrow isosceles".
+        return [
+          Offset(box.left + w * 0.15, box.bottom),
+          Offset(box.right - w * 0.15, box.bottom),
+          Offset(c.dx, box.top),
+        ];
+      case ShapeKind.triangleScalene:
+        // Lopsided on purpose: sides about 10 : 11 : 8.
+        return [
+          Offset(box.left, box.bottom - h * 0.12),
+          Offset(box.right, box.bottom - h * 0.12),
+          Offset(box.left + w * 0.2, box.top + h * 0.13),
+        ];
+      case ShapeKind.square:
+        if (spec.cornerUp) return _regular(box, 4, rotateDeg: -90);
+        // Force aspect ratio 1:1 so kids see a true square.
+        final side = box.shortestSide;
+        return _corners(Rect.fromCenter(center: c, width: side, height: side));
+      case ShapeKind.rectangle:
+        // Visibly wider than tall (5:3) — or exactly 2:1 when cut in half,
+        // so each half is a true square.
+        final height = w * (spec.showHalvingCut ? 0.5 : 0.6);
+        return _corners(Rect.fromCenter(center: c, width: w, height: height));
+      case ShapeKind.parallelogram:
+        // Sides 4 : 3, leaning at about 63°.
+        final slant = w * 0.25;
+        final half = w * 0.25;
+        return [
+          Offset(box.left + slant, c.dy - half),
+          Offset(box.right, c.dy - half),
+          Offset(box.right - slant, c.dy + half),
+          Offset(box.left, c.dy + half),
+        ];
+      case ShapeKind.rhombus:
+        // A tall diamond (corners of about 62° and 118°), not a square
+        // standing on its corner.
+        final halfWidth = w * 0.3;
+        return [
+          Offset(c.dx, box.top),
+          Offset(c.dx + halfWidth, c.dy),
+          Offset(c.dx, box.bottom),
+          Offset(c.dx - halfWidth, c.dy),
+        ];
+      case ShapeKind.trapezoid:
+        // Longer base on the bottom; top and legs 3, base 5.
+        final inset = w * 0.2;
+        final half = w * 0.283;
+        return [
+          Offset(box.left + inset, c.dy - half),
+          Offset(box.right - inset, c.dy - half),
+          Offset(box.right, c.dy + half),
+          Offset(box.left, c.dy + half),
+        ];
+      case ShapeKind.pentagon:
+        return _regular(box, 5, rotateDeg: -90);
+      case ShapeKind.hexagon:
+        return _regular(box, 6, rotateDeg: -90);
+      case ShapeKind.octagon:
+        return _regular(
+          box,
+          8,
+          rotateDeg: spec.cornerUp ? -90 : -90 - 360 / 16,
+        );
+      case ShapeKind.circle:
+      case ShapeKind.cube:
+      case ShapeKind.sphere:
+      case ShapeKind.cylinder:
+      case ShapeKind.cone:
+        return null;
+    }
+  }
+
+  List<Offset> _corners(Rect r) => [
+    r.topLeft,
+    r.topRight,
+    r.bottomRight,
+    r.bottomLeft,
+  ];
+
+  List<Offset> _regular(Rect box, int n, {required double rotateDeg}) {
+    final r = box.shortestSide / 2;
+    return [
+      for (var i = 0; i < n; i++)
+        box.center +
+            Offset.fromDirection((rotateDeg + i * 360 / n) * math.pi / 180, r),
+    ];
+  }
+
+  void _drawPolygon(Canvas c, List<Offset> pts, Paint fill, Paint stroke) {
+    final p = Path()..addPolygon(pts, true);
+    c.drawPath(p, fill);
+    for (final fold in spec.folds) {
+      if (fold.showFolded) _drawFoldedHalf(c, pts, fold);
+    }
+    c.drawPath(p, stroke);
+    if (spec.showRightAngleMark && spec.kind == ShapeKind.triangleRight) {
       const m = 14.0;
       final s = Path()
-        ..moveTo(box.left + m, box.bottom)
-        ..lineTo(box.left + m, box.bottom - m)
-        ..lineTo(box.left, box.bottom - m);
+        ..moveTo(pts[0].dx + m, pts[0].dy)
+        ..lineTo(pts[0].dx + m, pts[0].dy - m)
+        ..lineTo(pts[0].dx, pts[0].dy - m);
       c.drawPath(s, stroke);
     }
-  }
-
-  void _drawTriangleEquilateral(Canvas c, Rect box, Paint fill, Paint stroke) {
-    // Apex on top. Base width fills the box; height = base · √3/2.
-    final base = box.width;
-    final height = base * math.sqrt(3) / 2;
-    final dy = (box.height - height) / 2;
-    final p = Path()
-      ..moveTo(box.left, box.bottom - dy)
-      ..lineTo(box.right, box.bottom - dy)
-      ..lineTo(box.center.dx, box.bottom - dy - height)
-      ..close();
-    c
-      ..drawPath(p, fill)
-      ..drawPath(p, stroke);
-  }
-
-  void _drawTriangleIsosceles(Canvas c, Rect box, Paint fill, Paint stroke) {
-    // Taller than equilateral so kids see "narrow isosceles".
-    final p = Path()
-      ..moveTo(box.left + box.width * 0.15, box.bottom)
-      ..lineTo(box.right - box.width * 0.15, box.bottom)
-      ..lineTo(box.center.dx, box.top)
-      ..close();
-    c
-      ..drawPath(p, fill)
-      ..drawPath(p, stroke);
-  }
-
-  void _drawTriangleScalene(Canvas c, Rect box, Paint fill, Paint stroke) {
-    final p = Path()
-      ..moveTo(box.left, box.bottom)
-      ..lineTo(box.right - 4, box.bottom - box.height * 0.2)
-      ..lineTo(box.left + box.width * 0.3, box.top)
-      ..close();
-    c
-      ..drawPath(p, fill)
-      ..drawPath(p, stroke);
-  }
-
-  void _drawSquare(Canvas c, Rect box, Paint fill, Paint stroke) {
-    // Force aspect ratio 1:1 so kids see a true square.
-    final side = box.shortestSide;
-    final sq = Rect.fromCenter(center: box.center, width: side, height: side);
-    c
-      ..drawRect(sq, fill)
-      ..drawRect(sq, stroke);
-    if (spec.showHalvingCut) _drawCut(c, sq.bottomLeft, sq.topRight);
-  }
-
-  void _drawRectangle(Canvas c, Rect box, Paint fill, Paint stroke) {
-    // Force visibly wider than tall (3:2 inside the box) — or exactly 2:1
-    // when cut in half, so each half is a true square.
-    final w = box.width;
-    final h = w * (spec.showHalvingCut ? 0.5 : 0.6);
-    final r = Rect.fromCenter(center: box.center, width: w, height: h);
-    c
-      ..drawRect(r, fill)
-      ..drawRect(r, stroke);
-    if (spec.showHalvingCut) _drawCut(c, r.topCenter, r.bottomCenter);
-  }
-
-  void _drawParallelogram(Canvas c, Rect box, Paint fill, Paint stroke) {
-    final slant = box.width * 0.18;
-    final p = Path()
-      ..moveTo(box.left + slant, box.top)
-      ..lineTo(box.right, box.top)
-      ..lineTo(box.right - slant, box.bottom)
-      ..lineTo(box.left, box.bottom)
-      ..close();
-    c
-      ..drawPath(p, fill)
-      ..drawPath(p, stroke);
-  }
-
-  void _drawRhombus(Canvas c, Rect box, Paint fill, Paint stroke) {
-    final p = Path()
-      ..moveTo(box.center.dx, box.top)
-      ..lineTo(box.right, box.center.dy)
-      ..lineTo(box.center.dx, box.bottom)
-      ..lineTo(box.left, box.center.dy)
-      ..close();
-    c
-      ..drawPath(p, fill)
-      ..drawPath(p, stroke);
-    if (spec.showHalvingCut) _drawCut(c, box.centerLeft, box.centerRight);
-  }
-
-  void _drawTrapezoid(Canvas c, Rect box, Paint fill, Paint stroke) {
-    // Longer base on the bottom.
-    final inset = box.width * 0.2;
-    final p = Path()
-      ..moveTo(box.left + inset, box.top)
-      ..lineTo(box.right - inset, box.top)
-      ..lineTo(box.right, box.bottom)
-      ..lineTo(box.left, box.bottom)
-      ..close();
-    c
-      ..drawPath(p, fill)
-      ..drawPath(p, stroke);
-  }
-
-  void _drawRegular(
-    Canvas c,
-    Rect box,
-    Paint fill,
-    Paint stroke,
-    int n, {
-    required double rotateDeg,
-  }) {
-    final r = box.shortestSide / 2;
-    final cx = box.center.dx;
-    final cy = box.center.dy;
-    final p = Path();
-    for (var i = 0; i < n; i++) {
-      final t = (rotateDeg + i * 360 / n) * math.pi / 180;
-      final x = cx + r * math.cos(t);
-      final y = cy + r * math.sin(t);
-      if (i == 0) {
-        p.moveTo(x, y);
-      } else {
-        p.lineTo(x, y);
+    if (spec.showHalvingCut) {
+      switch (spec.kind) {
+        case ShapeKind.square || ShapeKind.rhombus:
+          _drawDashed(c, pts[3], pts[1], edgeColor);
+        case ShapeKind.rectangle:
+          _drawDashed(
+            c,
+            (pts[0] + pts[1]) / 2,
+            (pts[3] + pts[2]) / 2,
+            edgeColor,
+          );
+        case ShapeKind.hexagon:
+          _drawDashed(c, pts[0], pts[3], edgeColor);
+        // No other shape is ever cut.
+        // ignore: no_default_cases
+        default:
+          break;
       }
     }
-    p.close();
-    c
-      ..drawPath(p, fill)
-      ..drawPath(p, stroke);
-    // Only the hexagon is ever cut: through its top and bottom corners.
-    if (spec.showHalvingCut && n == 6) {
-      _drawCut(c, Offset(cx, cy - r), Offset(cx, cy + r));
-    }
+    _drawMarks(c, pts);
   }
 
-  /// A dashed line from [a] to [b] — where the shape is cut in two.
-  void _drawCut(Canvas c, Offset a, Offset b) {
+  /// A dashed line from [a] to [b]: where the shape is cut in two, or a
+  /// fold line.
+  void _drawDashed(Canvas c, Offset a, Offset b, Color color) {
     final paint = Paint()
-      ..color = edgeColor
+      ..color = color
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
     const dash = 7.0;
@@ -281,6 +294,185 @@ class _ShapePainter extends CustomPainter {
     for (var d = 0.0; d < len; d += dash + gap) {
       c.drawLine(a + dir * d, a + dir * math.min(d + dash, len), paint);
     }
+  }
+
+  // ── Walk-through marks ────────────────────────────────────────────────
+
+  Paint _markPaint(Color color) => Paint()
+    ..color = color
+    ..strokeWidth = 4.5
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+
+  /// Point [k] of the outline: corner `k / 2`, or the middle of a side.
+  Offset _outlinePoint(List<Offset> pts, int k) {
+    final n = pts.length;
+    final a = pts[(k ~/ 2) % n];
+    return k.isEven ? a : (a + pts[(k ~/ 2 + 1) % n]) / 2;
+  }
+
+  /// One half of the shape folded over [fold] onto the other: the shape
+  /// mirrored in the line, cut off at the line. It covers the other half
+  /// exactly when the fold is a line of symmetry and sticks out otherwise.
+  void _drawFoldedHalf(Canvas c, List<Offset> pts, ShapeFold fold) {
+    final a = _outlinePoint(pts, fold.from);
+    final b = _outlinePoint(pts, fold.to);
+    final d = (b - a) / (b - a).distance;
+    final normal = Offset(-d.dy, d.dx);
+    Offset mirrored(Offset p) {
+      final along = (p - a).dx * d.dx + (p - a).dy * d.dy;
+      return (a + d * along) * 2 - p;
+    }
+
+    const far = 1000.0;
+    final side = Path()
+      ..addPolygon([
+        a - d * far,
+        a + d * far,
+        a + d * far + normal * far,
+        a - d * far + normal * far,
+      ], true);
+    final flap = Path()..addPolygon([for (final p in pts) mirrored(p)], true);
+    c
+      ..save()
+      ..clipPath(side)
+      ..drawPath(flap, Paint()..color = kStepAsking.withValues(alpha: 0.35))
+      ..drawPath(
+        flap,
+        Paint()
+          ..color = kStepAsking
+          ..strokeWidth = 2.5
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round,
+      )
+      ..restore();
+  }
+
+  void _drawMarks(Canvas c, List<Offset> pts) {
+    final n = pts.length;
+    final center = pts.reduce((a, b) => a + b) / n.toDouble();
+
+    for (final fold in spec.folds) {
+      final a = _outlinePoint(pts, fold.from);
+      final b = _outlinePoint(pts, fold.to);
+      final d = (b - a) / (b - a).distance;
+      // A little past the outline on both ends, so it reads as a line
+      // across the shape and not as part of it.
+      _drawDashed(
+        c,
+        a - d * 9,
+        b + d * 9,
+        markStroke(fold.mark) ?? edgeColor,
+      );
+      final label = fold.label;
+      if (label != null) {
+        _drawMarkText(c, label, a - d * 19, markInk(fold.mark) ?? edgeColor);
+      }
+    }
+
+    for (var i = 0; i < n && i < spec.sideMarks.length; i++) {
+      final color = markStroke(spec.sideMarks[i]);
+      if (color != null) {
+        c.drawLine(pts[i], pts[(i + 1) % n], _markPaint(color));
+      }
+    }
+
+    for (var i = 0; i < n && i < spec.cornerMarks.length; i++) {
+      if (spec.cornerMarks[i] == DiagramMark.none) continue;
+      _drawCorner(
+        c,
+        pts[i],
+        pts[(i + 1) % n],
+        pts[(i + n - 1) % n],
+        spec.cornerMarks[i],
+      );
+    }
+
+    for (var i = 0; i < n && i < spec.sideLabels.length; i++) {
+      final text = spec.sideLabels[i];
+      if (text == null) continue;
+      final a = pts[i];
+      final b = pts[(i + 1) % n];
+      final mid = (a + b) / 2;
+      final d = (b - a) / (b - a).distance;
+      var out = Offset(-d.dy, d.dx);
+      if ((mid - center).dx * out.dx + (mid - center).dy * out.dy < 0) {
+        out = -out;
+      }
+      final mark = i < spec.sideMarks.length
+          ? spec.sideMarks[i]
+          : DiagramMark.none;
+      _drawMarkText(c, text, mid + out * 14, markInk(mark) ?? edgeColor);
+    }
+  }
+
+  /// A count or a length written by a walk-through, centered on [at].
+  void _drawMarkText(Canvas c, String text, Offset at, Color color) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: labelStyle.copyWith(
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(c, at - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  /// The mark in the corner at [v], between the sides toward [next] and
+  /// [prev]. Asking: a square corner laid along one side, which lines up
+  /// with the other side only when the angle is a right angle. Worked: the
+  /// right-angle square, or an arc for any other angle.
+  void _drawCorner(
+    Canvas c,
+    Offset v,
+    Offset next,
+    Offset prev,
+    DiagramMark mark,
+  ) {
+    const m = 20.0;
+    final u1 = (next - v) / (next - v).distance;
+    final u2 = (prev - v) / (prev - v).distance;
+    final dot = u1.dx * u2.dx + u1.dy * u2.dy;
+    final isRight = dot.abs() < 0.02;
+    final asking = mark == DiagramMark.asking;
+    final line = Paint()
+      ..color = markStroke(mark)!
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke
+      ..strokeJoin = StrokeJoin.round;
+    if (!asking && !isRight) {
+      final cross = u1.dx * u2.dy - u1.dy * u2.dx;
+      c.drawArc(
+        Rect.fromCircle(center: v, radius: m),
+        math.atan2(u1.dy, u1.dx),
+        math.atan2(cross, dot),
+        false,
+        line,
+      );
+      return;
+    }
+    // Lay the square along the side that is closer to level or upright.
+    double level(Offset u) => math.max(u.dx.abs(), u.dy.abs());
+    final along = level(u1) >= level(u2) ? u1 : u2;
+    final other = identical(along, u1) ? u2 : u1;
+    var up = Offset(-along.dy, along.dx);
+    if (up.dx * other.dx + up.dy * other.dy < 0) up = -up;
+    final square = Path()
+      ..addPolygon([
+        v,
+        v + along * m,
+        v + along * m + up * m,
+        v + up * m,
+      ], true);
+    c
+      // See-through, so a side that cuts across the square still shows.
+      ..drawPath(square, Paint()..color = line.color.withValues(alpha: 0.25))
+      ..drawPath(square, line);
   }
 
   // ── 3D — schematic ─────────────────────────────────────────────────────
@@ -331,7 +523,20 @@ class _ShapePainter extends CustomPainter {
     c
       ..drawPath(right, fill)
       ..drawPath(right, stroke);
+
+    final color = markStroke(spec.faceMark);
+    if (color != null) {
+      c
+        ..drawPath(front, _faceFill)
+        ..drawPath(front, _markPaint(color));
+    }
   }
+
+  /// The wash over a marked flat face.
+  Paint get _faceFill => Paint()
+    ..color = spec.faceMark == DiagramMark.asking
+        ? kStepAskingSoft
+        : kStepWorkedSoft;
 
   void _drawSphere(Canvas c, Rect box, Paint fill, Paint stroke) {
     final r = box.shortestSide / 2;
@@ -345,6 +550,8 @@ class _ShapePainter extends CustomPainter {
       height: r * 0.6,
     );
     c.drawArc(ellipse, 0, 2 * math.pi, false, stroke);
+    final color = markStroke(spec.outlineMark);
+    if (color != null) c.drawCircle(box.center, r, _markPaint(color));
   }
 
   void _drawCylinder(Canvas c, Rect box, Paint fill, Paint stroke) {
@@ -388,6 +595,15 @@ class _ShapePainter extends CustomPainter {
       height: ellipseH,
     );
     c.drawArc(botEllipse, 0, math.pi, false, stroke);
+
+    final color = markStroke(spec.faceMark);
+    if (color != null) {
+      c
+        ..drawOval(topEllipse, _faceFill)
+        ..drawOval(topEllipse, _markPaint(color))
+        ..drawOval(botEllipse, _faceFill)
+        ..drawOval(botEllipse, _markPaint(color));
+    }
   }
 
   void _drawCone(Canvas c, Rect box, Paint fill, Paint stroke) {
@@ -419,6 +635,13 @@ class _ShapePainter extends CustomPainter {
     c
       ..drawOval(baseEllipse, fill)
       ..drawOval(baseEllipse, stroke);
+
+    final color = markStroke(spec.faceMark);
+    if (color != null) {
+      c
+        ..drawOval(baseEllipse, _faceFill)
+        ..drawOval(baseEllipse, _markPaint(color));
+    }
   }
 
   // ── helpers ────────────────────────────────────────────────────────────

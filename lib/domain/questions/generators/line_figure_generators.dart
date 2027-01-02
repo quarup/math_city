@@ -21,16 +21,44 @@ GeneratedQuestion identifyLinesRaysSegments(Random rand) {
   ];
   final kind = pool[rand.nextInt(pool.length)];
   final answer = kind.displayName;
+  final distractors = stringDistractorsFromPool(
+    answer,
+    const ['line', 'ray', 'line segment', 'point'],
+    rand,
+  );
+  // Walk-through: count the ends that stop at a dot, then the name.
+  final endpoints = switch (kind) {
+    LineFigureKind.line => 0,
+    LineFigureKind.ray => 1,
+    _ => 2,
+  };
   return GeneratedQuestion(
     conceptId: 'identify_lines_rays_segments',
     prompt: 'What kind of figure is this?',
     diagram: LineFigureSpec(kind: kind),
     correctAnswer: answer,
-    distractors: stringDistractorsFromPool(
-      answer,
-      const ['line', 'ray', 'line segment', 'point'],
-      rand,
-    ),
+    distractors: distractors,
+    steps: [
+      WalkthroughStep(
+        prompt: 'How many ends stop at a dot? (An arrow keeps going.)',
+        answer: '$endpoints',
+        distractors: stepDistractors(const [0, 1, 2], answer: endpoints),
+        entry: StepEntry.keypad,
+        diagram: LineFigureSpec(kind: kind, endsMark: DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt: switch (endpoints) {
+          0 => 'No end stops: it goes on forever both ways. What is it?',
+          1 => 'One end stops and the other goes on forever. What is it?',
+          _ => 'Both ends stop at a dot. What is it?',
+        },
+        answer: answer,
+        distractors: distractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: LineFigureSpec(kind: kind, endsMark: DiagramMark.worked),
+      ),
+    ],
     answerFormat: AnswerFormat.string,
     explanation: [
       switch (kind) {
@@ -60,6 +88,63 @@ GeneratedQuestion parallelPerpendicularLines(Random rand) {
   ];
   final kind = pool[rand.nextInt(pool.length)];
   final answer = kind.displayName;
+  final distractors = stringDistractorsFromPool(
+    answer,
+    // Pool of 4 so removing the correct one still leaves 3
+    // distinct distractors.
+    const ['parallel', 'perpendicular', 'intersecting', 'overlapping'],
+    rand,
+  );
+  // Walk-through: do the lines meet? If they do, is it at a right angle?
+  // Then the word.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final meet = kind != LineFigureKind.parallelLines;
+  WalkthroughStep yesNo(
+    String prompt,
+    LineFigureSpec diagram, {
+    required bool isYes,
+  }) => WalkthroughStep(
+    prompt: prompt,
+    answer: isYes ? 'Yes' : 'No',
+    distractors: [if (isYes) 'No' else 'Yes'],
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: diagram,
+  );
+  final steps = [
+    yesNo(
+      'The arrows mean the lines go on forever. Do they ever meet?',
+      LineFigureSpec(kind: kind, linesMark: asking),
+      isYes: meet,
+    ),
+    if (meet)
+      yesNo(
+        'Try the orange square where they meet. Is it a right angle?',
+        LineFigureSpec(kind: kind, linesMark: worked, crossingMark: asking),
+        isYes: kind == LineFigureKind.perpendicularLines,
+      ),
+    WalkthroughStep(
+      prompt: switch (kind) {
+        LineFigureKind.parallelLines =>
+          'They never meet and stay the same distance apart. Which word '
+              'fits best?',
+        LineFigureKind.perpendicularLines =>
+          'They meet at a right angle. Which word fits best?',
+        _ => 'They meet, but not at a right angle. Which word fits best?',
+      },
+      answer: answer,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: LineFigureSpec(
+        kind: kind,
+        linesMark: worked,
+        crossingMark: meet ? worked : DiagramMark.none,
+        gapMark: meet ? DiagramMark.none : worked,
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'parallel_perpendicular_lines',
     // "best" matters: perpendicular lines are also intersecting, so a
@@ -67,13 +152,8 @@ GeneratedQuestion parallelPerpendicularLines(Random rand) {
     prompt: 'Which word best describes this pair of lines?',
     diagram: LineFigureSpec(kind: kind),
     correctAnswer: answer,
-    distractors: stringDistractorsFromPool(
-      answer,
-      // Pool of 4 so removing the correct one still leaves 3
-      // distinct distractors.
-      const ['parallel', 'perpendicular', 'intersecting', 'overlapping'],
-      rand,
-    ),
+    distractors: distractors,
+    steps: steps,
     answerFormat: AnswerFormat.string,
     explanation: [
       switch (kind) {
@@ -139,12 +219,59 @@ GeneratedQuestion classify2dByLinesAngles(Random rand) {
   // never correct, and the explanation now talks about the shape ON
   // SCREEN rather than "a description".
   final answer = isTrue ? 'Yes' : 'No';
+  // Walk-through: the check itself, made on the picture. For angles, a
+  // square corner laid in each corner (count where it fits, then the
+  // verdict); for sides, the measured lengths, which give the verdict
+  // at once.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  List<DiagramMark> all(DiagramMark mark) => List.filled(4, mark);
+  WalkthroughStep verdict(String stepPrompt, ShapeSpec diagram) =>
+      WalkthroughStep(
+        prompt: stepPrompt,
+        answer: answer,
+        distractors: [if (isTrue) 'No' else 'Yes'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: diagram,
+      );
+  final fitting = isTrue ? 4 : 0;
+  final steps = flavour == 0
+      ? [
+          WalkthroughStep(
+            prompt:
+                'A right angle fits the orange square exactly. '
+                'In how many corners does it fit?',
+            answer: '$fitting',
+            distractors: stepDistractors(const [0, 2, 4], answer: fitting),
+            entry: StepEntry.keypad,
+            diagram: ShapeSpec(kind: kind, cornerMarks: all(asking)),
+          ),
+          verdict(
+            isTrue
+                ? 'All 4 corners fit the square. Does it have all right '
+                      'angles?'
+                : 'No corner fits the square. Does it have all right angles?',
+            ShapeSpec(kind: kind, cornerMarks: all(worked)),
+          ),
+        ]
+      : [
+          verdict(
+            'The sides are measured. Are all 4 the same length?',
+            ShapeSpec(
+              kind: kind,
+              sideMarks: all(asking),
+              sideLabels: [for (final u in kShapeSideUnits[kind]!) '$u'],
+            ),
+          ),
+        ];
   return GeneratedQuestion(
     conceptId: 'classify_2d_by_lines_angles',
     prompt: prompt,
     diagram: ShapeSpec(kind: kind),
     correctAnswer: answer,
     distractors: [if (isTrue) 'No' else 'Yes'],
+    steps: steps,
     answerFormat: AnswerFormat.string,
     explanation: ['${isTrue ? 'Yes' : 'No'} — $reason'],
   );

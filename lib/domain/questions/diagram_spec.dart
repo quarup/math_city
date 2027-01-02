@@ -1627,9 +1627,33 @@ enum LineFigureKind {
 /// / intersecting). Used by `identify_lines_rays_segments` and
 /// `parallel_perpendicular_lines`.
 class LineFigureSpec extends DiagramSpec {
-  const LineFigureSpec({required this.kind});
+  const LineFigureSpec({
+    required this.kind,
+    this.endsMark = DiagramMark.none,
+    this.linesMark = DiagramMark.none,
+    this.crossingMark = DiagramMark.none,
+    this.gapMark = DiagramMark.none,
+  });
 
   final LineFigureKind kind;
+
+  /// Walk-through state of the two ends of a single line, ray or segment:
+  /// a ring around each end (is there a dot or an arrow?).
+  final DiagramMark endsMark;
+
+  /// Walk-through state of a pair of lines: both drawn in the mark's
+  /// color.
+  final DiagramMark linesMark;
+
+  /// Walk-through state of the point where a pair of lines cross.
+  /// [DiagramMark.asking] lays a square corner there to test the angle (it
+  /// fits a right angle and no other); [DiagramMark.worked] draws what was
+  /// found, a right-angle square or an arc.
+  final DiagramMark crossingMark;
+
+  /// Walk-through state of the gap between two parallel lines: the gap
+  /// measured in two places, to show it stays the same.
+  final DiagramMark gapMark;
 }
 
 /// Two horizontal "tape" bars stacked vertically: the top bar is
@@ -1766,6 +1790,13 @@ class ShapeSpec extends DiagramSpec {
     this.label,
     this.showRightAngleMark = false,
     this.showHalvingCut = false,
+    this.sideMarks = const [],
+    this.sideLabels = const [],
+    this.cornerMarks = const [],
+    this.folds = const [],
+    this.outlineMark = DiagramMark.none,
+    this.faceMark = DiagramMark.none,
+    this.cornerUp = false,
   });
 
   final ShapeKind kind;
@@ -1784,7 +1815,87 @@ class ShapeSpec extends DiagramSpec {
   /// 2:1, so each half is a square) down the middle, a rhombus between its
   /// side corners, a hexagon through its top and bottom corners.
   final bool showHalvingCut;
+
+  // ── Walk-through states (polygons only, unless noted) ──────────────────
+  //
+  // Corners are numbered in the order the widget draws them, and side `i`
+  // runs from corner `i` to the next one:
+  //   triangles      bottom-left, bottom-right, top
+  //   square, rectangle, parallelogram, trapezoid
+  //                  top-left, top-right, bottom-right, bottom-left
+  //   rhombus        top, right, bottom, left
+  //   pentagon, hexagon   the top corner, then clockwise
+  //   octagon        the left end of the top side, then clockwise
+  // A shorter list leaves the remaining sides or corners unmarked.
+
+  /// Per side: drawn thick in the mark's color.
+  final List<DiagramMark> sideMarks;
+
+  /// Per side: a short text beside it (a count `1`, `2`, `3`, or a measured
+  /// length), in the color of that side's mark. Null or missing for none.
+  final List<String?> sideLabels;
+
+  /// Per corner. [DiagramMark.asking] lays a square corner in it to test
+  /// the angle (it fits a right angle exactly and no other);
+  /// [DiagramMark.worked] draws what was found, a right-angle square or an
+  /// arc.
+  final List<DiagramMark> cornerMarks;
+
+  /// Fold lines tried or found on the shape (`line_of_symmetry`).
+  final List<ShapeFold> folds;
+
+  /// The whole outline of a circle or a sphere in the mark's color.
+  final DiagramMark outlineMark;
+
+  /// The flat faces of a solid in the mark's color: the front face of a
+  /// cube, both ends of a cylinder, the base of a cone.
+  final DiagramMark faceMark;
+
+  /// If true, a square or an octagon stands on a corner, as the Polygon
+  /// widget draws every regular polygon (see [PolygonSpec]). Its corners
+  /// are then numbered from the top one, clockwise.
+  final bool cornerUp;
 }
+
+/// A fold line across a polygon drawn by [ShapeSpec], dashed, from one
+/// point of its outline to another. The outline's points are numbered
+/// around the shape: point `2i` is corner `i` and point `2i + 1` is the
+/// middle of side `i` (see the corner order on [ShapeSpec]).
+class ShapeFold {
+  const ShapeFold(
+    this.from,
+    this.to, {
+    this.mark = DiagramMark.asking,
+    this.showFolded = false,
+    this.label,
+  });
+
+  final int from;
+  final int to;
+
+  /// A short text at the [from] end of the line (its number, when several
+  /// fold lines are to be counted).
+  final String? label;
+
+  /// The line's color; [DiagramMark.none] draws it dark.
+  final DiagramMark mark;
+
+  /// If true, also draws one half folded over the line onto the other, so
+  /// the kid sees whether the two halves match.
+  final bool showFolded;
+}
+
+/// The side lengths the Shape widget draws each quadrilateral with, in
+/// made-up whole units and in side order (see [ShapeSpec]). A walk-through
+/// writes them on the sides so "are all sides the same length?" can be
+/// read off the picture.
+const Map<ShapeKind, List<int>> kShapeSideUnits = {
+  ShapeKind.square: [4, 4, 4, 4],
+  ShapeKind.rectangle: [5, 3, 5, 3],
+  ShapeKind.parallelogram: [4, 3, 4, 3],
+  ShapeKind.rhombus: [4, 4, 4, 4],
+  ShapeKind.trapezoid: [3, 3, 5, 3],
+};
 
 /// Operation supported by [ColumnArithmeticSpec]. Subtraction renders
 /// borrows below the relevant column instead of carries above it.

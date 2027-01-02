@@ -44,12 +44,63 @@ const List<String> _displayNames2d = [
 GeneratedQuestion identifyShape2d(Random rand) {
   final kind = _shapes2dPool[rand.nextInt(_shapes2dPool.length)];
   final answer = kind.displayName;
+  final distractors = stringDistractorsFromPool(answer, _displayNames2d, rand);
+  // Walk-through: the feature that decides the name (no corners; how many
+  // sides; for 4 sides, whether they are all the same length), then the
+  // name.
+  WalkthroughStep nameStep(String prompt, ShapeSpec diagram) => WalkthroughStep(
+    prompt: prompt,
+    answer: answer,
+    distractors: distractors,
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: diagram,
+  );
+  final sides = kind.sideCount;
+  final steps = switch (answer) {
+    'circle' => [
+      _yesNoStep(
+        'Look around the edge. Does this shape have any corners?',
+        isYes: false,
+        diagram: ShapeSpec(kind: kind, outlineMark: DiagramMark.asking),
+      ),
+      nameStep(
+        'It is round, with no corners. What is its name?',
+        ShapeSpec(kind: kind, outlineMark: DiagramMark.worked),
+      ),
+    ],
+    'square' || 'rectangle' => [
+      _countSidesStep(kind),
+      _yesNoStep(
+        'It has 4 sides. Are all 4 the same length?',
+        isYes: answer == 'square',
+        diagram: ShapeSpec(
+          kind: kind,
+          sideMarks: _marks(sides, DiagramMark.asking),
+        ),
+      ),
+      nameStep(
+        answer == 'square'
+            ? '4 sides, all the same length. What is its name?'
+            : '4 sides: 2 long and 2 short. What is its name?',
+        ShapeSpec(kind: kind, sideMarks: _marks(sides, DiagramMark.worked)),
+      ),
+    ],
+    _ => [
+      _countSidesStep(kind),
+      nameStep(
+        'It has $sides sides, and ${_sidesPrefix[sides]}. What is its name?',
+        _sidesCounted(kind),
+      ),
+    ],
+  };
   return GeneratedQuestion(
     conceptId: 'identify_shape_2d',
     prompt: 'What is the name of this shape?',
     diagram: ShapeSpec(kind: kind),
     correctAnswer: answer,
-    distractors: stringDistractorsFromPool(answer, _displayNames2d, rand),
+    distractors: distractors,
+    steps: steps,
     answerFormat: AnswerFormat.string,
     explanation: [
       switch (answer) {
@@ -64,6 +115,73 @@ GeneratedQuestion identifyShape2d(Random rand) {
     ],
   );
 }
+
+// Walk-through helpers shared by the shape generators below.
+
+List<DiagramMark> _marks(int n, DiagramMark mark) => List.filled(n, mark);
+
+/// What the start of a polygon's name says about its sides.
+const Map<int, String> _sidesPrefix = {
+  3: '"tri" means three',
+  4: '"quad" means four',
+  5: '"penta" means five',
+  6: '"hexa" means six',
+};
+
+/// [kind] with its sides counted: green, numbered 1 to n.
+ShapeSpec _sidesCounted(ShapeKind kind) => ShapeSpec(
+  kind: kind,
+  sideMarks: _marks(kind.sideCount, DiagramMark.worked),
+  sideLabels: [for (var i = 1; i <= kind.sideCount; i++) '$i'],
+);
+
+/// "How many sides?", counted off the picture: every side orange, the
+/// first one numbered so the kid has a place to start and to stop.
+WalkthroughStep _countSidesStep(ShapeKind kind, {bool cornerUp = false}) {
+  final n = kind.sideCount;
+  return WalkthroughStep(
+    prompt: 'Start at side 1 and count. How many sides?',
+    answer: '$n',
+    distractors: stepDistractors([n + 1, n - 1], answer: n),
+    entry: StepEntry.keypad,
+    diagram: ShapeSpec(
+      kind: kind,
+      cornerUp: cornerUp,
+      sideMarks: _marks(n, DiagramMark.asking),
+      sideLabels: const ['1'],
+    ),
+  );
+}
+
+WalkthroughStep _yesNoStep(
+  String prompt, {
+  required bool isYes,
+  required DiagramSpec diagram,
+}) => WalkthroughStep(
+  prompt: prompt,
+  answer: isYes ? 'Yes' : 'No',
+  distractors: [if (isYes) 'No' else 'Yes'],
+  entry: StepEntry.choices,
+  answerFormat: AnswerFormat.string,
+  diagram: diagram,
+);
+
+/// A quadrilateral with a square corner laid in each corner (asking) or
+/// with what that found (worked), and optionally its measured sides.
+ShapeSpec _quadChecked(
+  ShapeKind kind, {
+  DiagramMark corners = DiagramMark.none,
+  DiagramMark sides = DiagramMark.none,
+  bool lengths = false,
+}) => ShapeSpec(
+  kind: kind,
+  cornerMarks: _marks(4, corners),
+  sideMarks: _marks(4, sides),
+  sideLabels: [
+    if (lengths)
+      for (final u in kShapeSideUnits[kind]!) '$u',
+  ],
+);
 
 // ─────────────────────────────────────────────────────────────────────────
 // identify_shape_3d (K)
@@ -84,14 +202,65 @@ const List<String> _displayNames3d = ['cube', 'sphere', 'cylinder', 'cone'];
 GeneratedQuestion identifyShape3d(Random rand) {
   final kind = _shapes3dPool[rand.nextInt(_shapes3dPool.length)];
   final answer = kind.displayName;
+  // _displayNames3d has exactly 4 entries (cube/sphere/cylinder/cone)
+  // so removing the correct one always leaves 3 distinct distractors.
+  final distractors = stringDistractorsFromPool(answer, _displayNames3d, rand);
+  // Walk-through: look at the flat faces (what shape, how many, any at
+  // all), then the name.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  WalkthroughStep flatEnds(int n) => WalkthroughStep(
+    prompt: 'Count the orange flat faces. How many are there?',
+    answer: '$n',
+    distractors: stepDistractors([3 - n, 0, 3], answer: n),
+    entry: StepEntry.keypad,
+    diagram: ShapeSpec(kind: kind, faceMark: asking),
+  );
+  final feature = switch (kind) {
+    ShapeKind.cube => WalkthroughStep(
+      prompt: 'Look at the orange face. What shape is it?',
+      answer: 'square',
+      distractors: const ['circle', 'triangle'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: ShapeSpec(kind: kind, faceMark: asking),
+    ),
+    ShapeKind.sphere => _yesNoStep(
+      'Does this shape have any flat faces?',
+      isYes: false,
+      diagram: ShapeSpec(kind: kind, outlineMark: asking),
+    ),
+    ShapeKind.cylinder => flatEnds(2),
+    _ => flatEnds(1),
+  };
+  final steps = [
+    feature,
+    WalkthroughStep(
+      prompt: switch (kind) {
+        ShapeKind.cube => 'Every face is a flat square. What is its name?',
+        ShapeKind.sphere => 'Round all over, like a ball. What is its name?',
+        ShapeKind.cylinder =>
+          'Two flat circle ends and a curved side. What is its name?',
+        _ => 'One flat circle end, rising to a point. What is its name?',
+      },
+      answer: answer,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: ShapeSpec(
+        kind: kind,
+        faceMark: kind == ShapeKind.sphere ? DiagramMark.none : worked,
+        outlineMark: kind == ShapeKind.sphere ? worked : DiagramMark.none,
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'identify_shape_3d',
     prompt: 'What is the name of this 3D shape?',
     diagram: ShapeSpec(kind: kind),
     correctAnswer: answer,
-    // _displayNames3d has exactly 4 entries (cube/sphere/cylinder/cone)
-    // so removing the correct one always leaves 3 distinct distractors.
-    distractors: stringDistractorsFromPool(answer, _displayNames3d, rand),
+    distractors: distractors,
+    steps: steps,
     answerFormat: AnswerFormat.string,
     explanation: [
       switch (answer) {
@@ -126,6 +295,20 @@ GeneratedQuestion shapeAttributesBasic(Random rand) {
     // Misconception: kids often miscount by ±1, especially on hexagons
     // and octagons. integerDistractors already biases toward ±1.
     distractors: integerDistractors(n, rand),
+    // Walk-through: counting is the whole question, so one step shows how
+    // not to lose count: the sides stand out and the first is numbered.
+    steps: [
+      _countSidesStep(
+        switch (n) {
+          3 => ShapeKind.triangleEquilateral,
+          4 => ShapeKind.square,
+          5 => ShapeKind.pentagon,
+          6 => ShapeKind.hexagon,
+          _ => ShapeKind.octagon,
+        },
+        cornerUp: true,
+      ),
+    ],
     explanation: ['Count the sides one by one — there are $n.'],
   );
 }
@@ -156,16 +339,32 @@ GeneratedQuestion identifyPolygons(Random rand) {
   final row = pool[rand.nextInt(pool.length)];
   final kind = row.$1;
   final answer = row.$2;
+  final distractors = stringDistractorsFromPool(
+    answer,
+    const ['triangle', 'quadrilateral', 'pentagon', 'hexagon'],
+    rand,
+  );
+  final sides = kind.sideCount;
   return GeneratedQuestion(
     conceptId: 'identify_polygons',
     prompt: 'What kind of polygon is this?',
     diagram: ShapeSpec(kind: kind),
     correctAnswer: answer,
-    distractors: stringDistractorsFromPool(
-      answer,
-      const ['triangle', 'quadrilateral', 'pentagon', 'hexagon'],
-      rand,
-    ),
+    distractors: distractors,
+    // Walk-through: count the sides, then the name that says that number.
+    steps: [
+      _countSidesStep(kind),
+      WalkthroughStep(
+        prompt:
+            'It has $sides sides, and ${_sidesPrefix[sides]}. '
+            'What kind of polygon is it?',
+        answer: answer,
+        distractors: distractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: _sidesCounted(kind),
+      ),
+    ],
     answerFormat: AnswerFormat.string,
     explanation: [
       'This polygon has ${kind.sideCount} sides, so it is a $answer.',
@@ -220,16 +419,95 @@ GeneratedQuestion classifyQuadrilaterals(Random rand) {
   };
   final kind = pool[rand.nextInt(pool.length)];
   final answer = kind.displayName;
+  final distractors = stringDistractorsFromPool(
+    answer,
+    const ['square', 'rectangle', 'parallelogram', 'rhombus', 'trapezoid'],
+    rand,
+  );
+  // Walk-through: the two checks that tell the names apart (right angles?
+  // all sides equal?), then the name. A trapezoid is told by its parallel
+  // sides instead: one pair is, the other is not.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  const none = DiagramMark.none;
+  final rightAngles = kind == ShapeKind.square || kind == ShapeKind.rectangle;
+  final equalSides = kind == ShapeKind.square || kind == ShapeKind.rhombus;
+  WalkthroughStep nameStep(String prompt, ShapeSpec diagram) => WalkthroughStep(
+    prompt: prompt,
+    answer: answer,
+    distractors: distractors,
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: diagram,
+  );
+  final steps = kind == ShapeKind.trapezoid
+      ? [
+          _yesNoStep(
+            'Look at the two orange sides. Are they parallel?',
+            isYes: true,
+            diagram: ShapeSpec(
+              kind: kind,
+              sideMarks: const [asking, none, asking, none],
+            ),
+          ),
+          _yesNoStep(
+            'Now the other two sides. Are they parallel?',
+            isYes: false,
+            diagram: ShapeSpec(
+              kind: kind,
+              sideMarks: const [worked, asking, worked, asking],
+            ),
+          ),
+          nameStep(
+            'Exactly one pair of parallel sides. What is the most specific '
+            'name?',
+            ShapeSpec(
+              kind: kind,
+              sideMarks: const [worked, none, worked, none],
+            ),
+          ),
+        ]
+      : [
+          _yesNoStep(
+            'Try the orange square in each corner. Are all 4 right angles?',
+            isYes: rightAngles,
+            diagram: _quadChecked(kind, corners: asking),
+          ),
+          _yesNoStep(
+            'The sides are measured. Are all 4 the same length?',
+            isYes: equalSides,
+            diagram: _quadChecked(
+              kind,
+              corners: worked,
+              sides: asking,
+              lengths: true,
+            ),
+          ),
+          nameStep(
+            switch (kind) {
+              ShapeKind.square =>
+                '4 right angles and 4 equal sides. What is the most specific '
+                    'name?',
+              ShapeKind.rectangle =>
+                '4 right angles, but the sides are not all equal. What is the '
+                    'most specific name?',
+              ShapeKind.rhombus =>
+                '4 equal sides, but no right angles. What is the most specific '
+                    'name?',
+              _ =>
+                'No right angles, and the sides are not all equal. What is '
+                    'the most specific name?',
+            },
+            _quadChecked(kind, corners: worked, sides: worked, lengths: true),
+          ),
+        ];
   return GeneratedQuestion(
     conceptId: 'classify_quadrilaterals',
     prompt: 'What is the most specific name for this quadrilateral?',
     diagram: ShapeSpec(kind: kind),
     correctAnswer: answer,
-    distractors: stringDistractorsFromPool(
-      answer,
-      const ['square', 'rectangle', 'parallelogram', 'rhombus', 'trapezoid'],
-      rand,
-    ),
+    distractors: distractors,
+    steps: steps,
     answerFormat: AnswerFormat.string,
     explanation: explanations[kind]!,
   );
@@ -267,16 +545,99 @@ const Map<ShapeKind, int> _symmetryCounts = {
 String _symmetryLine(String shape, int n) =>
     'This $shape (as drawn) has $n line${n == 1 ? '' : 's'} of symmetry.';
 
+/// The lines of symmetry of each shape as the Shape widget draws it, as
+/// pairs of outline points (see `ShapeFold`: even numbers are corners, odd
+/// numbers the middles of sides).
+List<(int, int)> _symmetryFolds(ShapeKind kind) => switch (kind) {
+  ShapeKind.triangleEquilateral => const [(4, 1), (0, 3), (2, 5)],
+  ShapeKind.triangleIsosceles => const [(4, 1)],
+  ShapeKind.square => const [(1, 5), (3, 7), (0, 4), (2, 6)],
+  ShapeKind.rectangle => const [(1, 5), (3, 7)],
+  ShapeKind.rhombus => const [(0, 4), (2, 6)],
+  ShapeKind.trapezoid => const [(1, 5)],
+  // A regular polygon: each outline point pairs with the one opposite.
+  ShapeKind.pentagon || ShapeKind.hexagon || ShapeKind.octagon => [
+    for (var k = 0; k < kind.sideCount; k++) (k, k + kind.sideCount),
+  ],
+  _ => const [],
+};
+
+/// The fold the walk-through tries first: the one kids get wrong where
+/// there is one (a square's diagonal works, a rectangle's does not), else
+/// the most natural one.
+const Map<ShapeKind, (int, int)> _foldToTry = {
+  ShapeKind.triangleEquilateral: (4, 1),
+  ShapeKind.triangleIsosceles: (4, 1),
+  ShapeKind.triangleScalene: (4, 1),
+  ShapeKind.triangleRight: (0, 3),
+  ShapeKind.square: (0, 4),
+  ShapeKind.rectangle: (0, 4),
+  ShapeKind.parallelogram: (1, 5),
+  ShapeKind.rhombus: (0, 4),
+  ShapeKind.trapezoid: (1, 5),
+  ShapeKind.pentagon: (0, 5),
+  ShapeKind.hexagon: (0, 6),
+  ShapeKind.octagon: (1, 9),
+};
+
 GeneratedQuestion lineOfSymmetry(Random rand) {
   final pool = _symmetryCounts.keys.toList();
   final kind = pool[rand.nextInt(pool.length)];
   final n = _symmetryCounts[kind]!;
+  final distractors = integerDistractors(n, rand);
+  // Walk-through: fold the shape along one line and see whether the
+  // halves match (the fold a kid is most likely to get wrong for this
+  // shape), then count every fold that works.
+  final (tryFrom, tryTo) = _foldToTry[kind]!;
+  final fits = _symmetryFolds(kind).any(
+    (f) => f == (tryFrom, tryTo) || f == (tryTo, tryFrom),
+  );
+  final steps = [
+    _yesNoStep(
+      'Fold on the dashed line. Do the two halves match?',
+      isYes: fits,
+      diagram: ShapeSpec(
+        kind: kind,
+        folds: [ShapeFold(tryFrom, tryTo, showFolded: true)],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: n == 0
+          ? 'No fold makes the halves match. How many lines of symmetry '
+                'does it have?'
+          : n == 1
+          ? 'No other fold works. How many lines of symmetry does it have?'
+          : fits
+          ? 'Every dashed fold makes matching halves. How many lines of '
+                'symmetry?'
+          : 'That fold fails. Only the dashed folds work. How many lines of '
+                'symmetry?',
+      answer: '$n',
+      distractors: distractors,
+      diagram: ShapeSpec(
+        kind: kind,
+        folds: [
+          for (final (i, (from, to)) in _symmetryFolds(kind).indexed)
+            ShapeFold(
+              from,
+              to,
+              mark: n == 1 ? DiagramMark.worked : DiagramMark.asking,
+              // Numbered, so that a line is counted once and not once per
+              // end.
+              label: n == 1 ? null : '${i + 1}',
+            ),
+        ],
+      ),
+    ),
+  ];
+  assert(_symmetryFolds(kind).length == n, 'folds of $kind');
   return GeneratedQuestion(
     conceptId: 'line_of_symmetry',
     prompt: 'How many lines of symmetry does this shape have?',
     diagram: ShapeSpec(kind: kind),
     correctAnswer: '$n',
-    distractors: integerDistractors(n, rand),
+    distractors: distractors,
+    steps: steps,
     explanation: [_symmetryLine(kind.displayName, n)],
   );
 }
@@ -306,11 +667,48 @@ GeneratedQuestion classify2dHierarchy(Random rand) {
   final fact = facts[rand.nextInt(facts.length)];
   final (kind, child, parent, isTrue) = fact;
   final answer = isTrue ? 'True' : 'False';
+  // Walk-through: what the bigger family needs, checked on the shape that
+  // is drawn, then the verdict. For "is a square" the check is the one
+  // the shape fails.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final check = switch (parent) {
+    'rectangle' => 0,
+    'rhombus' => 1,
+    'square' => child == 'rectangle' ? 1 : 0,
+    _ => 2,
+  };
+  final need = const [
+    '4 right angles',
+    '4 equal sides',
+    '2 pairs of parallel sides',
+  ][check];
+  ShapeSpec checked(DiagramMark mark) => switch (check) {
+    0 => _quadChecked(kind, corners: mark),
+    1 => _quadChecked(kind, sides: mark, lengths: true),
+    _ => _quadChecked(kind, sides: mark),
+  };
+  final steps = [
+    _yesNoStep(
+      'A $parent needs $need. Does every $child have them?',
+      isYes: isTrue,
+      diagram: checked(asking),
+    ),
+    WalkthroughStep(
+      prompt: 'So, True or False: every $child is a $parent.',
+      answer: answer,
+      distractors: [if (isTrue) 'False' else 'True'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: checked(worked),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'classify_2d_hierarchy',
     prompt: 'True or False: every $child is a $parent.',
     diagram: ShapeSpec(kind: kind),
     correctAnswer: answer,
+    steps: steps,
     // A "True or False" prompt gets exactly True and False — padding
     // with 'Only sometimes'/'Cannot tell' contradicted the binary
     // framing.
