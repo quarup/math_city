@@ -192,7 +192,15 @@ List<WalkthroughStep> _rationalAddSubSteps(
     Fraction(top - 1, common),
     Fraction(result.numerator, result.denominator + 1),
   ]);
-  final sum = '${_signed(x)} $opSym ${y < 0 ? '(${_signed(y)})' : _signed(y)}';
+  final given = '${_signed(x)} $opSym ${y < 0 ? '(${_signed(y)})' : '$y'}';
+  // Taking away a negative gets a step of its own; the tops are then added.
+  final flips = !isAdd && y < 0;
+  final sum = flips ? '${_signed(x)} + ${-y}' : given;
+  final adds = isAdd || flips;
+  final tops = flips ? WorkLine('tops: $given = $sum', mark: worked) : null;
+  final practices = flips && x > 0
+      ? null
+      : (adds ? 'integers_add' : 'integers_subtract');
   return [
     if (a.denominator > 1 &&
         b.denominator > 1 &&
@@ -216,10 +224,31 @@ List<WalkthroughStep> _rationalAddSubSteps(
       ),
     if (needsA) rewrite(a, x, const []),
     if (needsB) rewrite(b, y, [if (needsA) aNew]),
+    if (flips)
+      WalkthroughStep(
+        prompt:
+            'Look at the tops. Taking away is adding the opposite. '
+            'Which is the same?',
+        answer: sum,
+        distractors: [
+          '${_signed(x)} + (${_signed(y)})',
+          '${_signed(-x)} + ${-y}',
+        ],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            if (needsA || needsB) rewritten,
+            WorkLine('tops: $given = ?', mark: asking),
+          ],
+        ),
+        practices: 'integers_subtract',
+      ),
     if (oneGo)
       WalkthroughStep(
         prompt:
-            '${isAdd ? 'Add' : 'Subtract'} the tops, keep the bottom. '
+            '${adds ? 'Add' : 'Subtract'} the tops, keep the bottom. '
             'What do you get?',
         answer: correct,
         distractors: slips,
@@ -228,16 +257,18 @@ List<WalkthroughStep> _rationalAddSubSteps(
           lines: [
             problem,
             rewritten,
+            ?tops,
             WorkLine('($sum)/$common = ?', mark: asking),
           ],
         ),
-        practices: isAdd ? 'integers_add' : 'integers_subtract',
+        practices: practices,
       )
     else ...[
       WalkthroughStep(
-        prompt:
-            '${isAdd ? 'Add' : 'Subtract'} the tops, and watch the signs: '
-            '$sum = ?',
+        prompt: flips
+            ? 'Now add the tops. What do you get?'
+            : '${adds ? 'Add' : 'Subtract'} the tops, and watch the signs: '
+                  '$sum = ?',
         answer: _signed(top),
         distractors: _signedDistractors([
           -top,
@@ -248,10 +279,11 @@ List<WalkthroughStep> _rationalAddSubSteps(
           lines: [
             problem,
             if (needsA || needsB) rewritten,
+            ?tops,
             WorkLine('= ?/$common', mark: asking),
           ],
         ),
-        practices: isAdd ? 'integers_add' : 'integers_subtract',
+        practices: practices,
       ),
       WalkthroughStep(
         prompt: correct == unreduced
@@ -270,7 +302,7 @@ List<WalkthroughStep> _rationalAddSubSteps(
               WorkLine('tops: $sum = ${_signed(top)}', mark: worked)
             else
               WorkLine('= $unreduced', mark: worked),
-            const WorkLine('= ?', mark: asking),
+            const WorkLine('answer = ?', mark: asking),
           ],
         ),
       ),
@@ -308,7 +340,7 @@ List<WalkthroughStep> _wholeAddSubSteps(
       lines: [
         ...given,
         ...done,
-        const WorkLine('= ?', mark: asking),
+        const WorkLine('answer = ?', mark: asking),
       ],
     ),
     practices: 'integers_add',
@@ -489,7 +521,11 @@ List<WalkthroughStep> _rationalMulDivSteps(
     if (isMult) problem else WorkLine(times, mark: worked),
   ];
   final sign = result.numerator < 0 ? '−' : '+';
-  final signDone = WorkLine('sign: $sign', mark: worked);
+  final signs = (a.numerator < 0) == (r.numerator < 0)
+      ? 'the same'
+      : 'different';
+  final verdict = sign == '+' ? 'positive' : 'negative';
+  final signDone = WorkLine('answer is $verdict', mark: worked);
   final aTop = a.numerator.abs();
   final rTop = r.numerator.abs();
   final top = aTop * rTop;
@@ -518,15 +554,35 @@ List<WalkthroughStep> _rationalMulDivSteps(
         diagram: WorkBoardSpec(lines: [problem]),
       ),
     WalkthroughStep(
-      prompt: 'Look at the signs. Which sign will the answer have?',
-      answer: sign,
-      distractors: [if (sign == '+') '−' else '+'],
+      prompt:
+          'Look at $aStr and ${_typeset(r)}. Are their signs the same or '
+          'different?',
+      answer: '$signs signs',
+      distractors: [
+        if (signs == 'different') 'the same signs' else 'different signs',
+      ],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
       diagram: WorkBoardSpec(
         lines: [
           ...given,
-          const WorkLine('sign: ?', mark: asking),
+          const WorkLine('signs: ?', mark: asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'With $signs signs, is the answer positive or negative?',
+      answer: '$verdict answer',
+      distractors: [
+        if (sign == '+') 'negative answer' else 'positive answer',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          ...given,
+          WorkLine('signs: $signs', mark: worked),
+          const WorkLine('answer is: ?', mark: asking),
         ],
       ),
     ),

@@ -1071,13 +1071,18 @@ GeneratedQuestion convertFractionDecimalPercent(Random rand) {
 
   return GeneratedQuestion(
     conceptId: 'convert_fraction_decimal_percent',
-    prompt: 'Write $shown as $targetWord.',
+    // The % stands in the question, so the answer is a bare number: 0.7 is
+    // not 70, and the pad has no % key. The no-break space makes the voice
+    // say "what percent".
+    prompt: to == _Form.percent
+        ? '$shown = ?\u00A0%'
+        : 'Write $shown as $targetWord.',
     correctAnswer: correct,
     distractors: distractors.take(3).toList(),
     steps: steps,
     explanation: [
       'Three forms: $fractionStr = $decimalStr = $percentStr%.',
-      'Answer: $correct.',
+      'Answer: $correct${to == _Form.percent ? '%' : ''}.',
     ],
     answerFormat: answerFormat,
     answerShape: answerShape,

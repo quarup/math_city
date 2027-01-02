@@ -476,7 +476,9 @@ GeneratedQuestion multistepRatioWord(Random rand) {
     const unit = 'kilometers';
     final rate1 = (rand.nextInt(5) + 6) * 10; // 60..100, step 10
     final time1 = rand.nextInt(3) + 2; // 2..4 hours
-    final rate2 = (rand.nextInt(5) + 4) * 10; // 40..80, step 10
+    final drawn2 = (rand.nextInt(5) + 4) * 10; // 40..80, step 10
+    // Two different speeds, or the two parts are one drive of t1 + t2 hours.
+    final rate2 = drawn2 == rate1 ? drawn2 - 20 : drawn2;
     final time2 = rand.nextInt(3) + 1; // 1..3 hours
     final leg1 = rate1 * time1;
     final leg2 = rate2 * time2;
@@ -692,12 +694,14 @@ GeneratedQuestion rationalsFourOpWord(Random rand) {
         unit: 'degrees',
         question: 'What is the temperature?',
       ),
-      correctAnswer: '$correct',
-      distractors: integerDistractorsWith(
-        correct,
-        rand,
-        // Misconception: subtracted instead of added.
-        misconception: startTemp - actualDelta,
+      correctAnswer: _signed(correct),
+      distractors: _typesetAll(
+        integerDistractorsWith(
+          correct,
+          rand,
+          // Misconception: subtracted instead of added.
+          misconception: startTemp - actualDelta,
+        ),
       ),
       explanation: [_tempLine(startTemp, actualDelta, correct)],
     );
@@ -720,11 +724,13 @@ GeneratedQuestion rationalsFourOpWord(Random rand) {
         unit: 'meters',
         question: 'Where is the submarine?',
       ),
-      correctAnswer: '$correct',
-      distractors: integerDistractorsWith(
-        correct,
-        rand,
-        misconception: startElev + descent, // added instead of subtracted
+      correctAnswer: _signed(correct),
+      distractors: _typesetAll(
+        integerDistractorsWith(
+          correct,
+          rand,
+          misconception: startElev + descent, // added instead of subtracted
+        ),
       ),
       explanation: ['${_signed(startElev)} − $descent = ${_signed(correct)}.'],
     );
@@ -768,14 +774,16 @@ List<WalkthroughStep> _signedChangeSteps({
   );
   WalkthroughStep last(String prompt, List<WorkLine> done) => WalkthroughStep(
     prompt: prompt,
-    answer: '$end',
-    distractors: stepDistractors([
-      // The sign slip only where a sign is in play.
-      if (start < 0 || end < 0) -end,
-      start - delta,
-      end + 1,
-      end - 1,
-    ], answer: end),
+    answer: _signed(end),
+    distractors: _typesetAll(
+      stepDistractors([
+        // The sign slip only where a sign is in play.
+        if (start < 0 || end < 0) -end,
+        start - delta,
+        end + 1,
+        end - 1,
+      ], answer: end),
+    ),
     diagram: board([...done, asked]),
   );
 
@@ -846,6 +854,11 @@ List<WalkthroughStep> _signedChangeSteps({
 }
 
 String _signed(int n) => n < 0 ? '−${-n}' : '$n';
+
+/// [numbers] with the true minus sign, as [_signed] writes it.
+List<String> _typesetAll(List<String> numbers) => [
+  for (final n in numbers) n.replaceAll('-', '−'),
+];
 
 String _tempLine(int start, int delta, int result) =>
     '${_signed(start)} + ${_signed(delta)} = ${_signed(result)}.';

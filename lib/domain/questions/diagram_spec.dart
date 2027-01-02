@@ -20,6 +20,9 @@ class FractionBarSpec extends DiagramSpec {
     this.count,
     this.found,
     this.sliver = DiagramMark.none,
+    this.working,
+    this.label,
+    this.against,
   }) : assert(denominator > 0, 'denominator must be > 0'),
        assert(numerator >= 0, 'numerator must be >= 0'),
        assert(
@@ -75,6 +78,19 @@ class FractionBarSpec extends DiagramSpec {
   /// Walk-through state of the highlighted sliver of [subdivideShaded]
   /// (the one small piece the answer names).
   final DiagramMark sliver;
+
+  /// Walk-through highlight: the sum this step asks for (`1 × 3 = ?`),
+  /// written in orange under the bar in place of the counting numbers. For
+  /// where the number under a part would be the answer itself.
+  final String? working;
+
+  /// What this bar shows (`1/7`), written at its left end. Null: nothing.
+  final String? label;
+
+  /// A second bar of the same length drawn underneath, to compare the two:
+  /// the same whole cut into other parts. Give both a [label]. The pair
+  /// carries no counting numbers.
+  final FractionBarSpec? against;
 }
 
 /// Which parts of a [FractionBarSpec] a walk-through step is counting.

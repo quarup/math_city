@@ -18,12 +18,56 @@ import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 /// part is how many pieces it holds. [FractionBarSpec.found] writes what an
 /// earlier step worked out on the bar in green, and
 /// [FractionBarSpec.sliver] outlines the one small piece of
-/// [FractionBarSpec.subdivideShaded].
+/// [FractionBarSpec.subdivideShaded]. [FractionBarSpec.working] puts the sum
+/// being asked about under the bar instead of the counting numbers, and
+/// [FractionBarSpec.against] draws a second bar underneath to compare with.
 class FractionBar extends StatelessWidget {
-  const FractionBar({required this.spec, this.height = 56, super.key});
+  const FractionBar({
+    required this.spec,
+    this.height = 56,
+    this.numbered = true,
+    super.key,
+  });
 
   final FractionBarSpec spec;
   final double height;
+
+  /// Whether the parts being counted carry numbers underneath.
+  final bool numbered;
+
+  /// Two bars of the same length, each with its label at the left.
+  Widget _pair(BuildContext context, FractionBarSpec a, FractionBarSpec b) {
+    final style = Theme.of(
+      context,
+    ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700);
+    Widget row(FractionBarSpec s) => Row(
+      // A found value sits above its bar; the label stays beside the bar.
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        SizedBox(
+          width: 56,
+          height: 44,
+          child: Center(child: Text(s.label ?? '', style: style)),
+        ),
+        Expanded(
+          child: FractionBar(
+            spec: FractionBarSpec(
+              numerator: s.numerator,
+              denominator: s.denominator,
+              count: s.count,
+              found: s.found,
+            ),
+            height: 44,
+            numbered: false,
+          ),
+        ),
+      ],
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [row(a), const SizedBox(height: 12), row(b)],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +80,9 @@ class FractionBar extends StatelessWidget {
         ? kDiagramEmptyFill
         : theme.colorScheme.surfaceContainerHighest;
     final borderColor = theme.colorScheme.outline;
+
+    final against = spec.against;
+    if (against != null) return _pair(context, spec, against);
 
     // Stacked bars stay compact so several wholes fit on screen.
     final barHeight = spec.bars > 1 ? 36.0 : height;
@@ -141,6 +188,24 @@ class FractionBar extends StatelessWidget {
       return '${pieces ?? i + 1}';
     }
 
+    // The sum being asked about, as an orange line of a work board.
+    Widget workingLine(String working) => Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
+      decoration: BoxDecoration(
+        color: kStepAskingSoft,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: kStepAsking, width: 2),
+      ),
+      child: Text(
+        working,
+        style: theme.textTheme.headlineSmall?.copyWith(
+          color: kStepAskingDeep,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+
     // The counting numbers under the parts being counted.
     Widget numbers() => Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -165,11 +230,15 @@ class FractionBar extends StatelessWidget {
       color: kStepWorkedDeep,
       fontWeight: FontWeight.bold,
     );
-    Widget bar() => spec.count == null
+    final working = spec.working;
+    Widget bar() => !numbered || (spec.count == null && working == null)
         ? strip()
         : Column(
             mainAxisSize: MainAxisSize.min,
-            children: [strip(), numbers()],
+            children: [
+              strip(),
+              if (working == null) numbers() else workingLine(working),
+            ],
           );
 
     if (spec.bars == 1) {

@@ -345,6 +345,13 @@ void main() {
         final q = _gen(registry, 'compare_fractions_same_denom', i);
         // The correct answer is one of the two fractions in the prompt.
         expect(q.prompt, contains(q.correctAnswer));
+        // No third fraction among the choices: 10/7 is bigger than both.
+        final m = RegExp(r'(\d+/\d+) or (\d+/\d+)').firstMatch(q.prompt)!;
+        final asked = {m.group(1), m.group(2)};
+        for (final c in [q.correctAnswer, ...q.distractors]) {
+          if (c.contains('/')) expect(asked, contains(c));
+        }
+        _expectThreeDistinctDistractors(q);
       }
     });
 

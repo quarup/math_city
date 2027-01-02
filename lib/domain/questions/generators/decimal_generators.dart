@@ -498,9 +498,16 @@ WalkthroughStep _putPointStep({
 }) {
   // The answer is written the way the question wants it (8.6, not 8.60),
   // so the wrong choices are too: an end zero must not give them away.
-  final hint = '$whole'.length <= places
-      ? ' Add 0s.'
-      : (whole % 10 == 0 ? ' Drop end 0s.' : '');
+  final digits = '$whole'.length;
+  final dropped = places - result.scale;
+  final drop = dropped == 1 ? 'drop the end 0' : 'drop the end 0s';
+  final hint = digits < places
+      ? ' Write 0s in front${dropped > 0 ? ' and $drop' : ''}.'
+      : digits == places
+      ? ' Write 0 in front${dropped > 0 ? ' and $drop' : ''}.'
+      : dropped > 0
+      ? ' D${drop.substring(1)}.'
+      : '';
   return WalkthroughStep(
     prompt:
         'Put the point in $whole, $places ${places == 1 ? "place" : "places"} '
@@ -854,7 +861,10 @@ List<WalkthroughStep> _multDecimalSteps({
       result: result,
       lines: [
         ...done,
-        WorkLine('places = $places', mark: worked),
+        // The prompt names the places; its hint on the 0s takes the room
+        // above the keypad.
+        if ('$product'.length > places && product % 10 != 0)
+          WorkLine('places = $places', mark: worked),
       ],
     ),
   ];
@@ -1008,7 +1018,8 @@ GeneratedQuestion decimalToThousandthsRead(Random rand) {
   final hundredths = n ~/ 10 % 10;
   final left = n % 10;
   final underHundred = n % 100;
-  final whole = WorkLine('$n thousandths');
+  final unit = n == 1 ? 'thousandth' : 'thousandths';
+  final whole = WorkLine('$n $unit');
   // Says what is left, so the next step's number is on the board.
   final tenthsFound = WorkLine(
     tenths == 0 ? 'tenths = 0' : 'tenths = $tenths, $underHundred left',
@@ -1017,7 +1028,7 @@ GeneratedQuestion decimalToThousandthsRead(Random rand) {
   final hundredthsFound = WorkLine('hundredths = $hundredths', mark: worked);
   final steps = [
     WalkthroughStep(
-      prompt: '100 thousandths = 1 tenth. Tenths in $n?',
+      prompt: '100 thousandths = 1 tenth. Tenths in $n $unit?',
       answer: '$tenths',
       distractors: stepDistractors([
         hundredths,
@@ -1033,8 +1044,9 @@ GeneratedQuestion decimalToThousandthsRead(Random rand) {
     ),
     WalkthroughStep(
       prompt: tenths == 0
-          ? '10 thousandths = 1 hundredth. Hundredths in $n?'
-          : '10 thousandths = 1 hundredth. Hundredths in $underHundred?',
+          ? '10 thousandths = 1 hundredth. Hundredths in $n $unit?'
+          : '10 thousandths = 1 hundredth. Hundredths in $underHundred '
+                '${underHundred == 1 ? 'thousandth' : 'thousandths'}?',
       answer: '$hundredths',
       distractors: stepDistractors([
         tenths,
@@ -2194,7 +2206,7 @@ List<WalkthroughStep> _fractionToRepeatingSteps(
           problem,
           first,
           WorkLine('then $again', mark: worked),
-          const WorkLine('= ?', mark: asking),
+          WorkLine('$fraction = ?', mark: asking),
         ],
       ),
     ),
@@ -2286,16 +2298,59 @@ GeneratedQuestion fractionToDecimal(Random rand) {
   );
 }
 
+/// The first step for a fraction such as 4/8: its lowest terms. Choices
+/// only, since typed in, the fraction itself would count as right.
+WalkthroughStep _simplifyFirstStep(int top, int bottom) {
+  final factor = top.gcd(bottom);
+  final n = top ~/ factor;
+  final d = bottom ~/ factor;
+  final right = Fraction(n, d);
+  final slips = <String>[];
+  for (final (a, b) in [(n, bottom), (top, d), (n, d + 1), (n + 1, d + 2)]) {
+    if (slips.length == 3 || a >= b) continue;
+    if (!Fraction(a, b).equalsByValue(right)) slips.add('$a/$b');
+  }
+  return WalkthroughStep(
+    prompt: 'Make it simpler first. What is $top/$bottom in lowest terms?',
+    answer: '$n/$d',
+    distractors: slips.toSet().toList(),
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.fraction,
+    diagram: WorkBoardSpec(
+      lines: [
+        WorkLine('$top/$bottom = ?', mark: DiagramMark.asking),
+      ],
+    ),
+    practices: 'simplify_fraction',
+  );
+}
+
 /// Turn the bottom into 10, 100 or 1000, then read the fraction as a
-/// decimal.
+/// decimal. When lowest terms need a smaller bottom than the fraction as it
+/// stands (4/8 is 500/1000, but 1/2 is 5/10), simplify first.
 List<WalkthroughStep> _fractionToDecimalSteps(
   int numerator,
   int denominator,
-  Decimal value,
-) {
+  Decimal value, {
+  String? simplifiedFrom,
+}) {
   var power = 10;
   while (power % denominator != 0) {
     power *= 10;
+  }
+  final lowest = Fraction(numerator, denominator).reduce();
+  if (simplifiedFrom == null &&
+      power ~/ 10 % lowest.denominator == 0 &&
+      power > 10) {
+    return [
+      _simplifyFirstStep(numerator, denominator),
+      ..._fractionToDecimalSteps(
+        lowest.numerator,
+        lowest.denominator,
+        value,
+        simplifiedFrom: '$numerator/$denominator',
+      ),
+    ];
   }
   final factor = power ~/ denominator;
   final top = numerator * factor;
@@ -2309,7 +2364,9 @@ List<WalkthroughStep> _fractionToDecimalSteps(
   final correct = value.toCanonical();
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
-  final problem = WorkLine(fraction);
+  final problem = simplifiedFrom == null
+      ? WorkLine(fraction)
+      : WorkLine('$simplifiedFrom = $fraction', mark: worked);
   final rewritten = WorkLine('$fraction = $top/$power', mark: worked);
   final write = WalkthroughStep(
     prompt: 'Write $top $unit as a decimal.',

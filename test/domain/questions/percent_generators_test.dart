@@ -196,13 +196,16 @@ void main() {
   group('convert_fraction_decimal_percent', () {
     test('answer format matches the target form; equivalence holds', () {
       final re = RegExp(
-        r'^Write (\S+) as (a fraction in lowest terms|a decimal|a percent)\.$',
+        r'^Write (\S+) as (a fraction in lowest terms|a decimal)\.$',
       );
+      // The % is in the question: the answer is the bare number.
+      final rePercent = RegExp(r'^(0\.\d+|\d+/\d+) = \?\u00A0%$');
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'convert_fraction_decimal_percent', i);
         final m = re.firstMatch(q.prompt);
-        expect(m, isNotNull, reason: q.prompt);
-        final target = m!.group(2)!;
+        final toPercent = rePercent.hasMatch(q.prompt);
+        expect(m != null || toPercent, isTrue, reason: q.prompt);
+        final target = toPercent ? 'a percent' : m!.group(2)!;
         switch (target) {
           case 'a fraction in lowest terms':
             expect(q.answerFormat, AnswerFormat.fraction);

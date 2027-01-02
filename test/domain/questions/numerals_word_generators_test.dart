@@ -116,9 +116,41 @@ void main() {
         _expectThreeDistinctDistractors(q);
       }
     });
+
+    test('a drive in two parts has two different speeds', () {
+      var drives = 0;
+      for (var i = 0; i < _iterations; i++) {
+        final q = _gen(registry, 'multistep_ratio_word', i);
+        final speeds = [
+          for (final m in RegExp(
+            r'(\d+) kilometers per hour',
+          ).allMatches(q.prompt))
+            m.group(1),
+        ];
+        if (speeds.isEmpty) continue;
+        drives++;
+        expect(speeds, hasLength(2));
+        expect(speeds[0], isNot(speeds[1]), reason: q.prompt);
+      }
+      expect(drives, greaterThan(0));
+    });
   });
 
   group('rationals_four_op_word', () {
+    test('every negative number carries the true minus sign', () {
+      for (var i = 0; i < _iterations; i++) {
+        final q = _gen(registry, 'rationals_four_op_word', i);
+        final shown = [
+          q.prompt,
+          ...q.allChoices,
+          for (final s in q.steps!) ...[s.prompt, ...s.allChoices],
+        ];
+        for (final text in shown) {
+          expect(text, isNot(contains('-')));
+        }
+      }
+    });
+
     test('answer parses as int (possibly negative)', () {
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'rationals_four_op_word', i);

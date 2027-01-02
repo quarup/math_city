@@ -149,8 +149,9 @@ GeneratedQuestion compareFractionsSameDenom(Random rand) {
     distractors: <String>[
       wrong,
       'They are equal',
-      // Added-the-tops misconception, written as the fraction it produces.
-      '${n1 + n2}/$denominator',
+      // Not the tops added up: that is no choice of the two asked about,
+      // and often bigger than both.
+      'Cannot tell',
     ],
     steps: steps,
     explanation: [
@@ -209,8 +210,9 @@ GeneratedQuestion equivalentFractionsVisual(Random rand) {
     ],
     answerFormat: AnswerFormat.fraction,
     answerShape: AnswerShape.exactString,
-    // Each number under the bar is how many small pieces one part holds,
-    // so "× multiplier" is there to see (and to count).
+    // Under the bar stands the times sum, which ties the pieces to
+    // "multiply top and bottom". Counts under the parts would give the
+    // answer away when one part is shaded.
     steps: [
       WalkthroughStep(
         prompt:
@@ -225,6 +227,7 @@ GeneratedQuestion equivalentFractionsVisual(Random rand) {
           denominator: denominator,
           subdivideAll: multiplier,
           count: FractionBarCount.shaded,
+          working: '$numerator × $multiplier = ?',
         ),
       ),
       WalkthroughStep(
@@ -239,6 +242,7 @@ GeneratedQuestion equivalentFractionsVisual(Random rand) {
           denominator: denominator,
           subdivideAll: multiplier,
           count: FractionBarCount.all,
+          working: '$denominator × $multiplier = ?',
         ),
       ),
     ],
@@ -328,22 +332,31 @@ GeneratedQuestion compareFractionsSameNum(Random rand) {
   final right = '$numerator/$d2';
   final correct = d1 < d2 ? left : right; // smaller denom → bigger fraction
   final wrong = d1 < d2 ? right : left;
-  final bigPiece = '1/${min(d1, d2)}';
-  final smallPiece = '1/${max(d1, d2)}';
-  final problem = WorkLine('$left or $right');
+  final fewParts = min(d1, d2);
+  final manyParts = max(d1, d2);
+  // Both bars, [shaded] parts of each; once found, the bar with the bigger
+  // parts says so.
+  FractionBarSpec bars(int shaded, {required bool found}) {
+    FractionBarSpec bar(int parts, {FractionBarSpec? against}) =>
+        FractionBarSpec(
+          numerator: shaded,
+          denominator: parts,
+          count: FractionBarCount.shaded,
+          label: '$shaded/$parts',
+          found: found && parts == fewParts ? 'bigger parts' : null,
+          against: against,
+        );
+    return bar(d1, against: bar(d2));
+  }
+
   final steps = [
     WalkthroughStep(
-      prompt: 'Cut the same bar into $d1 or into $d2. Which part is bigger?',
-      answer: bigPiece,
-      distractors: [smallPiece, 'Equal'],
+      prompt: 'Cut the same bar into $d1 or $d2. Which parts are bigger?',
+      answer: 'Cut into $fewParts',
+      distractors: ['Cut into $manyParts', 'The same size'],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: WorkBoardSpec(
-        lines: [
-          problem,
-          const WorkLine('bigger part: ?', mark: DiagramMark.asking),
-        ],
-      ),
+      diagram: bars(1, found: false),
     ),
     WalkthroughStep(
       prompt: numerator == 1
@@ -353,13 +366,7 @@ GeneratedQuestion compareFractionsSameNum(Random rand) {
       distractors: [wrong, 'They are equal'],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: WorkBoardSpec(
-        lines: [
-          problem,
-          WorkLine('bigger part: $bigPiece', mark: DiagramMark.worked),
-          const WorkLine('bigger: ?', mark: DiagramMark.asking),
-        ],
-      ),
+      diagram: bars(numerator, found: true),
     ),
   ];
   return GeneratedQuestion(
@@ -920,10 +927,9 @@ GeneratedQuestion improperToMixed(Random rand) {
       answerFormat: AnswerFormat.mixedNumber,
       diagram: WorkBoardSpec(
         lines: [
-          problem,
           wholes,
           WorkLine('left over: $properNum', mark: DiagramMark.worked),
-          const WorkLine('= ?', mark: DiagramMark.asking),
+          WorkLine('$improperNum/$denominator = ?', mark: DiagramMark.asking),
         ],
       ),
     ),
@@ -1370,6 +1376,19 @@ List<String> _mixedStepChoices(Fraction answer, List<String> slips) =>
 StepEntry _mixedAnswerEntry(String answer) =>
     answer.length > 5 ? StepEntry.choices : StepEntry.auto;
 
+/// Prompt of the last step when the fraction part `top/bottom` of a mixed
+/// number is still to be simplified: a kid who divides only the fraction
+/// must not lose the [wholes].
+String _simplifyPartPrompt(int top, int bottom, int wholes) {
+  final factor = top.gcd(bottom);
+  final rest = switch (wholes) {
+    0 => 'What is the answer?',
+    1 => 'Keep the 1 whole.',
+    _ => 'Keep the $wholes wholes.',
+  };
+  return 'Divide $top and $bottom by $factor. $rest';
+}
+
 /// Walk-through step before simplifying `top/bottom`: the number to divide
 /// both by. [lines] is what is already on the work board.
 WalkthroughStep _commonFactorStep(
@@ -1506,7 +1525,7 @@ GeneratedQuestion multFractionByWhole(Random rand) {
               'top: $whole × $numerator = $top',
               mark: DiagramMark.worked,
             ),
-            const WorkLine('= ?', mark: DiagramMark.asking),
+            const WorkLine('answer = ?', mark: DiagramMark.asking),
           ],
         ),
       )
@@ -2148,10 +2167,10 @@ GeneratedQuestion addMixedLikeDenom(Random rand) {
       ]),
     WalkthroughStep(
       prompt: factor > 1
-          ? 'Divide $left and $denominator by $factor. What is the answer?'
+          ? _simplifyPartPrompt(left, denominator, totalWholes)
           : left == 0
           ? 'Put the wholes together. What is the answer?'
-          : 'Put them together. What is the answer?',
+          : 'Put the wholes and the fraction together.',
       answer: correct,
       distractors: _mixedStepChoices(sumF, [
         if (carried && left > 0) '$wholes $left/$denominator',
@@ -2165,7 +2184,10 @@ GeneratedQuestion addMixedLikeDenom(Random rand) {
           problem,
           wholesLine,
           fractionLine,
-          const WorkLine('= ?', mark: asking),
+          WorkLine(
+            factor > 1 ? '$totalWholes $left/$denominator = ?' : 'answer = ?',
+            mark: asking,
+          ),
         ],
       ),
     ),
@@ -2310,10 +2332,10 @@ GeneratedQuestion subMixedLikeDenom(Random rand) {
       _commonFactorStep(rawTop, denominator, [problem, wholesLine, topsLine]),
     WalkthroughStep(
       prompt: factor > 1
-          ? 'Divide $rawTop and $denominator by $factor. What is the answer?'
+          ? _simplifyPartPrompt(rawTop, denominator, rawWholes)
           : rawWholes == 0
           ? 'No wholes are left. So what is the answer?'
-          : 'Put them together. What is the answer?',
+          : 'Put the wholes and the fraction together.',
       answer: correct,
       distractors: _mixedStepChoices(diffF, [
         if (borrowed) '${w1 - w2} $rawTop/$denominator',
@@ -2329,7 +2351,7 @@ GeneratedQuestion subMixedLikeDenom(Random rand) {
           problem,
           wholesLine,
           topsLine,
-          const WorkLine('= ?', mark: asking),
+          WorkLine(factor > 1 ? '$rawMixed = ?' : 'answer = ?', mark: asking),
         ],
       ),
     ),
@@ -2498,13 +2520,23 @@ GeneratedQuestion addMixedUnlikeDenom(Random rand) {
     steps.add(_commonFactorStep(left, common, [problem, fractionLine]));
   }
   final wholesSum = carried ? '$w1 + $w2 + 1' : '$w1 + $w2';
+  final totalWholes = wholes + (carried ? 1 : 0);
+  // Everything still to put together in one sum, so that the wholes alone
+  // (5 for 5 1/6) do not look like the answer.
+  final wholeSum = left == 0
+      ? '$wholesSum = ?'
+      : carried
+      ? '$wholesSum $left/$common = ?'
+      : '$wholesSum + $left/$common = ?';
   steps.add(
     WalkthroughStep(
       // With a fraction to simplify the wholes are added on the board, so
       // the step stays one small thing.
       prompt: factor > 1
-          ? 'Divide $left and $common by $factor. What is the answer?'
-          : 'Now add the wholes. What is the answer?',
+          ? _simplifyPartPrompt(left, common, totalWholes)
+          : left == 0
+          ? 'Now add the wholes. What is the answer?'
+          : 'Put the wholes and the fraction together.',
       answer: correct,
       distractors: _mixedStepChoices(sumF, [
         if (carried && left > 0) '$wholes $left/$common',
@@ -2518,12 +2550,11 @@ GeneratedQuestion addMixedUnlikeDenom(Random rand) {
         lines: [
           problem,
           fractionLine,
+          if (factor > 1) WorkLine('wholes: $wholesSum = $totalWholes'),
           WorkLine(
-            factor > 1
-                ? 'wholes: $wholesSum = ${wholes + (carried ? 1 : 0)}'
-                : 'wholes: $wholesSum',
+            factor > 1 ? '$totalWholes $left/$common = ?' : wholeSum,
+            mark: asking,
           ),
-          const WorkLine('= ?', mark: asking),
         ],
       ),
     ),
@@ -2700,15 +2731,41 @@ GeneratedQuestion subMixedUnlikeDenom(Random rand) {
   if (simplifyStep) {
     steps.add(_commonFactorStep(left, common, [problem, fractionLine]));
   }
+  // So do the wholes; otherwise they are taken away on the board, and the
+  // last step stays one small thing.
+  final wholesStep = factor == 1 && left > 0 && steps.length <= 4;
+  if (wholesStep) {
+    steps.add(
+      WalkthroughStep(
+        prompt: borrowed
+            ? 'You traded 1 of the $w1 wholes. Now take away the wholes.'
+            : 'Now take away the wholes. How many wholes are left?',
+        answer: '$wholes',
+        distractors: stepDistractors([
+          w1 - w2,
+          wholesNow + w2,
+          wholes + 1,
+        ], answer: wholes),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            fractionLine,
+            WorkLine('wholes: $wholesNow − $w2 = ?', mark: asking),
+          ],
+        ),
+        practices: 'sub_within_10',
+      ),
+    );
+  }
   steps.add(
     WalkthroughStep(
-      // With a fraction to simplify the wholes are taken away on the board,
-      // so the step stays one small thing.
       prompt: factor > 1
-          ? 'Divide $left and $common by $factor. What is the answer?'
+          ? _simplifyPartPrompt(left, common, wholes)
           : left == 0
-          ? 'No fraction is left. So what is the answer?'
-          : 'Now take away the wholes. What is the answer?',
+          ? 'No fraction is left. Now take away the wholes.'
+          : wholes == 0
+          ? 'No wholes are left. So what is the answer?'
+          : 'Put the wholes and the fraction together.',
       answer: correct,
       distractors: _mixedStepChoices(diffF, [
         if (borrowed) '${w1 - w2} $left/$common',
@@ -2722,12 +2779,19 @@ GeneratedQuestion subMixedUnlikeDenom(Random rand) {
         lines: [
           problem,
           fractionLine,
+          if (left > 0)
+            WorkLine(
+              'wholes: $wholesNow − $w2 = $wholes',
+              mark: wholesStep ? worked : DiagramMark.none,
+            ),
           WorkLine(
-            factor > 1
-                ? 'wholes: $wholesNow − $w2 = $wholes'
-                : 'wholes: $wholesNow − $w2',
+            left == 0
+                ? 'wholes: $wholesNow − $w2 = ?'
+                : factor > 1
+                ? '${wholes == 0 ? '' : '$wholes '}$left/$common = ?'
+                : 'answer = ?',
+            mark: asking,
           ),
-          const WorkLine('= ?', mark: asking),
         ],
       ),
     ),
@@ -2793,7 +2857,7 @@ GeneratedQuestion multMixedNumbers(Random rand) {
   final unreduced = WorkLine('= $top/$bottom', mark: worked);
   final steps = [
     WalkthroughStep(
-      prompt: 'Make $w1 $n1/$d1 one fraction. What goes on top?',
+      prompt: '1 whole is $d1/$d1. How many parts are in $w1 $n1/$d1?',
       answer: '$improperA',
       distractors: stepDistractors([
         w1 + n1,
@@ -2809,7 +2873,7 @@ GeneratedQuestion multMixedNumbers(Random rand) {
       practices: 'mixed_to_improper',
     ),
     WalkthroughStep(
-      prompt: 'Make $w2 $n2/$d2 one fraction. What goes on top?',
+      prompt: '1 whole is $d2/$d2. How many parts are in $w2 $n2/$d2?',
       answer: '$improperB',
       distractors: stepDistractors([
         w2 + n2,
@@ -2875,8 +2939,7 @@ GeneratedQuestion multMixedNumbers(Random rand) {
       prompt: over == 0
           ? 'How many wholes is $top/$bottom?'
           : reducible
-          ? 'Divide $over and $bottom by ${over.gcd(bottom)}. What is the '
-                'answer?'
+          ? _simplifyPartPrompt(over, bottom, wholes)
           : 'How many parts are left over? What is the answer?',
       answer: correct,
       distractors: _mixedStepChoices(productF, [
@@ -2891,12 +2954,17 @@ GeneratedQuestion multMixedNumbers(Random rand) {
           problem,
           unreduced,
           // Six steps already: with a fraction still to simplify, the
-          // parts left over are written on the board.
-          if (reducible)
-            WorkLine('= $wholes $over/$bottom', mark: worked)
-          else if (over != 0)
-            WorkLine('$wholes wholes = ${wholes * bottom} parts', mark: worked),
-          const WorkLine('= ?', mark: asking),
+          // parts left over are worked out on the board.
+          if (over != 0)
+            WorkLine(
+              '$wholes ${wholes == 1 ? 'whole' : 'wholes'} = '
+              '${wholes * bottom} parts${reducible ? ', $over left' : ''}',
+              mark: worked,
+            ),
+          WorkLine(
+            reducible ? '$wholes $over/$bottom = ?' : 'answer = ?',
+            mark: asking,
+          ),
         ],
       ),
     ),
