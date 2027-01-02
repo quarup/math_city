@@ -60,6 +60,22 @@ class NumberPadWidget extends StatefulWidget {
   State<NumberPadWidget> createState() => _NumberPadWidgetState();
 }
 
+/// [input] with [key] typed after it, as a calculator shows it: a digit
+/// after a lone `0` replaces it. A run of leading zeros therefore never
+/// uses up the length limit and cuts off the digits that matter
+/// (`000000035` is `35`, not `00000003`). `0.05` and `3:05` keep theirs.
+String appendNumberKey(String input, String key) {
+  final replacesZero =
+      _loneZero.hasMatch(input) &&
+      key.length == 1 &&
+      '0123456789'.contains(key);
+  return replacesZero
+      ? input.substring(0, input.length - 1) + key
+      : input + key;
+}
+
+final _loneZero = RegExp(r'(?<![\d.,:])0$');
+
 class _NumberPadWidgetState extends State<NumberPadWidget> {
   String _input = '';
 
@@ -72,11 +88,12 @@ class _NumberPadWidgetState extends State<NumberPadWidget> {
 
   void _append(String c) {
     if (_keysOnly) return widget.onKey!(c);
-    if (_input.length >= _maxLength) return;
     // Mixed-number separator: only one space allowed, and only after a digit.
     // Stops the silent double-press footgun and the "leading space" mistake.
     if (c == ' ' && (_input.isEmpty || _input.endsWith(' '))) return;
-    setState(() => _input += c);
+    final next = appendNumberKey(_input, c);
+    if (next.length > _maxLength) return;
+    setState(() => _input = next);
   }
 
   void _backspace() {
