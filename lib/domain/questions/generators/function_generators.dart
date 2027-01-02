@@ -17,6 +17,9 @@ const _minus = '−'; // U+2212
 
 String _signed(int n) => n >= 0 ? '$n' : '$_minus${-n}';
 
+/// [n] after a minus sign: a negative goes in parentheses, `2 − (−2)`.
+String _takenAway(int n) => n < 0 ? '(${_signed(n)})' : '$n';
+
 /// "(x, y)" coordinate string with signed components.
 String _coord(int x, int y) => '(${_signed(x)}, ${_signed(y)})';
 
@@ -153,8 +156,8 @@ GeneratedQuestion slopeFromTwoPoints(Random rand) {
     distractors: _uniqueDistractors(correct, candidates),
     explanation: [
       'Slope = (y₂ − y₁) ÷ (x₂ − x₁).',
-      'Δy = ${_signed(y2)} − ${_signed(y1)} = ${_signed(y2 - y1)}.',
-      'Δx = ${_signed(x2)} − ${_signed(x1)} = ${_signed(run)}.',
+      'Δy = ${_signed(y2)} − ${_takenAway(y1)} = ${_signed(y2 - y1)}.',
+      'Δx = ${_signed(x2)} − ${_takenAway(x1)} = ${_signed(run)}.',
       'Slope = ${_signed(y2 - y1)} ÷ ${_signed(run)} = ${_signed(m)}.',
     ],
     answerFormat: AnswerFormat.string,

@@ -151,7 +151,7 @@ GeneratedQuestion graphLinearEquation(Random rand) {
     explanation: [
       'The slope is m = ${_signed(m)}: 1 right, ${m.abs()} $upOrDown.',
       'It crosses the y-axis at ${_signed(b)} (intercept b = ${_signed(b)}).',
-      'So y = mx + b = $correct.',
+      'So y = mx + b is $correct.',
     ],
     answerFormat: AnswerFormat.string,
     steps: [

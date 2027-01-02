@@ -213,8 +213,8 @@ GeneratedQuestion commutativeMult(Random rand) {
       '$b',
     ]),
     explanation: [
-      'Multiplication is commutative: $a × $b = $b × $a.',
-      'Both equal $correct.',
+      'Swapping the order keeps the answer.',
+      '$a × $b and $b × $a are both $correct.',
     ],
     // What changed between the two lines, then the product it leaves alone.
     steps: [

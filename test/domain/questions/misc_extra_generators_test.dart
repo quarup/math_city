@@ -110,7 +110,7 @@ void main() {
   group('adjacent_angles', () {
     test('a + answer = 90 or 180', () {
       final re = RegExp(
-        r'form a (right angle|straight line)\. One angle measures (\d+)°',
+        r'make a (right angle|straight line)\. One is (\d+)°',
       );
       var seenRight = false;
       var seenStraight = false;

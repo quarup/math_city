@@ -169,7 +169,7 @@ List<WalkthroughStep> _lengthDiffSteps(
     WalkthroughStep(
       prompt: '“How much longer” asks for the gap. Which finds it?',
       answer: '$a − $b',
-      distractors: ['$a + $b', '$a × $b'],
+      distractors: ['$a + $b', '$b − $a'],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
       diagram: WorkBoardSpec(
@@ -278,10 +278,10 @@ GeneratedQuestion triangleInequalityRecognize(Random rand) {
 // adjacent_angles (G7)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "Two adjacent angles share a side and together form a right angle
+/// "Two adjacent angles make a right angle
 /// (or a straight line). One measures $a°. What is the other?" → 90−a
 /// (or 180−a). Same arithmetic as complementary / supplementary but
-/// surfaces the "adjacent angles share a side" framing.
+/// with the word "adjacent" and the two angles side by side in the picture.
 GeneratedQuestion adjacentAngles(Random rand) {
   final isRight = rand.nextBool();
   final total = isRight ? 90 : 180;
@@ -313,8 +313,8 @@ GeneratedQuestion adjacentAngles(Random rand) {
   return GeneratedQuestion(
     conceptId: 'adjacent_angles',
     prompt:
-        'Two adjacent angles share a side and together form a $figure. '
-        'One angle measures $a°. What is the other angle in degrees?',
+        'Two adjacent angles make a $figure. '
+        'One is $a°. What is the other?',
     diagram: AngleSpec(
       // Right angle: rays at 0°, 90°. Straight line: rays at 0°, 180°.
       // Divider ray at a° splits the full wedge into a° and (total − a)°.
@@ -434,7 +434,8 @@ GeneratedQuestion exteriorAngleTriangle(Random rand) {
     ],
     // The long way round, so the rule is seen rather than told: the two
     // known angles leave C, and C leaves the exterior angle, which comes
-    // out as the sum from the first step (still on the picture).
+    // out as the sum from the first step. That sum is not on the picture
+    // by then: it would hand over the answer.
     steps: [
       WalkthroughStep(
         // Names the numbers: in a thin triangle the two labels crowd.
@@ -481,7 +482,7 @@ GeneratedQuestion exteriorAngleTriangle(Random rand) {
           180 + third,
         ], answer: correct),
         diagram: triangle(
-          caption: 'A + B = $correct°',
+          caption: '$third° + ? = 180°',
           labelC: '$third°',
           markC: DiagramMark.worked,
           exterior: DiagramMark.asking,

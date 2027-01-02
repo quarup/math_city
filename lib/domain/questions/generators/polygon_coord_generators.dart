@@ -1573,7 +1573,7 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
         ]),
       ),
       verdict(
-        'Similar: every length times the same number. '
+        'Similar means every length times the same number. '
         'Across ×$timesAcross ${timesAcross != timesUp ? 'but' : 'and'} '
         'up ×$timesUp.',
         [acrossFound, upOf(image, DiagramMark.worked, '×$timesUp')],
