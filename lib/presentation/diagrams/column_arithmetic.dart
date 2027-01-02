@@ -354,6 +354,37 @@ class ColumnArithmetic extends StatelessWidget {
   }) {
     final ink = markInk(line.mark) ?? theme.colorScheme.onSurface;
     final first = _firstPlace(line);
+    Widget askBox(double width) => Container(
+      width: width,
+      height: height - 8,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: kStepAskingSoft,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: kStepAsking, width: 2.5),
+      ),
+      child: Text(
+        '?',
+        style: mono.copyWith(
+          fontSize: mono.fontSize! * 0.7,
+          height: 1,
+          fontWeight: FontWeight.w700,
+          color: kStepAskingDeep,
+        ),
+      ),
+    );
+    if (line.digits.trim() == '?') {
+      // The whole number is asked for: one wide box, not a digit's cell.
+      return [
+        Container(
+          width: (columns - line.place) * cellWidth,
+          height: height,
+          alignment: Alignment.center,
+          child: askBox((columns - line.place) * cellWidth - 10),
+        ),
+        SizedBox(width: line.place * cellWidth, height: height),
+      ];
+    }
     return [
       for (var place = columns - 1; place >= 0; place--)
         () {
@@ -363,25 +394,7 @@ class ColumnArithmetic extends StatelessWidget {
           var wash = false;
           if (ch == '?') {
             // A digit still to be found.
-            child = Container(
-              width: cellWidth - 10,
-              height: height - 8,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: kStepAskingSoft,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: kStepAsking, width: 2.5),
-              ),
-              child: Text(
-                '?',
-                style: mono.copyWith(
-                  fontSize: mono.fontSize! * 0.7,
-                  height: 1,
-                  fontWeight: FontWeight.w700,
-                  color: kStepAskingDeep,
-                ),
-              ),
-            );
+            child = askBox(cellWidth - 10);
           } else if (ch != ' ') {
             wash = line.mark == DiagramMark.asking;
             child = Text(ch, style: mono.copyWith(color: ink));

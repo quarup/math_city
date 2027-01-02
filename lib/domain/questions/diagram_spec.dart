@@ -2160,9 +2160,10 @@ class ColumnWorkLine {
   });
 
   /// The row's characters, the last one sitting in column [place]. A `?`
-  /// is drawn as an empty box in the asking color (a digit still to be
-  /// found); a space is an empty column, and leading spaces keep the
-  /// figure as wide as it will get.
+  /// among digits is drawn as an empty box in the asking color (a digit
+  /// still to be found); alone on its row it is one box as wide as the
+  /// row (a whole number to be found). A space is an empty column, and
+  /// leading spaces keep the figure as wide as it will get.
   final String digits;
 
   /// The place (0 = ones) of the last character.
@@ -2306,6 +2307,8 @@ class ScatterPlotSpec extends DiagramSpec {
     this.xAxisLabel,
     this.yAxisLabel,
     this.segments = const [],
+    this.axisNames = false,
+    this.yTickStep,
   }) : assert(maxX > minX, 'maxX must be > minX'),
        assert(maxY > minY, 'maxY must be > minY');
 
@@ -2327,6 +2330,14 @@ class ScatterPlotSpec extends DiagramSpec {
 
   /// Walk-through stretches drawn over the plot (rise, run, a guide).
   final List<ScatterPlotSegment> segments;
+
+  /// Whether the axes carry their names, `x` and `y`, at their ends.
+  final bool axisNames;
+
+  /// Units between the numbers on the y axis. Null picks the closest ones
+  /// that fit, so the same plot can be numbered differently on a taller
+  /// screen; set it where a question and its steps share one scale.
+  final int? yTickStep;
 }
 
 /// A regular polygon parameterized by side count. Distinct from

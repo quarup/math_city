@@ -752,23 +752,26 @@ GeneratedQuestion proportionalRelationship(Random rand) {
   final roundedMaxY = ((maxY / 5).ceil()) * 5;
 
   // Walk-through: y ÷ x at the first dot, what y that makes at x = 3,
-  // then whether the dot at x = 3 is there. The plot grows to hold the
-  // expected point when the real dot falls short of it, and sideways to
-  // leave room for what was found: the line where y ÷ x stays the same.
+  // then whether the dot at x = 3 is there. The plot is tall enough for
+  // the expected point when the real dot falls short of it, and the
+  // question has the same frame and numbers, so no dot ever moves.
   final k = ys.first;
   final expected = k * 3;
-  final stepMaxY = expected > roundedMaxY
+  final plotMaxY = expected > roundedMaxY
       ? ((expected / 5).ceil()) * 5
       : roundedMaxY;
+  final yTickStep = plotMaxY <= 15 ? 2 : 5;
   ScatterPlotSpec stepPlot({
     required DiagramMark first,
     bool guide = false,
     bool check = false,
   }) => ScatterPlotSpec(
     minX: 0,
-    maxX: 7,
+    maxX: 4,
     minY: 0,
-    maxY: stepMaxY,
+    maxY: plotMaxY,
+    axisNames: true,
+    yTickStep: yTickStep,
     points: [
       ScatterPlotPoint(
         x: 1,
@@ -804,7 +807,7 @@ GeneratedQuestion proportionalRelationship(Random rand) {
           )
         : null,
     segments: [
-      if (guide) ScatterPlotSegment(x1: 3, y1: 0, x2: 3, y2: stepMaxY),
+      if (guide) ScatterPlotSegment(x1: 3, y1: 0, x2: 3, y2: plotMaxY),
     ],
   );
   List<String> wrong(int answer, List<int> slips) => [
@@ -847,7 +850,9 @@ GeneratedQuestion proportionalRelationship(Random rand) {
       minX: 0,
       maxX: 4,
       minY: 0,
-      maxY: roundedMaxY,
+      maxY: plotMaxY,
+      axisNames: true,
+      yTickStep: yTickStep,
       points: [
         for (var i = 0; i < xs.length; i++)
           ScatterPlotPoint(x: xs[i], y: ys[i]),

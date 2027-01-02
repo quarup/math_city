@@ -186,7 +186,7 @@ class _ScatterPlotPainter extends CustomPainter {
         _layout(signedNumber(n), labelStyle).width,
     ].reduce(math.max);
     final xStep = _tickStepFor(widest + 5, cellSize);
-    final yStep = _tickStepFor(15, cellSizeY);
+    final yStep = spec.yTickStep ?? _tickStepFor(15, cellSizeY);
     for (var x = spec.minX; x <= spec.maxX; x++) {
       if (x % xStep != 0) continue;
       _drawText(
@@ -205,6 +205,21 @@ class _ScatterPlotPainter extends CustomPainter {
       );
     }
 
+    if (spec.axisNames) {
+      final style = axisLabelStyle.copyWith(fontSize: 16, color: axisColor);
+      _drawText(
+        canvas,
+        'x',
+        _pixel(spec.maxX, spec.minY) + const Offset(14, -3),
+        style,
+      );
+      _drawText(
+        canvas,
+        'y',
+        _pixel(spec.minX, spec.maxY) + const Offset(0, -16),
+        style,
+      );
+    }
     if (spec.xAxisLabel != null) {
       final mid =
           (_pixel(spec.minX, spec.minY) + _pixel(spec.maxX, spec.minY)) / 2;

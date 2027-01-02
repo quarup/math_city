@@ -368,7 +368,8 @@ List<WalkthroughStep>? _multiplyByRows(int a, int b) {
     );
     final zerosStep = WalkthroughStep(
       prompt: split
-          ? 'That $m is worth $worth. What is $a × $worth?'
+          ? '$a × $m = $part, and that $m is worth $worth. '
+                'What is $a\u00A0×\u00A0$worth?'
           : '${steps.isEmpty ? 'The' : 'Now the'} ${_placeNames[j]} digit, '
                 '$m, is worth $worth. '
                 'What is $a × $worth?',
@@ -379,10 +380,8 @@ List<WalkthroughStep>? _multiplyByRows(int a, int b) {
         if (j > 1) part * 10,
         shifted + part,
       ], answer: shifted),
-      diagram: picture([
-        ...done,
-        if (split) line('$part${'?' * j}') else line('?'),
-      ], by: j),
+      // One `?` for the whole row: all of it is typed, not just the zeros.
+      diagram: picture([...done, line('?')], by: j),
     );
     if (j == 0) {
       steps.add(digitStep);
