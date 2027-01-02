@@ -275,7 +275,7 @@ GeneratedQuestion equivalentFractionsCompute(Random rand) {
       practices: 'div_facts_within_100',
     ),
     WalkthroughStep(
-      prompt: 'Do the same to the top. What number goes in the blank?',
+      prompt: 'Do the same to the top. What is the new top?',
       answer: '$targetNum',
       distractors: stepDistractors([
         baseNum,
@@ -333,8 +333,7 @@ GeneratedQuestion compareFractionsSameNum(Random rand) {
   final problem = WorkLine('$left or $right');
   final steps = [
     WalkthroughStep(
-      prompt:
-          'Two same-size bars: $d1 parts and $d2 parts. Which part is bigger?',
+      prompt: 'Cut the same bar into $d1 or into $d2. Which part is bigger?',
       answer: bigPiece,
       distractors: [smallPiece, 'Equal'],
       entry: StepEntry.choices,
@@ -347,9 +346,9 @@ GeneratedQuestion compareFractionsSameNum(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt:
-          'Each fraction takes $numerator of its parts. '
-          'So which fraction is bigger?',
+      prompt: numerator == 1
+          ? 'Each fraction is 1 part. So which fraction is bigger?'
+          : 'Each fraction is $numerator parts. So which fraction is bigger?',
       answer: correct,
       distractors: [wrong, 'They are equal'],
       entry: StepEntry.choices,
@@ -435,13 +434,14 @@ GeneratedQuestion compareFractionsUnlike(Random rand) {
       practices: 'mult_facts_within_100',
     ),
     WalkthroughStep(
-      prompt: 'Change $left so its bottom is $product. What goes on top?',
+      prompt:
+          '$d1 × $d2 = $product. Do the same to the top: what is $n1 × $d2?',
       answer: '$cross1',
       entry: StepEntry.choices,
       distractors: stepDistractors([
         n1,
         n1 * d1,
-        cross1 + 1,
+        n1 + d2,
       ], answer: cross1),
       diagram: WorkBoardSpec(
         lines: [
@@ -451,13 +451,14 @@ GeneratedQuestion compareFractionsUnlike(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Change $right so its bottom is $product. What goes on top?',
+      prompt:
+          '$d2 × $d1 = $product. Do the same to the top: what is $n2 × $d1?',
       answer: '$cross2',
       entry: StepEntry.choices,
       distractors: stepDistractors([
         n2,
         n2 * d2,
-        cross2 + 1,
+        n2 + d1,
       ], answer: cross2),
       diagram: WorkBoardSpec(
         lines: [
@@ -640,8 +641,7 @@ List<WalkthroughStep> _likeDenomSteps({
   final entry = boxes ? StepEntry.inPlace : StepEntry.auto;
   return [
     WalkthroughStep(
-      prompt:
-          'The pieces stay the same size. What is the bottom of the answer?',
+      prompt: 'Same-size pieces. What is the bottom of the answer?',
       answer: '$denominator',
       distractors: stepDistractors([
         denominator * 2,
@@ -658,8 +658,8 @@ List<WalkthroughStep> _likeDenomSteps({
     ),
     WalkthroughStep(
       prompt: adding
-          ? 'Now count the pieces: add the tops. What goes on top?'
-          : 'Now count the pieces: take away the tops. What goes on top?',
+          ? 'Add the tops. How many pieces in all?'
+          : 'Take away the tops. How many pieces are left?',
       answer: '$result',
       distractors: stepDistractors([
         if (adding) a * b else a + b,
@@ -677,7 +677,21 @@ List<WalkthroughStep> _likeDenomSteps({
       ),
       practices: adding ? 'add_within_10' : 'sub_within_10',
     ),
-    if (correct != unreduced)
+    if (!boxes)
+      WalkthroughStep(
+        prompt:
+            'That is all $denominator pieces. How many wholes is $unreduced?',
+        answer: correct,
+        distractors: ['0', '$denominator', '${denominator * 2}'],
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('= $unreduced', mark: DiagramMark.worked),
+            const WorkLine('= ?', mark: DiagramMark.asking),
+          ],
+        ),
+      )
+    else if (correct != unreduced)
       WalkthroughStep(
         prompt: 'Now write $unreduced in its simplest form.',
         answer: correct,
@@ -839,8 +853,8 @@ GeneratedQuestion improperToMixed(Random rand) {
   final steps = [
     WalkthroughStep(
       prompt:
-          '$denominator parts make 1 whole. How many wholes can you fill '
-          'with $improperNum parts?',
+          '$denominator parts make 1 whole. How many wholes in '
+          '$improperNum parts?',
       answer: '$whole',
       distractors: stepDistractors([
         whole + 1,
@@ -855,7 +869,9 @@ GeneratedQuestion improperToMixed(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'How many parts do those wholes use up?',
+      prompt: whole == 1
+          ? 'How many parts does 1 whole use up?'
+          : 'How many parts do $whole wholes use up?',
       answer: '$used',
       distractors: stepDistractors([
         whole + denominator,
@@ -889,7 +905,9 @@ GeneratedQuestion improperToMixed(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Put the wholes and the leftover parts together.',
+      prompt:
+          'The bottom stays $denominator. Write the wholes and the '
+          'leftover parts.',
       answer: correct,
       distractors: [
         '${whole + 1} $properNum/$denominator',
@@ -1212,9 +1230,7 @@ GeneratedQuestion subFractionsUnlikeDenom(Random rand) {
   );
   final steps = [
     WalkthroughStep(
-      prompt:
-          'The bottoms must match. What is the smallest number both '
-          '$d1 and $d2 go into?',
+      prompt: 'What is the smallest number both $d1 and $d2 go into?',
       answer: '$common',
       distractors: stepDistractors([
         d1 + d2,
@@ -1224,7 +1240,7 @@ GeneratedQuestion subFractionsUnlikeDenom(Random rand) {
       diagram: WorkBoardSpec(
         lines: [
           problem,
-          const WorkLine('bottom = ?', mark: asking),
+          const WorkLine('same bottom = ?', mark: asking),
         ],
       ),
     ),
@@ -1263,43 +1279,62 @@ GeneratedQuestion subFractionsUnlikeDenom(Random rand) {
           ],
         ),
       ),
-    WalkthroughStep(
-      prompt: 'Now take away the tops. What do you get?',
-      answer: '$diffNum',
-      distractors: stepDistractors([
-        scaled1 + scaled2,
-        diffNum + 1,
-        diffNum - 1,
-      ], answer: diffNum),
-      diagram: WorkBoardSpec(
-        lines: [
-          problem,
-          rewritten,
-          WorkLine('= ?/$common', mark: asking),
+    // Nothing to simplify: the take-away itself is the answer.
+    if (correct == unreduced)
+      WalkthroughStep(
+        prompt: 'Now take away the tops. What is the answer?',
+        answer: correct,
+        distractors: [
+          '${scaled1 + scaled2}/$common',
+          '$diffNum/${common * 2}',
+          '${diffNum + 1}/$common',
         ],
+        answerFormat: AnswerFormat.fraction,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            rewritten,
+            const WorkLine('= ?', mark: asking),
+          ],
+        ),
+      )
+    else ...[
+      WalkthroughStep(
+        prompt: 'Now take away the tops. What do you get?',
+        answer: '$diffNum',
+        distractors: stepDistractors([
+          scaled1 + scaled2,
+          diffNum + 1,
+          diffNum - 1,
+        ], answer: diffNum),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            rewritten,
+            WorkLine('= ?/$common', mark: asking),
+          ],
+        ),
+        practices: scaled1 <= 20 ? 'sub_within_20' : null,
       ),
-      practices: scaled1 <= 20 ? 'sub_within_20' : null,
-    ),
-    WalkthroughStep(
-      prompt: correct == unreduced
-          ? 'So what is $n1/$d1 − $n2/$d2?'
-          : 'Simplify $unreduced to lowest terms.',
-      answer: correct,
-      distractors: [
-        '${scaled1 + scaled2}/$common',
-        '$diffNum/${common + 1}',
-        '${diffNum + 1}/$common',
-      ],
-      answerFormat: AnswerFormat.fraction,
-      diagram: WorkBoardSpec(
-        lines: [
-          problem,
-          rewritten,
-          WorkLine('= $unreduced', mark: worked),
-          if (correct != unreduced) const WorkLine('= ?', mark: asking),
+      WalkthroughStep(
+        prompt: 'Simplify $unreduced to lowest terms.',
+        answer: correct,
+        distractors: [
+          '${scaled1 + scaled2}/$common',
+          '$diffNum/${common + 1}',
+          '${diffNum + 1}/$common',
         ],
+        answerFormat: AnswerFormat.fraction,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            rewritten,
+            WorkLine('= $unreduced', mark: worked),
+            const WorkLine('= ?', mark: asking),
+          ],
+        ),
       ),
-    ),
+    ],
   ];
   return GeneratedQuestion(
     conceptId: 'sub_fractions_unlike_denom',
