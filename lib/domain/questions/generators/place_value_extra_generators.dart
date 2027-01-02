@@ -280,9 +280,7 @@ List<WalkthroughStep> _add2digitMultipleOf10Steps(int a, int b) {
   final problem = WorkLine('$a + $b = ?');
   return [
     WalkthroughStep(
-      prompt:
-          '$a has ${tensOf(aTens)}. $b has ${tensOf(bTens)}. '
-          'How many tens is that in all?',
+      prompt: 'Add the tens first. How many tens in all?',
       answer: '$tens',
       distractors: stepDistractors([
         tens + 1, // one ten too many
@@ -405,7 +403,8 @@ GeneratedQuestion addSubFluencyWithin20(Random rand) {
 /// Walk-through of a fact within 20. A fact that crosses ten stops at ten
 /// on the way (8 + 5 is 2 to reach 10, then 3 more; 13 − 5 is 3 back to
 /// 10, then 2 more); any other fact is one hop on a number line. An
-/// addition starts from its bigger number.
+/// addition starts from its bigger number. Taking away nearly everything
+/// (11 − 9) is counted up from the smaller number instead.
 List<WalkthroughStep> _fluencyWithin20Steps(
   int a,
   int b, {
@@ -439,6 +438,36 @@ List<WalkthroughStep> _fluencyWithin20Steps(
     ],
   );
 
+  // Taking away nearly all of it: count up the few hops from b to a. The
+  // line shows only the ten around them, so the ticks stay countable.
+  if (!isAdd && a - b <= 3) {
+    final low = a <= 10 ? 0 : 5;
+    return [
+      WalkthroughStep(
+        prompt: '$a − $b: count up from $b to $a. How many hops?',
+        answer: '$end',
+        distractors: stepDistractors([
+          end + 1, // counted the start as a hop
+          if (end > 1) end - 1 else end + 2,
+          b, // gave the number taken away
+        ], answer: end),
+        diagram: NumberLineSpec(
+          min: low,
+          max: low + 10,
+          divisions: 10,
+          markedPoints: [b],
+          hops: [
+            for (var n = b; n < a; n++)
+              NumberLineHop(from: n, to: n + 1, mark: DiagramMark.asking),
+          ],
+          ticks: [
+            NumberLineTick(value: b, mark: DiagramMark.worked, label: '$b'),
+            NumberLineTick(value: a, mark: DiagramMark.worked, label: '$a'),
+          ],
+        ),
+      ),
+    ];
+  }
   // The other operation, one hop too many, one hop short.
   final slips = isAdd
       ? [(a - b).abs(), end + 1, end - 1]
@@ -474,7 +503,7 @@ List<WalkthroughStep> _fluencyWithin20Steps(
       distractors: stepDistractors([
         move, // gave the whole number to add or take away
         toTen + 1,
-        toTen - 1,
+        if (toTen > 1) toTen - 1 else toTen + 2,
       ], answer: toTen),
       diagram: WorkBoardSpec(
         lines: [

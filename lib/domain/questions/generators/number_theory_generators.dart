@@ -330,7 +330,7 @@ List<WalkthroughStep> _primeOrCompositeSteps(
           ],
         ),
       ),
-      name('$n can be made without using 1. Is $n prime or composite?', [
+      name('A prime is only 1 × itself. Is $n prime or composite?', [
         WorkLine('1 × $n = $n'),
         WorkLine('$p × $q = $n', mark: DiagramMark.worked),
       ]),
@@ -705,8 +705,8 @@ List<WalkthroughStep> _rootSteps(int root, {required bool cube}) {
     if (landmark != null)
       WalkthroughStep(
         prompt:
-            '${product('$landmark')} is ${power(landmark)}. '
-            'Is the number for $target bigger or smaller than $landmark?',
+            'Look at ${product('$landmark')}. '
+            'Is the missing number bigger or smaller?',
         answer: 'Bigger than $landmark',
         distractors: ['Smaller than $landmark', 'Exactly $landmark'],
         entry: StepEntry.choices,

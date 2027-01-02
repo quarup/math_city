@@ -66,8 +66,8 @@ GeneratedQuestion amPm(Random rand) {
       ),
       WalkthroughStep(
         prompt: isAm
-            ? 'Times before noon have one name. Is it a.m. or p.m.?'
-            : 'Times after noon have one name. Is it a.m. or p.m.?',
+            ? 'What do we call times before noon?'
+            : 'What do we call times after noon?',
         answer: correct,
         distractors: [wrong],
         entry: StepEntry.choices,
@@ -246,7 +246,7 @@ GeneratedQuestion triangleInequalityRecognize(Random rand) {
       ),
       WalkthroughStep(
         prompt:
-            'To meet, they must be longer than $longest. '
+            'Together they must be longer than $longest. '
             'Can this be a triangle?',
         answer: correct,
         distractors: distractors,
@@ -599,7 +599,7 @@ List<WalkthroughStep> _inspectSystemSteps({
     diagram: WorkBoardSpec(lines: [...equations, ...found]),
   );
   final slopes = choose(
-    'The slope is the number in front of x. Are the slopes the same?',
+    'The x part gives the slope. Is it the same in both lines?',
     sameSlope ? 'Same slope' : 'Different slopes',
     [if (sameSlope) 'Different slopes' else 'Same slope'],
     const [],
@@ -618,7 +618,7 @@ List<WalkthroughStep> _inspectSystemSteps({
   return [
     slopes,
     choose(
-      'The y-intercept is the number on its own. Is it the same in both?',
+      'The part after x is the y-intercept. Is it the same in both?',
       sameIntercept ? 'Same y-intercept' : 'Different y-intercepts',
       [if (sameIntercept) 'Different y-intercepts' else 'Same y-intercept'],
       const [WorkLine('same slope', mark: worked)],
