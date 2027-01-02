@@ -144,68 +144,82 @@ GeneratedQuestion partitionCircleRectHalves(Random rand) {
 // estimate_length (G2)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "About how long is a typical {object}?" — MC over plausible
+/// "About how {long|tall} is {object}?" — MC over plausible
 /// lengths in centimetres or metres, with distractors that swap the
 /// unit or shift the number by a factor of ten. CCSS 2.MD.A.3.
-const List<(String, String, List<String>)> _estimateScenarios = [
-  // (object, correct answer, MC pool — must include the correct)
+/// Each object names the dimension asked about: a doorway has a height, a
+/// width and a depth, so "how long" alone leaves the kid guessing.
+const List<(String, String, String, List<String>)> _estimateScenarios = [
+  // (object, dimension, correct answer, MC pool — must include the correct)
   (
     'a bed',
+    'long',
     '2 metres',
     ['2 metres', '2 centimetres', '20 metres', '20 centimetres'],
   ),
   (
     'a fork',
+    'long',
     '20 centimetres',
     ['20 centimetres', '20 metres', '2 centimetres', '2 metres'],
   ),
   (
     'a crayon',
+    'long',
     '9 centimetres',
     ['9 centimetres', '9 metres', '90 centimetres', '1 centimetre'],
   ),
   (
     'a swimming pool',
+    'long',
     '25 metres',
     ['25 metres', '25 centimetres', '2 metres', '250 metres'],
   ),
   (
     'a picture book',
+    'tall',
     '25 centimetres',
     ['25 centimetres', '25 metres', '2 centimetres', '2 metres'],
   ),
   (
     'a car',
+    'long',
     '4 metres',
     ['4 metres', '4 centimetres', '40 metres', '40 centimetres'],
   ),
   (
     'a new pencil',
+    'long',
     '18 centimetres',
     ['18 centimetres', '2 centimetres', '2 metres', '18 metres'],
   ),
   (
     'a doorway',
+    'tall',
     '2 metres',
     ['2 metres', '2 centimetres', '20 metres', '50 centimetres'],
   ),
   (
     'a paper clip',
+    'long',
     '3 centimetres',
     ['3 centimetres', '3 metres', '30 centimetres', '1 metre'],
   ),
   (
     'a school bus',
+    'long',
     '12 metres',
     ['12 metres', '12 centimetres', '1 metre', '120 metres'],
   ),
   (
     'a sheet of notebook paper',
+    'long',
     '30 centimetres',
     ['30 centimetres', '30 metres', '3 centimetres', '3 metres'],
   ),
   (
     'a marker',
+    'long',
     '13 centimetres',
     ['13 centimetres', '13 metres', '130 centimetres', '1 centimetre'],
   ),
@@ -213,15 +227,15 @@ const List<(String, String, List<String>)> _estimateScenarios = [
 
 GeneratedQuestion estimateLength(Random rand) {
   final s = _estimateScenarios[rand.nextInt(_estimateScenarios.length)];
-  final answer = s.$2;
+  final (object, dimension, answer, pool) = s;
   return GeneratedQuestion(
     conceptId: 'estimate_length',
-    prompt: 'About how long is ${s.$1}?',
+    prompt: 'About how $dimension is $object?',
     correctAnswer: answer,
-    distractors: stringDistractorsFromPool(answer, s.$3, rand),
+    distractors: stringDistractorsFromPool(answer, pool, rand),
     answerFormat: AnswerFormat.string,
     // "Typically, a paper clip…", not the old "A typical a paper clip…"
     // (the object strings carry their own article).
-    explanation: ['Typically, ${s.$1} is about $answer.'],
+    explanation: ['Typically, $object is about $answer $dimension.'],
   );
 }

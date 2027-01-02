@@ -93,5 +93,17 @@ void main() {
         );
       }
     });
+
+    test('asks how tall, not how long, a doorway is', () {
+      final doorways = [
+        for (var i = 0; i < _iterations; i++)
+          _gen(registry, 'estimate_length', i),
+      ].where((q) => q.prompt.contains('doorway'));
+      expect(doorways, isNotEmpty);
+      for (final q in doorways) {
+        expect(q.prompt, 'About how tall is a doorway?');
+        expect(q.explanation, ['Typically, a doorway is about 2 metres tall.']);
+      }
+    });
   });
 }
