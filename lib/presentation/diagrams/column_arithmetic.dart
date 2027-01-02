@@ -551,6 +551,23 @@ class ColumnArithmetic extends StatelessWidget {
           ],
           if (spec.entryCells.any((c) => c.row == ColumnRow.work))
             boxesRow(ColumnRow.work),
+          if (spec.notes.isNotEmpty) const SizedBox(height: 10),
+          for (var i = 0; i < spec.notes.length; i += 2)
+            SizedBox(
+              width: leftWidth + columns * cellWidth,
+              child: Row(
+                children: [
+                  for (final note in spec.notes.skip(i).take(2))
+                    Expanded(
+                      child: Text(
+                        note,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                ],
+              ),
+            ),
         ],
       ),
     );

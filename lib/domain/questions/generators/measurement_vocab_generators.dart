@@ -102,12 +102,13 @@ List<WalkthroughStep> _attributeSteps(
 const List<(String, String, String, String, int, int)> _pairScenarios = [
   // (subject1, subject2, unit noun, comparison word, value lo, value hi)
   // Value ranges are per-scenario so the stated measurements stay
-  // realistic — an apple at "4 grams" undermined the comparison.
+  // realistic — an apple at "4 grams" undermined the comparison — and
+  // within 20, the numbers this kindergarten concept compares.
   ('the pencil', 'the crayon', 'cm', 'longer', 2, 20),
   ('the rope', 'the string', 'metres', 'longer', 2, 20),
-  ('the cat', 'the dog', 'kilograms', 'heavier', 3, 25),
-  ('the apple', 'the orange', 'grams', 'heavier', 100, 300),
-  ('the red ribbon', 'the blue ribbon', 'cm', 'longer', 10, 60),
+  ('the cat', 'the dog', 'kilograms', 'heavier', 3, 20),
+  ('the grape', 'the cherry', 'grams', 'heavier', 4, 12),
+  ('the red ribbon', 'the blue ribbon', 'cm', 'longer', 5, 20),
 ];
 
 GeneratedQuestion compareTwoObjects(Random rand) {

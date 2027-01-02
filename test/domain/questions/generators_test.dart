@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:math_city/domain/questions/column_steps.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/fraction.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
@@ -168,6 +169,39 @@ void main() {
         expect(a, greaterThanOrEqualTo(b));
         expect(a - b, int.parse(q.correctAnswer));
       }
+    });
+
+    test('multidigit ±: the ones column alone never picks the answer', () {
+      for (final id in [
+        'add_multidigit_standard_alg',
+        'sub_multidigit_standard_alg',
+      ]) {
+        for (var i = 0; i < _iterations; i++) {
+          final q = _gen(registry, id, i);
+          _expectThreeDistinctDistractors(q);
+          final ones = int.parse(q.correctAnswer) % 10;
+          expect(
+            q.distractors.where((d) => int.parse(d) % 10 == ones).length,
+            greaterThanOrEqualTo(2),
+            reason: '$id: ${q.correctAnswer} vs ${q.distractors}',
+          );
+        }
+      }
+    });
+
+    test('sub steps: regrouping is a step of its own while there is room', () {
+      final steps = columnSubtractionSteps([452, 236])!;
+      expect(steps.map((s) => s.answer), ['4', '6', '1', '2']);
+      // Through a zero: 50 tens become 49.
+      expect(
+        columnSubtractionSteps([502, 236])!.map((s) => s.answer),
+        ['49', '6', '6', '2'],
+      );
+      // Five columns and four regroupings: one apart, the rest in one go.
+      expect(
+        columnSubtractionSteps([91111, 12222])!.map((s) => s.answer),
+        ['0', '9', '08', '08', '88', '7'],
+      );
     });
   });
 

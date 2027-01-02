@@ -302,8 +302,10 @@ List<WalkthroughStep> _primeOrCompositeSteps(
   while (p * p <= n && n % p != 0) {
     p++;
   }
-  WalkthroughStep name(String prompt, List<WorkLine> lines) => WalkthroughStep(
-    prompt: prompt,
+  WalkthroughStep name(List<WorkLine> lines) => WalkthroughStep(
+    prompt:
+        'Prime: only 1\u00A0×\u00A0itself. Composite: more ways. '
+        'Which is\u00A0$n?',
     answer: correct,
     // The question's choices with "of them" added: four short words would
     // be set two to a row, where "composite" does not fit on a phone.
@@ -330,7 +332,7 @@ List<WalkthroughStep> _primeOrCompositeSteps(
           ],
         ),
       ),
-      name('A prime is only 1 × itself. Is $n prime or composite?', [
+      name([
         WorkLine('1 × $n = $n'),
         WorkLine('$p × $q = $n', mark: DiagramMark.worked),
       ]),
@@ -371,7 +373,7 @@ List<WalkthroughStep> _primeOrCompositeSteps(
         ],
       ),
     ),
-    name('Only 1 × $n makes $n. Is $n prime or composite?', [
+    name([
       WorkLine('1 × $n = $n', mark: DiagramMark.worked),
     ]),
   ];
@@ -556,7 +558,7 @@ GeneratedQuestion orderOfOperationsWithExp(Random rand) {
     WalkthroughStep(
       prompt: 'Which part do you work out first?',
       answer: '$b²',
-      distractors: ['$a $op $b', 'Left to right'],
+      distractors: ['$a $op $b'],
       answerFormat: AnswerFormat.string,
       entry: StepEntry.choices,
       diagram: WorkBoardSpec(
@@ -564,7 +566,7 @@ GeneratedQuestion orderOfOperationsWithExp(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'What is $b²?',
+      prompt: 'Exponents come before ×, ÷, + and −. What is $b²?',
       answer: '$bSquared',
       distractors: stepDistractors([
         b * 2,
@@ -680,19 +682,21 @@ GeneratedQuestion cbrtPerfectCubes(Random rand) {
 }
 
 /// Walk-through of a square or cube root: the root written as a product
-/// with the same number in every blank. A root past a landmark the kid
-/// knows (5 × 5, 10 × 10, 5 × 5 × 5) is first placed above or below it.
+/// with the same number in every blank. A square root past a landmark the
+/// kid knows (5 × 5, 10 × 10) is first placed above it; a cube root always
+/// starts by trying a number near it, since few kids know the cubes.
 List<WalkthroughStep> _rootSteps(int root, {required bool cube}) {
   final times = cube ? 3 : 2;
   int power(int n) => cube ? n * n * n : n * n;
   String product(String n) => [for (var i = 0; i < times; i++) n].join(' × ');
   final target = power(root);
-  final question = WorkLine(
-    cube ? 'cube root of $target = ?' : '√$target = ?',
-  );
-  // The landmark just below the root, when the root is beyond the facts a
-  // kid knows cold.
+  final question = WorkLine('${cube ? '∛' : '√'}$target = ?');
+  // The number to try first: below the root, or above it for some cubes so
+  // that "bigger" is not always right. Null for the squares a kid knows
+  // cold.
   final landmark = switch (root) {
+    2 || 4 when cube => root + 1,
+    <= 5 when cube => root - 1,
     > 10 => 10,
     > 5 && < 10 => 5,
     _ => null,
@@ -700,6 +704,9 @@ List<WalkthroughStep> _rootSteps(int root, {required bool cube}) {
   final landmarkLine = landmark == null
       ? null
       : WorkLine('${product('$landmark')} = ${power(landmark)}');
+  final (side, otherSide) = landmark != null && landmark > root
+      ? ('Smaller', 'Bigger')
+      : ('Bigger', 'Smaller');
   final blanks = cube ? 'all three blanks' : 'both blanks';
   return [
     if (landmark != null)
@@ -707,8 +714,8 @@ List<WalkthroughStep> _rootSteps(int root, {required bool cube}) {
         prompt:
             'Look at ${product('$landmark')}. '
             'Is the missing number bigger or smaller?',
-        answer: 'Bigger than $landmark',
-        distractors: ['Smaller than $landmark', 'Exactly $landmark'],
+        answer: '$side than $landmark',
+        distractors: ['$otherSide than $landmark', 'Exactly $landmark'],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: WorkBoardSpec(
@@ -722,7 +729,7 @@ List<WalkthroughStep> _rootSteps(int root, {required bool cube}) {
     WalkthroughStep(
       prompt: landmark == null
           ? 'The same number goes in $blanks. Which number?'
-          : 'It is bigger than $landmark. '
+          : 'It is ${side.toLowerCase()} than $landmark. '
                 'Which number goes in $blanks?',
       answer: '$root',
       distractors: stepDistractors([

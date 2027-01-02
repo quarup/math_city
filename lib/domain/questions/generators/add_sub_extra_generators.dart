@@ -178,6 +178,9 @@ List<WalkthroughStep> _evenOddSteps(int n) {
   final isEven = n.isEven;
   final last = n % 10;
   final twoDigit = n >= 10;
+  final rule =
+      'All in pairs is even, one left over is odd. '
+      'So\u00A0what is\u00A0$n?';
   WalkthroughStep verdict(String prompt, {DiagramSpec? diagram}) =>
       WalkthroughStep(
         prompt: prompt,
@@ -204,7 +207,7 @@ List<WalkthroughStep> _evenOddSteps(int n) {
     return [
       lastDigit,
       verdict(
-        'It ends in 0: full tens, all in pairs. Is $n even or odd?',
+        'Full tens are all in pairs. $rule',
         diagram: WorkBoardSpec(
           lines: [
             WorkLine('$n'),
@@ -220,27 +223,27 @@ List<WalkthroughStep> _evenOddSteps(int n) {
     WalkthroughStep(
       prompt: last == 1
           ? 'Here is 1 counter. Is it left without a partner?'
-          : '${twoDigit ? 'Here are' : '$n is'} $last counters in pairs. '
+          : 'Here are $last counters in pairs. '
                 'Is one left without a partner?',
       answer: isEven ? 'No' : 'Yes',
       distractors: [if (isEven) 'Yes' else 'No'],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: AreaGridSpec.count(cols: 2, count: last, askingObjects: last),
+      diagram: AreaGridSpec.count(
+        cols: 2,
+        count: last,
+        askingObjects: last,
+        separateRows: true,
+      ),
     ),
     verdict(
-      twoDigit
-          ? (isEven
-                ? '$last is all pairs, none left over. Is $n even or odd?'
-                : '$last has one left over. Is $n even or odd?')
-          : (isEven
-                ? 'All are in pairs. Is $n even or odd?'
-                : 'One is left over. Is $n even or odd?'),
+      rule,
       diagram: AreaGridSpec.count(
         cols: 2,
         count: last,
         countedObjects: paired,
         askingObjects: last - paired,
+        separateRows: true,
       ),
     ),
   ];

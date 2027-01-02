@@ -701,14 +701,16 @@ GeneratedQuestion compare3digit(Random rand) {
 /// the highest place where they differ ("3 hundreds is less than
 /// 5 hundreds, so 378 < 550").
 String _comparePlaceValueHint(int lo, int hi) {
+  String counted(int count, String name) =>
+      count == 1 ? '1 $name' : '$count ${name}s';
   if (lo ~/ 100 != hi ~/ 100) {
-    return 'Compare hundreds: ${lo ~/ 100} hundreds is less than '
-        '${hi ~/ 100} hundreds, so $lo < $hi.';
+    return 'Compare hundreds: ${counted(lo ~/ 100, 'hundred')} is less than '
+        '${counted(hi ~/ 100, 'hundred')}, so $lo < $hi.';
   }
   if ((lo ~/ 10) % 10 != (hi ~/ 10) % 10) {
     return 'Hundreds match, so compare tens: '
-        '${(lo ~/ 10) % 10} tens is less than ${(hi ~/ 10) % 10} tens, '
-        'so $lo < $hi.';
+        '${counted((lo ~/ 10) % 10, 'ten')} is less than '
+        '${counted((hi ~/ 10) % 10, 'ten')}, so $lo < $hi.';
   }
   return 'Hundreds and tens match, so compare ones: '
       '${lo % 10} < ${hi % 10}, so $lo < $hi.';

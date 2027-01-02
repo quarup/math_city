@@ -20,9 +20,7 @@ GeneratedQuestion teenNumbersAsTenPlus(Random rand) {
   final total = 10 + ones;
   return GeneratedQuestion(
     conceptId: 'teen_numbers_as_ten_plus',
-    prompt:
-        'This picture shows $total as 1 ten and some ones. How many ones '
-        'are there?',
+    prompt: '$total is 1 ten and some ones. How many ones?',
     diagram: BaseTenBlocksSpec(tens: 1, ones: ones),
     correctAnswer: '$ones',
     // Common kid mistake: count the rod as one of the ones (ones + 1)

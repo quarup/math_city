@@ -1051,9 +1051,7 @@ GeneratedQuestion approximateIrrational(Random rand) {
       distractors: [
         '${lo - 1} and $lo',
         '$hi and ${hi + 1}',
-        // The squares, not their roots. Worded out so the choices stack:
-        // two by two is too narrow for '4 and 5' beside its speaker.
-        'between $below and $above',
+        '$below and $above', // the squares, not their roots
       ],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,

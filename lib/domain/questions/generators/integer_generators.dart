@@ -347,7 +347,8 @@ List<WalkthroughStep> _integersTimesSteps(String op, int a, int b, int result) {
       [problem, const WorkLine('signs: ?', mark: asking)],
     ),
     _pickStep(
-      'With $signs signs, is the answer positive or negative?',
+      'Same signs: positive answer. Different signs: negative. '
+          'Which is this?',
       '$sign answer',
       [if (sign == 'negative') 'positive answer' else 'negative answer'],
       [
@@ -647,7 +648,6 @@ List<WalkthroughStep> _oppositeSteps(int value) {
       ),
     ];
   }
-  final otherSide = value < 0 ? 'right' : 'left';
   final walked = NumberLineSpan(
     from: 0,
     to: value,
@@ -668,7 +668,9 @@ List<WalkthroughStep> _oppositeSteps(int value) {
       practices: 'absolute_value',
     ),
     WalkthroughStep(
-      prompt: 'Go $size steps $otherSide of 0. Which number is there?',
+      prompt:
+          'The opposite is just as far on the other side of 0. '
+          'Which number is it?',
       answer: _signedNoParens(-value),
       distractors: _signedStepDistractors(-value, [
         value,

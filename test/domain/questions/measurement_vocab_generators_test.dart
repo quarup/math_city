@@ -50,6 +50,9 @@ void main() {
           final bars = (spec! as LengthBarsSpec).bars;
           expect(bars, hasLength(2));
           expect(bars[0].length != bars[1].length, isTrue);
+          for (final bar in bars) {
+            expect(bar.length, lessThanOrEqualTo(20), reason: 'grade K');
+          }
           final larger = bars[0].length > bars[1].length ? bars[0] : bars[1];
           expect(q.correctAnswer, larger.label);
         } else {
@@ -65,6 +68,8 @@ void main() {
           final a = int.parse(m!.group(1)!);
           final b = int.parse(m.group(2)!);
           expect(a != b, isTrue);
+          expect(a, lessThanOrEqualTo(20), reason: 'grade K');
+          expect(b, lessThanOrEqualTo(20), reason: 'grade K');
         }
         _expectThreeDistinctDistractors(q);
       }

@@ -202,7 +202,7 @@ class _NumberLinePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
     final hopLabels = <Rect>[];
-    for (final hop in spec.hops) {
+    for (final (i, hop) in spec.hops.indexed) {
       final fromX = xFor(hop.from);
       final toX = xFor(hop.to);
       final cx = (fromX + toX) / 2;
@@ -240,6 +240,13 @@ class _NumberLinePainter extends CustomPainter {
         // runs the way the hop goes, clear of the hop before it; and it
         // moves up past any hop label already there.
         final narrow = stepColor != null && radius * 2 < tp.width - 2;
+        // The next hop's arch starts right beside the label of a small one:
+        // once that small hop is made, its label makes way.
+        if (radius * 2 < tp.width + 8 &&
+            hop.mark == DiagramMark.worked &&
+            i < spec.hops.length - 1) {
+          continue;
+        }
         final forward = toX >= fromX;
         final left = !narrow
             ? cx - tp.width / 2

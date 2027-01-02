@@ -32,8 +32,9 @@ class BaseTenBlocks extends StatelessWidget {
         int count,
         DiagramMark mark,
         String? label,
-        Widget Function(Color edge, Color fill) block,
-      ) {
+        Widget Function(Color edge, Color fill) block, {
+        int crossed = 0,
+      }) {
         final groupEdge = markStroke(mark) ?? edge;
         final groupFill = switch (mark) {
           DiagramMark.none => fill,
@@ -48,7 +49,14 @@ class BaseTenBlocks extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (var i = 0; i < count; i++) block(groupEdge, groupFill),
+                for (var i = 0; i < count; i++)
+                  if (i < count - crossed)
+                    block(groupEdge, groupFill)
+                  else
+                    CustomPaint(
+                      foregroundPainter: _CrossPainter(edge),
+                      child: Opacity(opacity: 0.35, child: block(edge, fill)),
+                    ),
               ],
             ),
             const SizedBox(height: 4),
@@ -93,6 +101,7 @@ class BaseTenBlocks extends StatelessWidget {
                 fill: f,
                 strokeWidth: spec.tensMark == DiagramMark.none ? 1 : thick,
               ),
+              crossed: spec.tensCrossed,
             ),
           if (spec.ones > 0)
             group(
@@ -125,6 +134,31 @@ class BaseTenBlocks extends StatelessWidget {
       children: children,
     );
   }
+}
+
+/// An X over a block that was taken away.
+class _CrossPainter extends CustomPainter {
+  const _CrossPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    // Square arms at the middle: corner to corner of a tall thin rod reads
+    // as one line.
+    final arm = size.shortestSide;
+    final c = size.center(Offset.zero);
+    canvas
+      ..drawLine(c + Offset(-arm, -arm), c + Offset(arm, arm), paint)
+      ..drawLine(c + Offset(-arm, arm), c + Offset(arm, -arm), paint);
+  }
+
+  @override
+  bool shouldRepaint(_CrossPainter old) => old.color != color;
 }
 
 class _Flat extends StatelessWidget {

@@ -108,14 +108,16 @@ String _countOf(int count, int place) {
 /// One step per column, right to left. A column whose top digit is too
 /// small regroups first: the kid writes what is left of the column it
 /// takes from above that column (through any zeros on the way: 50 tens
-/// become 49), then the digit under this one. The regrouped values stay
-/// above the top number, as in a notebook.
+/// become 49), then the digit under this one: two steps while there are
+/// steps to spare, one after that. The regrouped values stay above the top
+/// number, as in a notebook.
 List<WalkthroughStep>? columnSubtractionSteps(List<int> operands) {
   if (operands.length != 2) return null;
   final [a, b] = operands;
   if (b > a) return null;
   final places = _digitCount(a);
   if (places > kMaxWalkthroughSteps) return null;
+  var spare = kMaxWalkthroughSteps - places;
 
   final steps = <WalkthroughStep>[];
   // What each column of the top number holds right now.
@@ -157,11 +159,41 @@ List<WalkthroughStep>? columnSubtractionSteps(List<int> operands) {
         cells.add(ColumnCell(ColumnRow.carry, k));
         answer.write(top[k]);
       }
+      final regroup =
+          '$had is less than $bottom. Take 1 from the '
+          '${_countOf(lender, p + 1)}.';
+      if (spare > 0) {
+        spare--;
+        steps.add(
+          WalkthroughStep(
+            prompt: '$regroup How many are left?',
+            answer: answer.toString(),
+            entry: StepEntry.inPlace,
+            diagram: ColumnArithmeticSpec(
+              operands: operands,
+              op: ColumnArithmeticOp.sub,
+              result: null,
+              highlightPlace: p + 1,
+              // The two digits that do not subtract.
+              askingDigits: [ColumnDigit(0, p), ColumnDigit(1, p)],
+              workedResult: Map.of(worked),
+              entryCells: List.of(cells),
+              regrouped: Map.of(regrouped),
+            ),
+          ),
+        );
+        cells.clear();
+        answer.clear();
+        buf.write(
+          'Now there are ${top[p]} $name. '
+          'What is ${top[p]}\u00A0−\u00A0$bottom?',
+        );
+      } else {
+        buf.write(
+          '$regroup Write what is left, then ${top[p]}\u00A0−\u00A0$bottom.',
+        );
+      }
       regrouped[p] = top[p];
-      buf.write(
-        '$had is less than $bottom. Take 1 from the '
-        '${_countOf(lender, p + 1)} to make ${top[p]}, then subtract.',
-      );
     } else if (p >= _digitCount(b)) {
       // Whatever is on top comes straight down.
     } else if (regrouped.containsKey(p)) {
@@ -170,8 +202,6 @@ List<WalkthroughStep>? columnSubtractionSteps(List<int> operands) {
     final digit = top[p] - bottom;
     cells.add(ColumnCell(ColumnRow.result, p));
     answer.write(digit);
-    if (cells.length == 2) buf.write(' Write both digits.');
-    if (cells.length > 2) buf.write(' Write all ${cells.length} digits.');
     steps.add(
       WalkthroughStep(
         prompt: buf.toString(),
@@ -441,6 +471,7 @@ List<WalkthroughStep>? columnDivisionSteps(int dividend, int divisor) {
     List<ColumnWorkLine> more = const [],
     List<ColumnCell> cells = const [],
     List<ColumnDigit> asking = const [],
+    List<String> notes = const [],
   }) => ColumnArithmeticSpec(
     operands: [dividend, divisor],
     op: ColumnArithmeticOp.div,
@@ -449,7 +480,15 @@ List<WalkthroughStep>? columnDivisionSteps(int dividend, int divisor) {
     entryCells: cells,
     askingDigits: asking,
     workLines: [...lines, ...more],
+    notes: notes,
   );
+
+  // Past the times tables, half of ten and ten of them to estimate from.
+  final multiples = [
+    if (divisor > 12)
+      for (final k in const [5, 10])
+        '$k\u00A0×\u00A0$divisor\u00A0=\u00A0${k * divisor}',
+  ];
 
   for (final (i, r) in rounds.indexed) {
     final isLast = i == rounds.length - 1;
@@ -470,6 +509,7 @@ List<WalkthroughStep>? columnDivisionSteps(int dividend, int divisor) {
         answer: answer,
         entry: StepEntry.inPlace,
         diagram: picture(
+          notes: r.value < divisor ? const [] : multiples,
           more: [
             if (i > 0)
               ColumnWorkLine(

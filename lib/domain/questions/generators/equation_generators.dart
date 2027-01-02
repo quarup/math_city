@@ -130,7 +130,7 @@ GeneratedQuestion orderOfOperationsNoExp(Random rand) {
       diagram: WorkBoardSpec(lines: [problem]),
     ),
     WalkthroughStep(
-      prompt: 'Do that part. What do you get?',
+      prompt: '× and ÷ come before + and −. What is this part?',
       answer: '$first',
       distractors: _eqStepWrong(first, [
         b + c,

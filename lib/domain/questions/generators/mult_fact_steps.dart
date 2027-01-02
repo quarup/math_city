@@ -33,7 +33,14 @@ List<WalkthroughStep> multFactSteps(int a, int b) {
   final m = k == a ? b : a;
   final correct = a * b;
   final fact = '$a\u00A0×\u00A0$b';
-  final opening = '$fact is $k rows of $m.';
+  // The groups are counted by the first number (3 × 4 is 3 rows of 4), as
+  // the kid learned them. When the easy number comes second, say first that
+  // the fact can be turned round.
+  final turned = a != k;
+  final sameAs = '$fact is the same as $k\u00A0×\u00A0$m';
+  final opening = turned
+      ? '$sameAs: $k\u00A0rows of\u00A0$m.'
+      : '$fact is $k rows of $m.';
 
   // The fact's own array: k rows of m.
   AreaGridSpec rowsOfM(List<AreaGridRegion> regions) => AreaGridSpec(
@@ -52,7 +59,9 @@ List<WalkthroughStep> multFactSteps(int a, int b) {
 
   // "Start with `rows` rows": a smaller fact of the same table.
   WalkthroughStep startWith(int rows) => WalkthroughStep(
-    prompt: '$opening Start with $rows rows: what is $rows\u00A0×\u00A0$m?',
+    prompt: turned
+        ? '$opening How many in $rows\u00A0rows?'
+        : '$opening Start with $rows rows: what is $rows\u00A0×\u00A0$m?',
     answer: '${rows * m}',
     distractors: stepDistractors([
       rows + m, // added
@@ -86,7 +95,11 @@ List<WalkthroughStep> multFactSteps(int a, int b) {
     case 10:
       return [
         WalkthroughStep(
-          prompt: '$fact is $m tens. What number is $m tens?',
+          // m tens is m × 10, so here it is 10 × m that is turned round.
+          prompt: a == 10 && m != 10
+              ? '$fact is the same as $m\u00A0×\u00A010: $m\u00A0tens. '
+                    'What number is that?'
+              : '$fact is $m tens. What number is $m tens?',
           answer: '$correct',
           distractors: stepDistractors([
             10 + m, // added
@@ -120,7 +133,9 @@ List<WalkthroughStep> multFactSteps(int a, int b) {
     case 9:
       return [
         WalkthroughStep(
-          prompt: 'Start with 10 groups of $m. How many is that?',
+          prompt: turned
+              ? '$sameAs. Start with 10 groups of $m. How many is that?'
+              : 'Start with 10 groups of $m. How many is that?',
           answer: '${10 * m}',
           distractors: stepDistractors([
             10 + m, // added
@@ -157,7 +172,11 @@ List<WalkthroughStep> multFactSteps(int a, int b) {
     case 5:
       return [
         WalkthroughStep(
-          prompt: '$fact is $m jumps of 5. Count by fives: where do you land?',
+          // m jumps of 5 is m × 5, so here it is 5 × m that is turned round.
+          prompt: a == 5 && m != 5
+              ? '$fact is the same as $m\u00A0×\u00A05: $m\u00A0jumps of 5. '
+                    'Where do you land?'
+              : '$fact is $m jumps of 5. Count by fives: where do you land?',
           answer: '$correct',
           distractors: stepDistractors([
             correct + 5, // one jump too many

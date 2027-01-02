@@ -65,6 +65,7 @@ class AreaGrid extends StatelessWidget {
         borderColor: borderColor,
         counted: spec.countedObjects,
         asking: spec.askingObjects,
+        ringRows: spec.separateRows,
       );
     }
 
@@ -335,6 +336,7 @@ class _CountGrid extends StatelessWidget {
     required this.borderColor,
     this.counted = 0,
     this.asking = 0,
+    this.ringRows = false,
   });
 
   final int count;
@@ -348,6 +350,10 @@ class _CountGrid extends StatelessWidget {
   final int counted;
   final int asking;
 
+  /// Ring each full row and leave a gap between rows, so that each reads as
+  /// one group. A short last row gets no ring.
+  final bool ringRows;
+
   @override
   Widget build(BuildContext context) {
     final rows = (count + cols - 1) ~/ cols;
@@ -360,7 +366,7 @@ class _CountGrid extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: List.generate(rows, (r) {
           final inThisRow = (count - r * cols).clamp(0, cols);
-          return Row(
+          final row = Row(
             mainAxisSize: MainAxisSize.min,
             children: List.generate(
               inThisRow,
@@ -403,6 +409,19 @@ class _CountGrid extends StatelessWidget {
                 );
               },
             ),
+          );
+          if (!ringRows) return row;
+          return Container(
+            margin: EdgeInsets.only(top: r == 0 ? 0 : 6),
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(cellSize),
+              border: Border.all(
+                color: inThisRow == cols ? borderColor : Colors.transparent,
+                width: 2,
+              ),
+            ),
+            child: row,
           );
         }),
       ),

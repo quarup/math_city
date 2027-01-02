@@ -602,7 +602,7 @@ List<WalkthroughStep> _tenMoreLessSteps(int n, int correct) {
   return [
     WalkthroughStep(
       prompt: isMore
-          ? 'Add one ten rod to $n. How many ten rods now?'
+          ? 'Here is $n with one more ten rod. How many ten rods now?'
           : 'Take one ten rod from $n. How many ten rods are left?',
       answer: '$tens',
       distractors: stepDistractors([
@@ -618,7 +618,9 @@ List<WalkthroughStep> _tenMoreLessSteps(int n, int correct) {
               ],
             )
           : BaseTenBlocksSpec(
-              tens: tens,
+              // Ten less: the rod taken away is still there, crossed out.
+              tens: isMore ? tens : tens + 1,
+              tensCrossed: isMore ? 0 : 1,
               ones: ones,
               tensMark: DiagramMark.asking,
               tensLabel: '?',
@@ -627,7 +629,8 @@ List<WalkthroughStep> _tenMoreLessSteps(int n, int correct) {
     WalkthroughStep(
       prompt: noRods
           ? 'The ones do not change. What number is that?'
-          : '$tens tens, and the ones are still $ones. '
+          : '$tens ${tens == 1 ? 'ten' : 'tens'}, '
+                'and the ones are still\u00A0$ones. '
                 'What number is that?',
       answer: '$correct',
       distractors: stepDistractors([

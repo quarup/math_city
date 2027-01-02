@@ -346,9 +346,7 @@ GeneratedQuestion scientificNotationOps(Random rand) {
       practices: 'mult_facts_within_100',
     ),
     WalkthroughStep(
-      prompt:
-          '10${sup(p)} is $p tens multiplied. 10${sup(q)} is $q more. '
-          'How many tens in all?',
+      prompt: 'Count the 10s. How many are multiplied in all?',
       answer: '$productExp',
       distractors: stepDistractors([
         p * q,
@@ -360,10 +358,9 @@ GeneratedQuestion scientificNotationOps(Random rand) {
         lines: [
           problem,
           front,
-          WorkLine(
-            '10${sup(p)} × 10${sup(q)}: ? tens',
-            mark: DiagramMark.asking,
-          ),
+          WorkLine('10${sup(p)} = ${List.filled(p, '10').join(' × ')}'),
+          WorkLine('10${sup(q)} = ${List.filled(q, '10').join(' × ')}'),
+          const WorkLine('10s in all: ?', mark: DiagramMark.asking),
         ],
       ),
     ),

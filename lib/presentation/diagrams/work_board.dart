@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
+import 'package:math_city/presentation/widgets/math_text.dart';
 
 /// Renders a [WorkBoardSpec]: the story (if any) in a quiet card, then the
 /// lines of working, each on its own row. Orange is the line being asked
@@ -96,10 +97,9 @@ class WorkBoard extends StatelessWidget {
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text(
+        child: _lineText(
           line.text,
-          maxLines: 1,
-          style: theme.textTheme.headlineSmall?.copyWith(
+          theme.textTheme.headlineSmall?.copyWith(
             fontWeight: FontWeight.w700,
             color: markInk(line.mark) ?? theme.colorScheme.onSurface,
           ),
@@ -107,6 +107,13 @@ class WorkBoard extends StatelessWidget {
       ),
     );
   }
+
+  /// A line with a root in it is drawn with the bar over the number, as in
+  /// the question.
+  Widget _lineText(String text, TextStyle? style) =>
+      text.contains('√') || text.contains('∛')
+      ? MathText(text, style: style)
+      : Text(text, maxLines: 1, style: style);
 
   /// The story cut at its highlighted pieces.
   List<TextSpan> _storySpans(String story) {

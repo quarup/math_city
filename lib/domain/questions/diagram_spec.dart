@@ -213,11 +213,11 @@ class AreaGridSpec extends DiagramSpec {
     required int count,
     this.countedObjects = 0,
     this.askingObjects = 0,
+    this.separateRows = false,
   }) : shadedCount = count,
        rows = (count + cols - 1) ~/ cols,
        shadedRows = 0,
        shadedCols = 0,
-       separateRows = false,
        rowsMark = DiagramMark.none,
        colsMark = DiagramMark.none,
        regions = const [],
@@ -240,7 +240,9 @@ class AreaGridSpec extends DiagramSpec {
   /// Draw a visible gap between rows so each row reads as its own
   /// group. Used by the equal-groups / sharing concepts, where a fused
   /// rows×cols block read equally as "rows groups of cols" or "cols
-  /// groups of rows" and ambiguously hinted at a wrong choice.
+  /// groups of rows" and ambiguously hinted at a wrong choice. In the
+  /// counting layout each full row is also ringed (the pairs of `even_odd`),
+  /// and a short last row is not.
   final bool separateRows;
 
   /// Non-null only for [AreaGridSpec.count] — the exact number of objects
@@ -1755,9 +1757,14 @@ class BaseTenBlocksSpec extends DiagramSpec {
     this.hundredsLabel,
     this.tensLabel,
     this.onesLabel,
+    this.tensCrossed = 0,
   }) : assert(hundreds >= 0, 'hundreds must be >= 0'),
        assert(tens >= 0, 'tens must be >= 0'),
-       assert(ones >= 0, 'ones must be >= 0');
+       assert(ones >= 0, 'ones must be >= 0'),
+       assert(
+         tensCrossed >= 0 && tensCrossed <= tens,
+         'tensCrossed must be in 0..tens',
+       );
 
   final int hundreds;
   final int tens;
@@ -1774,6 +1781,10 @@ class BaseTenBlocksSpec extends DiagramSpec {
   final String? hundredsLabel;
   final String? tensLabel;
   final String? onesLabel;
+
+  /// Walk-through only: how many of the [tens] rods, the last ones, are
+  /// taken away: drawn faded and crossed out.
+  final int tensCrossed;
 }
 
 /// A schematic 2D or 3D figure used by shape-recognition, polygon-
@@ -1939,6 +1950,7 @@ class ColumnArithmeticSpec extends DiagramSpec {
     this.regrouped = const {},
     this.askingDigits = const [],
     this.workLines = const [],
+    this.notes = const [],
   }) : assert(operands.length >= 2, 'need at least 2 operands'),
        assert(
          result == null || result >= 0,
@@ -1991,6 +2003,10 @@ class ColumnArithmeticSpec extends DiagramSpec {
   /// division, the rows under the dividend (what is subtracted, what is
   /// left with the next digit brought down).
   final List<ColumnWorkLine> workLines;
+
+  /// Walk-through, division: facts to lean on (`5 × 68 = 340`), written
+  /// small under the house, two to a row.
+  final List<String> notes;
 }
 
 /// One digit of an operand of a [ColumnArithmeticSpec]: which operand

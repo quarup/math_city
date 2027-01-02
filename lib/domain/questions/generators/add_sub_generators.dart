@@ -942,7 +942,12 @@ GeneratedQuestion addMultidigit(Random rand) {
       conceptId: 'add_multidigit_standard_alg',
       prompt: '$a + $b = ?',
       correctAnswer: correct.toString(),
-      distractors: integerDistractors(correct, rand),
+      distractors: _columnDistractors(
+        correct,
+        _lostCarries(a, b),
+        digits,
+        rand,
+      ),
       explanation: ['$a + $b = $correct'],
     ),
   );
@@ -961,10 +966,71 @@ GeneratedQuestion subMultidigit(Random rand) {
       conceptId: 'sub_multidigit_standard_alg',
       prompt: '$a $_minus $b = ?',
       correctAnswer: correct.toString(),
-      distractors: integerDistractors(correct, rand),
+      distractors: _columnDistractors(
+        correct,
+        _lostBorrows(a, b),
+        digits,
+        rand,
+      ),
       explanation: ['$a $_minus $b = $correct'],
     ),
   );
+}
+
+/// Wrong totals for a + b in columns: one carry forgotten, then all.
+List<int> _lostCarries(int a, int b) {
+  final out = <int>[];
+  var noCarry = 0;
+  var carry = 0;
+  final top = '${max(a, b)}'.length - 1;
+  for (var p = 0; p <= top; p++) {
+    final pow = _powerOf10(p);
+    final sum = (a ~/ pow) % 10 + (b ~/ pow) % 10;
+    noCarry += (p == top ? sum : sum % 10) * pow;
+    carry = (sum + carry) ~/ 10;
+    if (p < top && carry > 0) out.add(a + b - pow * 10);
+  }
+  return [...out, noCarry];
+}
+
+/// Wrong answers for a − b in columns: one regrouping forgotten in the
+/// column it took from, then the smaller digit always taken from the larger.
+List<int> _lostBorrows(int a, int b) {
+  final out = <int>[];
+  var flipped = 0;
+  var borrow = 0;
+  for (var p = 0; p < '$a'.length; p++) {
+    final pow = _powerOf10(p);
+    final da = (a ~/ pow) % 10;
+    final db = (b ~/ pow) % 10;
+    flipped += (da - db).abs() * pow;
+    borrow = da - borrow < db ? 1 : 0;
+    if (borrow > 0) out.add(a - b + pow * 10);
+  }
+  return [...out, flipped];
+}
+
+/// Three wrong choices for a sum in columns: up to two of the [slips], then
+/// one wrong digit past the ones column, so that working out the ones alone
+/// never picks the answer.
+List<String> _columnDistractors(
+  int correct,
+  List<int> slips,
+  int digits,
+  Random rand,
+) {
+  final picked = {...slips}..remove(correct);
+  final out = (picked.toList()..shuffle(rand)).take(2).toList();
+  final near = [
+    for (var p = 1; p < digits; p++) ...[
+      correct + _powerOf10(p),
+      correct - _powerOf10(p),
+    ],
+  ]..shuffle(rand);
+  for (final v in [...near, correct + 1, correct + 2]) {
+    if (out.length < 3 && v >= 0 && !out.contains(v)) out.add(v);
+  }
+  return [for (final v in out..shuffle(rand)) '$v'];
 }
 
 int _powerOf10(int n) {

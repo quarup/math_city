@@ -1123,6 +1123,77 @@ List<String> _decimalDistractors(
   return out.take(3).toList();
 }
 
+/// The last steps of a circle's walk-through: 3.14 × [n], one digit of
+/// 3.14 at a time, so that no step needs paper, then the parts together.
+/// Times 1, 10 or 100 is a single step. [slips] are the wrong answers of
+/// the question itself.
+List<WalkthroughStep> _timesPiSteps(
+  int n,
+  Decimal correct,
+  List<Decimal> slips,
+) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('3.14 × $n');
+  WalkthroughStep last(String prompt, List<WorkLine> lines) => WalkthroughStep(
+    prompt: prompt,
+    answer: correct.toCanonical(),
+    distractors: _decimalDistractors(correct, slips),
+    answerFormat: AnswerFormat.decimal,
+    diagram: WorkBoardSpec(lines: lines),
+  );
+  if (n == 1 || n == 10 || n == 100) {
+    return [
+      last('Now times π, which is about 3.14. What do you get?', [
+        WorkLine('3.14 × $n = ?', mark: asking),
+      ]),
+    ];
+  }
+
+  // 3.14 is 3, 0.1 and 0.04; times a one-digit number, 0.14 in one go.
+  final parts = [
+    Decimal(3, 0),
+    if (n < 10) Decimal(14, 2) else ...[Decimal(1, 1), Decimal(4, 2)],
+  ];
+  final done = <WorkLine>[];
+  final products = <String>[];
+  final steps = <WalkthroughStep>[];
+  for (final (i, part) in parts.indexed) {
+    final product = part * Decimal(n, 0);
+    steps.add(
+      WalkthroughStep(
+        prompt: i == 0
+            ? 'π is about 3.14. Times it in parts: first the 3.'
+            : 'Now times the $part. What is that?',
+        answer: product.toCanonical(),
+        distractors: _decimalDistractors(product, [
+          // The point one place out, either way.
+          Decimal(product.scaled, product.scale + 1),
+          Decimal(product.scaled * 10, product.scale),
+          part + Decimal(n, 0), // added
+        ]),
+        answerFormat: AnswerFormat.decimal,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            ...done,
+            WorkLine('$part × $n = ?', mark: asking),
+          ],
+        ),
+      ),
+    );
+    done.add(WorkLine('$part × $n = $product', mark: worked));
+    products.add('$product');
+  }
+  return [
+    ...steps,
+    last('Put the parts together. What is the answer?', [
+      ...done,
+      WorkLine('${products.join(' + ')} = ?', mark: asking),
+    ]),
+  ];
+}
+
 // ─────────────────────────────────────────────────────────────────────────
 // circle_circumference (Grade 7)
 // ─────────────────────────────────────────────────────────────────────────
@@ -1179,17 +1250,7 @@ GeneratedQuestion circleCircumference(Random rand) {
         ],
         diagram: CircleSpec(radius: r, diameterMark: DiagramMark.asking),
       ),
-      WalkthroughStep(
-        prompt: 'Now times π. What is 3.14 × ${2 * r}?',
-        answer: correct.toCanonical(),
-        distractors: _decimalDistractors(correct, candidates),
-        answerFormat: AnswerFormat.decimal,
-        diagram: CircleSpec(
-          radius: r,
-          diameterMark: DiagramMark.worked,
-          rimMark: DiagramMark.asking,
-        ),
-      ),
+      ..._timesPiSteps(2 * r, correct, candidates),
     ],
   );
 }
@@ -1237,7 +1298,7 @@ GeneratedQuestion areaCircle(Random rand) {
         diagram: CircleSpec(radius: r, insideMark: DiagramMark.asking),
       ),
       WalkthroughStep(
-        prompt: 'Start with r × r. What is $r × $r?',
+        prompt: 'Start with r × r. What is $r\u00A0×\u00A0$r?',
         answer: '${r * r}',
         // Slips: doubled instead of squaring, squared the line across.
         distractors: [
@@ -1246,18 +1307,7 @@ GeneratedQuestion areaCircle(Random rand) {
         ],
         diagram: CircleSpec(radius: r, radiusMark: DiagramMark.asking),
       ),
-      WalkthroughStep(
-        prompt: 'Now times π. What is 3.14 × ${r * r}?',
-        answer: correct.toCanonical(),
-        distractors: _decimalDistractors(correct, candidates),
-        answerFormat: AnswerFormat.decimal,
-        diagram: CircleSpec(
-          radius: r,
-          radiusMark: DiagramMark.worked,
-          insideMark: DiagramMark.asking,
-          workedNote: 'r × r = ${r * r}',
-        ),
-      ),
+      ..._timesPiSteps(r * r, correct, candidates),
     ],
   );
 }
