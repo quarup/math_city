@@ -1796,6 +1796,8 @@ class ShapeSpec extends DiagramSpec {
     this.folds = const [],
     this.outlineMark = DiagramMark.none,
     this.faceMark = DiagramMark.none,
+    this.pieceMark = DiagramMark.none,
+    this.sliceMark = DiagramMark.none,
     this.cornerUp = false,
   });
 
@@ -1850,6 +1852,14 @@ class ShapeSpec extends DiagramSpec {
   /// The flat faces of a solid in the mark's color: the front face of a
   /// cube, both ends of a cylinder, the base of a cone.
   final DiagramMark faceMark;
+
+  /// One of the two pieces of a shape drawn with [showHalvingCut], washed
+  /// and outlined in the mark's color, cut included.
+  final DiagramMark pieceMark;
+
+  /// The flat cut made by slicing a solid straight across its middle, in
+  /// the mark's color.
+  final DiagramMark sliceMark;
 
   /// If true, a square or an octagon stands on a corner, as the Polygon
   /// widget draws every regular polygon (see [PolygonSpec]). Its corners

@@ -858,7 +858,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
           children: [
             Expanded(child: promptPane),
             const SizedBox(height: 16),
-            if (_showsChoices && _stepChoicesFitGrid(box.maxWidth))
+            if (_showsChoices && _step != null && _choicesFitGrid(box.maxWidth))
               // Short step answers go two by two, leaving the height to
               // the diagram the step is about.
               _choiceGrid(question)
@@ -887,11 +887,11 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
     ),
   );
 
-  /// A step whose choices all fit half the [width] on one line (numbers,
-  /// coordinates, short words) shows them in the 2 × 2 grid. Measured, not
-  /// counted in letters: "trapezoid" needs far more room than "(−3, −12)".
-  bool _stepChoicesFitGrid(double width) {
-    if (_step == null) return false;
+  /// Whether the choices on screen all fit half the [width] on one line
+  /// (numbers, coordinates, short words), and so can go in the 2 × 2 grid.
+  /// Measured, not counted in letters: "trapezoid" needs far more room than
+  /// "(−3, −12)".
+  bool _choicesFitGrid(double width) {
     // Half the row, less the button's padding and the speaker beside it.
     final room = (width - 12) / 2 - 42 - (_choicesHaveWords ? 48 : 0);
     final style = Theme.of(context).textTheme.headlineSmall;
@@ -1189,7 +1189,12 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
                 children: [
                   Expanded(child: cardThenPaper),
                   const SizedBox(height: 12),
-                  if (_useNumberPad) _answerButton() else _choiceGrid(question),
+                  if (_useNumberPad)
+                    _answerButton()
+                  else if (_choicesFitGrid(constraints.maxWidth - 40))
+                    _choiceGrid(question)
+                  else
+                    _choiceRows(),
                 ],
               ),
             ),
@@ -1252,9 +1257,21 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
     );
   }
 
+  /// The choices under the paper when one is too long for the grid
+  /// ("Infinitely many"): one per row, in rows lower than the plain list's.
+  Widget _choiceRows() => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < _choices.length; i++)
+        Padding(
+          padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+          child: SizedBox(height: 46, child: _choiceButton(i, expand: true)),
+        ),
+    ],
+  );
+
   /// Four choices in two rows of two: half the height of the stack, which
-  /// is what buys the paper its room. The longest choice among the padded
-  /// concepts is twelve characters, which fits a half-width button.
+  /// is what buys the paper its room.
   Widget _choiceGrid(GeneratedQuestion question) {
     Widget choice(int i) => Expanded(child: _choiceButton(i, expand: true));
     // A step may offer two or three choices ("17 + 2" or "17 − 2").
@@ -1755,7 +1772,7 @@ class _PromptCard extends StatelessWidget {
     final theme = Theme.of(context);
     // Long word problems step down a text size so four-line prompts fit
     // above the keypad instead of scrolling out of view mid-word.
-    final style = step || prompt.length > (compact ? 90 : 120)
+    final style = step || prompt.length > (compact ? 76 : 120)
         ? theme.textTheme.titleLarge
         : theme.textTheme.headlineMedium;
     final radius = BorderRadius.circular(12);

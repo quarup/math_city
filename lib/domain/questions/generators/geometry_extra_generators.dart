@@ -69,10 +69,15 @@ GeneratedQuestion composeShapes(Random rand) {
     steps: [
       WalkthroughStep(
         prompt:
-            'How many sides does one piece have? '
+            'How many sides does the orange piece have? '
             'Count the dashed cut too.',
         answer: '$partSides',
         entry: StepEntry.keypad,
+        diagram: ShapeSpec(
+          kind: c.$1,
+          showHalvingCut: true,
+          pieceMark: DiagramMark.asking,
+        ),
       ),
       WalkthroughStep(
         prompt: '$partLook What shape is it?',
@@ -80,6 +85,11 @@ GeneratedQuestion composeShapes(Random rand) {
         distractors: questionDistractors,
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
+        diagram: ShapeSpec(
+          kind: c.$1,
+          showHalvingCut: true,
+          pieceMark: DiagramMark.asking,
+        ),
       ),
     ],
     answerFormat: AnswerFormat.string,
@@ -123,6 +133,7 @@ GeneratedQuestion crossSection3d(Random rand) {
   );
   // Walk-through: picture the cut from above and look at its edge.
   final round = sliceName == 'circle';
+  final cut = ShapeSpec(kind: c.$1, sliceMark: DiagramMark.asking);
   return GeneratedQuestion(
     conceptId: 'cross_section_3d',
     prompt:
@@ -133,22 +144,24 @@ GeneratedQuestion crossSection3d(Random rand) {
     distractors: questionDistractors,
     steps: [
       if (round)
-        const WalkthroughStep(
+        WalkthroughStep(
           prompt:
               'You cut it straight across. '
               'From above, what is the edge of the cut like?',
           answer: 'Round all the way',
-          distractors: ['Straight, with corners', 'Round, with a point'],
+          distractors: const ['Straight, with corners', 'Round, with a point'],
           entry: StepEntry.choices,
           answerFormat: AnswerFormat.string,
+          diagram: cut,
         )
       else
-        const WalkthroughStep(
+        WalkthroughStep(
           prompt:
               'You cut it straight across. '
               'From above, how many sides does the cut have?',
           answer: '4',
           entry: StepEntry.keypad,
+          diagram: cut,
         ),
       WalkthroughStep(
         prompt: round
@@ -158,6 +171,7 @@ GeneratedQuestion crossSection3d(Random rand) {
         distractors: questionDistractors,
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
+        diagram: cut,
       ),
     ],
     answerFormat: AnswerFormat.string,

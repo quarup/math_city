@@ -27,7 +27,9 @@ class Shape extends StatelessWidget {
         spec.cornerMarks.isNotEmpty ||
         spec.folds.isNotEmpty ||
         spec.outlineMark != DiagramMark.none ||
-        spec.faceMark != DiagramMark.none;
+        spec.faceMark != DiagramMark.none ||
+        spec.pieceMark != DiagramMark.none ||
+        spec.sliceMark != DiagramMark.none;
     final size = this.size * (marked ? _markedScale : 1);
     return SizedBox(
       width: size,
@@ -250,6 +252,7 @@ class _ShapePainter extends CustomPainter {
       if (fold.showFolded) _drawFoldedHalf(c, pts, fold);
     }
     c.drawPath(p, stroke);
+    _drawPieceMark(c, pts);
     if (spec.showRightAngleMark && spec.kind == ShapeKind.triangleRight) {
       const m = 14.0;
       final s = Path()
@@ -278,6 +281,48 @@ class _ShapePainter extends CustomPainter {
       }
     }
     _drawMarks(c, pts);
+  }
+
+  /// One piece of a shape cut in two (see [ShapeSpec.pieceMark]).
+  void _drawPieceMark(Canvas c, List<Offset> pts) {
+    final color = markStroke(spec.pieceMark);
+    if (color == null) return;
+    final piece = switch (spec.kind) {
+      ShapeKind.square || ShapeKind.rhombus => [pts[0], pts[1], pts[3]],
+      ShapeKind.rectangle => [
+        pts[0],
+        (pts[0] + pts[1]) / 2,
+        (pts[3] + pts[2]) / 2,
+        pts[3],
+      ],
+      ShapeKind.hexagon => pts.sublist(0, 4),
+      // No other shape is ever cut.
+      _ => null,
+    };
+    if (piece == null) return;
+    final path = Path()..addPolygon(piece, true);
+    c.drawPath(path, _wash(spec.pieceMark));
+    // The cut stays dashed: only the piece's own edges are solid.
+    for (var i = 0; i < piece.length; i++) {
+      final a = piece[i];
+      final b = piece[(i + 1) % piece.length];
+      final isCut = spec.kind == ShapeKind.rectangle
+          ? i == 1
+          : spec.kind == ShapeKind.hexagon
+          ? i == 3
+          : i == 1;
+      if (!isCut) c.drawLine(a, b, _markPaint(color));
+    }
+  }
+
+  /// The flat cut of a solid sliced across its middle
+  /// (see [ShapeSpec.sliceMark]): an ellipse, or the cube's slanted square.
+  void _drawSlice(Canvas c, Path cut) {
+    final color = markStroke(spec.sliceMark);
+    if (color == null) return;
+    c
+      ..drawPath(cut, _wash(spec.sliceMark))
+      ..drawPath(cut, _markPaint(color));
   }
 
   /// A dashed line from [a] to [b]: where the shape is cut in two, or a
@@ -530,13 +575,23 @@ class _ShapePainter extends CustomPainter {
         ..drawPath(front, _faceFill)
         ..drawPath(front, _markPaint(color));
     }
+    final half = Offset(0, s / 2);
+    _drawSlice(
+      c,
+      Path()..addPolygon([
+        tl + half,
+        tr + half,
+        trBack + half,
+        tlBack + half,
+      ], true),
+    );
   }
 
   /// The wash over a marked flat face.
-  Paint get _faceFill => Paint()
-    ..color = spec.faceMark == DiagramMark.asking
-        ? kStepAskingSoft
-        : kStepWorkedSoft;
+  Paint get _faceFill => _wash(spec.faceMark);
+
+  Paint _wash(DiagramMark mark) => Paint()
+    ..color = mark == DiagramMark.asking ? kStepAskingSoft : kStepWorkedSoft;
 
   void _drawSphere(Canvas c, Rect box, Paint fill, Paint stroke) {
     final r = box.shortestSide / 2;
@@ -550,6 +605,7 @@ class _ShapePainter extends CustomPainter {
       height: r * 0.6,
     );
     c.drawArc(ellipse, 0, 2 * math.pi, false, stroke);
+    _drawSlice(c, Path()..addOval(ellipse));
     final color = markStroke(spec.outlineMark);
     if (color != null) c.drawCircle(box.center, r, _markPaint(color));
   }
@@ -604,6 +660,12 @@ class _ShapePainter extends CustomPainter {
         ..drawOval(botEllipse, _faceFill)
         ..drawOval(botEllipse, _markPaint(color));
     }
+    _drawSlice(
+      c,
+      Path()..addOval(
+        Rect.fromCenter(center: box.center, width: w, height: ellipseH),
+      ),
+    );
   }
 
   void _drawCone(Canvas c, Rect box, Paint fill, Paint stroke) {
@@ -642,6 +704,17 @@ class _ShapePainter extends CustomPainter {
         ..drawOval(baseEllipse, _faceFill)
         ..drawOval(baseEllipse, _markPaint(color));
     }
+    // Halfway up, where the cone is half as wide.
+    _drawSlice(
+      c,
+      Path()..addOval(
+        Rect.fromCenter(
+          center: box.center,
+          width: w / 2,
+          height: ellipseH / 2,
+        ),
+      ),
+    );
   }
 
   // ── helpers ────────────────────────────────────────────────────────────

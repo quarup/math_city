@@ -65,7 +65,7 @@ GeneratedQuestion identifyLinearVsNonlinear(Random rand) {
   final distractors = [if (isLinear) 'Nonlinear' else 'Linear'];
 
   final tableStr = [
-    for (var i = 0; i < 4; i++) '(${xs[i]}, ${ys[i]})',
+    for (var i = 0; i < 4; i++) _coord(xs[i], ys[i]),
   ].join('; ');
 
   // Walk-through: x goes up by 1 each time, so look at how y changes. Two
@@ -140,6 +140,10 @@ GeneratedQuestion identifyLinearVsNonlinear(Random rand) {
     ),
   ];
 
+  final deltas = [
+    for (var i = 1; i < 4; i++) _signed(ys[i] - ys[i - 1]),
+  ].join(', ');
+
   return GeneratedQuestion(
     conceptId: 'identify_linear_vs_nonlinear',
     // "These (x, y) pairs" — the prompt used to say "Table:" and then
@@ -151,11 +155,11 @@ GeneratedQuestion identifyLinearVsNonlinear(Random rand) {
     distractors: distractors,
     explanation: isLinear
         ? [
-            'Δy between rows is constant (${ys[1] - ys[0]} each step).',
+            'Δy is constant (${_signed(ys[1] - ys[0])} each step).',
             'A constant rate of change means the relationship is linear.',
           ]
         : [
-            'Δy varies: ${ys[1] - ys[0]}, ${ys[2] - ys[1]}, ${ys[3] - ys[2]}.',
+            'Δy varies: $deltas.',
             'A changing rate of change means the relationship is nonlinear.',
           ],
     answerFormat: AnswerFormat.string,

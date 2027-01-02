@@ -49,9 +49,9 @@ void main() {
           expect(pairs, hasLength(4));
           final ys = <int>[];
           for (final p in pairs) {
-            final coord = RegExp(r'^\((-?\d+), (-?\d+)\)$').firstMatch(p);
+            final coord = RegExp(r'^\((−?\d+), (−?\d+)\)$').firstMatch(p);
             expect(coord, isNotNull);
-            ys.add(int.parse(coord!.group(2)!));
+            ys.add(int.parse(coord!.group(2)!.replaceFirst('−', '-')));
           }
           // Constant Δy iff "Linear".
           final deltas = [
