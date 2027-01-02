@@ -98,6 +98,13 @@ class QuestionSource {
     'kth_value_in_list',
   };
 
+  /// An answer the number pad can take: digits and the pad's own signs, at
+  /// most the eight characters its field holds (commas are left out when
+  /// typing). The bundled data also has
+  /// clock times with AM or PM and nine-digit roundings, which a kid in a
+  /// typing block could never enter.
+  static final _typeable = RegExp(r'^[\d−/.:R ]{1,8}$');
+
   /// A bundled item as the question the app shows, walk-through included.
   static GeneratedQuestion fromDataset(DatasetQuestion q) {
     final generated = GeneratedQuestion(
@@ -109,7 +116,9 @@ class QuestionSource {
           ? ['The correct answer is ${q.correctAnswer}.']
           : q.explanation,
       answerFormat: q.answerFormat,
-      multipleChoiceOnly: _multipleChoiceOnlyConcepts.contains(q.conceptId),
+      multipleChoiceOnly:
+          _multipleChoiceOnlyConcepts.contains(q.conceptId) ||
+          !_typeable.hasMatch(q.correctAnswer.replaceAll(',', '')),
       steps: datasetFactSteps(q) ?? datasetStorySteps(q),
     );
     // Dataset items are plain text; their generator siblings lay the same

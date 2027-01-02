@@ -19,6 +19,20 @@ void main() {
     expect(bad, isEmpty, reason: bad.take(20).join('\n'));
   });
 
+  test('an answer the number pad cannot take is offered as choices', () {
+    for (final item in [
+      ...bundled['elapsed_time']!, // "2:23 PM"
+      ...bundled['round_multidigit_any_place']!.where(
+        (q) => q.correctAnswer.replaceAll(',', '').length > 8,
+      ),
+    ]) {
+      final q = QuestionSource.fromDataset(item);
+      expect(q.multipleChoiceOnly, isTrue, reason: item.correctAnswer);
+    }
+    final sum = QuestionSource.fromDataset(bundled['add_within_100']!.first);
+    expect(sum.multipleChoiceOnly, isFalse);
+  });
+
   test('bundled questions have a walk-through', () {
     for (final MapEntry(key: id, value: pool) in bundled.entries) {
       final n = pool
