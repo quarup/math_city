@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:math_city/domain/questions/answer_check.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/domain/questions/fraction.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/generator_registry.dart';
 import 'package:math_city/domain/questions/walkthrough.dart';
@@ -258,6 +259,39 @@ void main() {
       );
       expect(s.accepts('1.50'), isTrue);
       expect(s.accepts('2'), isFalse);
+    });
+
+    test('a step that asks for lowest terms takes nothing else', () {
+      for (final id in const [
+        'add_fractions_unlike_denom',
+        'sub_fractions_unlike_denom',
+        'mult_fraction_by_whole',
+        'experimental_probability',
+        'theoretical_vs_experimental',
+      ]) {
+        var seen = 0;
+        for (var seed = 0; seed < _seeds; seed++) {
+          final steps = registry.generate(id, random: Random(seed)).steps!;
+          final last = steps.last;
+          if (last.answerShape != AnswerShape.exactString) {
+            // Nothing to simplify: no step says so either.
+            expect(last.prompt, isNot(contains('lowest')));
+            expect(last.prompt, isNot(contains('Divide')));
+            continue;
+          }
+          seen++;
+          final f = Fraction.tryParse(last.answer)!;
+          expect(f.numerator.gcd(f.denominator), 1);
+          for (final k in const [2, 3]) {
+            expect(
+              last.accepts('${f.numerator * k}/${f.denominator * k}'),
+              isFalse,
+              reason: '$id: ${last.prompt}',
+            );
+          }
+        }
+        expect(seen, greaterThan(0), reason: id);
+      }
     });
   });
 

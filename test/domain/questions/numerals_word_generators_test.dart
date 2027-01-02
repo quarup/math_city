@@ -151,6 +151,23 @@ void main() {
       }
     });
 
+    test('sign mistakes are always among the choices', () {
+      int n(String s) => int.parse(s.replaceAll('−', '-'));
+      final re = RegExp(
+        r'is (?:at )?(−?\d+)(?:°C| m).*(rises by|falls by|dives)',
+      );
+      for (var i = 0; i < _iterations; i++) {
+        final q = _gen(registry, 'rationals_four_op_word', i);
+        final start = n(re.firstMatch(q.prompt)!.group(1)!);
+        final correct = n(q.correctAnswer);
+        final choices = q.allChoices.map(n).toList();
+        expect(choices, contains(-correct), reason: q.prompt);
+        // Went the wrong way from the start.
+        expect(choices, contains(2 * start - correct), reason: q.prompt);
+        expect(choices.any((c) => c < 0), isTrue, reason: q.prompt);
+      }
+    });
+
     test('answer parses as int (possibly negative)', () {
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'rationals_four_op_word', i);

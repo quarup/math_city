@@ -93,6 +93,30 @@ void main() {
     });
   });
 
+  group('sign mistakes', () {
+    for (final (id, op) in [
+      ('integers_add', '+'),
+      ('integers_subtract', '−'),
+    ]) {
+      test('$id always offers them', () {
+        final re = RegExp(r'^(\S+) \S (\S+) = \?$');
+        for (var i = 0; i < _iterations; i++) {
+          final q = _gen(registry, id, i);
+          final m = re.firstMatch(q.prompt)!;
+          final a = _parseOperand(m.group(1)!);
+          final b = _parseOperand(m.group(2)!);
+          final choices = q.allChoices.map(_parseSigned).toList();
+          final correct = _parseSigned(q.correctAnswer);
+          expect(choices, contains(-correct), reason: q.prompt);
+          // The sum worked with the second sign turned around.
+          expect(choices, contains(op == '+' ? a - b : a + b));
+          // What puts the − key on the number pad.
+          expect(choices.any((c) => c < 0), isTrue, reason: q.prompt);
+        }
+      });
+    }
+  });
+
   group('integers_multiply_divide', () {
     test('mult: a × b correct; both ≠ 0,±1; at least one negative', () {
       final multRe = RegExp(r'^(\S+) × (\S+) = \?$');
