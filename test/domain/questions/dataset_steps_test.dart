@@ -33,13 +33,22 @@ void main() {
     expect(sum.multipleChoiceOnly, isFalse);
   });
 
-  test('bundled questions have a walk-through', () {
+  test('bundled questions have a walk-through, but for some stories', () {
+    // The least each of these may have; every other concept has them all.
+    // The stories without steps are too long, or their worked lines don't
+    // turn into questions; the sorts have orders too long for a phone.
+    const atLeast = {
+      'add_sub_2step_word_problems': 141,
+      'mult_compare_word': 128,
+      'mult_div_word_2step': 72,
+      'fraction_word_problems': 51,
+      'sort_rationals': 150,
+    };
     for (final MapEntry(key: id, value: pool) in bundled.entries) {
       final n = pool
           .where((item) => QuestionSource.fromDataset(item).steps != null)
           .length;
-      // Run with `--reporter expanded` to see the share per concept.
-      print('$id: $n of ${pool.length}');
+      expect(n, greaterThanOrEqualTo(atLeast[id] ?? pool.length), reason: id);
     }
   });
 }
