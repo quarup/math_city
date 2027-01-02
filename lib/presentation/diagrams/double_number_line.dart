@@ -11,7 +11,7 @@ import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 class DoubleNumberLine extends StatelessWidget {
   const DoubleNumberLine({
     required this.spec,
-    this.height = 150,
+    this.height = 158,
     this.minWidth = 240,
     super.key,
   });
@@ -64,6 +64,10 @@ class _DoubleNumberLinePainter extends CustomPainter {
   final TextStyle labelStyle;
   final TextStyle titleStyle;
 
+  /// From a line to the middle of its name: past the tick numbers, with a
+  /// gap, so the name is not read as part of them.
+  static const double _titleOffset = 38;
+
   @override
   void paint(Canvas canvas, Size size) {
     const padX = 24.0;
@@ -78,8 +82,8 @@ class _DoubleNumberLinePainter extends CustomPainter {
     // A titled line needs room for BOTH its title row and its tick
     // labels — 30px put the title's centre 2px from the canvas edge and
     // clipped it to the bottom halves of its glyphs.
-    final topY = (spec.topLabel != null) ? 46.0 : 24.0;
-    final botY = size.height - ((spec.bottomLabel != null) ? 46.0 : 24.0);
+    final topY = (spec.topLabel != null) ? 50.0 : 24.0;
+    final botY = size.height - ((spec.bottomLabel != null) ? 50.0 : 24.0);
 
     // Axes.
     canvas
@@ -175,7 +179,7 @@ class _DoubleNumberLinePainter extends CustomPainter {
       _drawText(
         canvas,
         spec.topLabel!,
-        Offset(padX, topY - 28),
+        Offset(padX, topY - _titleOffset),
         titleStyle,
         alignLeft: true,
       );
@@ -184,7 +188,7 @@ class _DoubleNumberLinePainter extends CustomPainter {
       _drawText(
         canvas,
         spec.bottomLabel!,
-        Offset(padX, botY + 28),
+        Offset(padX, botY + _titleOffset),
         titleStyle,
         alignLeft: true,
       );

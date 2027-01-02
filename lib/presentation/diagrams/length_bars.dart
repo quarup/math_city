@@ -61,10 +61,15 @@ class LengthBars extends StatelessWidget {
                 children: [
                   SizedBox(
                     width: maxLabelWidth + 8,
-                    child: SpokenLabel(
-                      bar.label,
-                      style: labelStyle,
-                      textAlign: TextAlign.right,
+                    // The gap is on the bar's side: the name is set against
+                    // its right edge.
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: SpokenLabel(
+                        bar.label,
+                        style: labelStyle,
+                        textAlign: TextAlign.right,
+                      ),
                     ),
                   ),
                   Container(
