@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
@@ -30,6 +32,16 @@ class AreaGrid extends StatelessWidget {
     this.cellSize = 30,
     super.key,
   });
+
+  /// The cell for a grid with [room] to fill: bigger than the plain 30 for
+  /// a small grid, leaving space round it for a walk-through's labels.
+  static double cellSizeFor(AreaGridSpec spec, Size? room) {
+    const plain = 30.0;
+    if (room == null || !room.isFinite) return plain;
+    final byWidth = (room.width - 70) / spec.cols;
+    final byHeight = (room.height - 90) / spec.rows;
+    return math.min(byWidth, byHeight).clamp(plain, 52);
+  }
 
   final AreaGridSpec spec;
   final double cellSize;

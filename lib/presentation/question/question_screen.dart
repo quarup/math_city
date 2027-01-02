@@ -1417,6 +1417,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
                     children: [
                       DiagramRenderer(
                         spec: diagram,
+                        room: step == null ? null : constraints.biggest,
                         stepInput: step == null
                             ? null
                             : step.entry == StepEntry.inPlace

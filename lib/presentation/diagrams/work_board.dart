@@ -6,9 +6,19 @@ import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 /// lines of working, each on its own row. Orange is the line being asked
 /// about, green a line already worked out, as everywhere in a walk-through.
 class WorkBoard extends StatelessWidget {
-  const WorkBoard({required this.spec, super.key});
+  const WorkBoard({required this.spec, this.maxHeight, super.key});
 
   final WorkBoardSpec spec;
+
+  /// The height to fit the board in, if known: the story is set as large
+  /// as it allows.
+  final double? maxHeight;
+
+  /// Story text sizes, best first.
+  static const _storySizes = [22.0, 20.0, 18.0, 16.0];
+
+  /// Height of one line of working, its margin included.
+  static const _lineHeight = 44.0;
 
   /// Width the board is laid out to when its parent gives it no bound.
   static const double _naturalWidth = 340;
@@ -40,7 +50,7 @@ class WorkBoard extends StatelessWidget {
                   ),
                   child: Text.rich(
                     TextSpan(children: _storySpans(story)),
-                    style: theme.textTheme.bodyLarge?.copyWith(height: 1.3),
+                    style: _storyStyle(context, story, width),
                   ),
                 ),
               if (story != null && spec.lines.isNotEmpty)
@@ -51,6 +61,27 @@ class WorkBoard extends StatelessWidget {
         );
       },
     );
+  }
+
+  /// The largest story text that leaves room for the lines of working.
+  TextStyle? _storyStyle(BuildContext context, String story, double width) {
+    final base = Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.3);
+    final height = maxHeight;
+    if (height == null) return base;
+    final room = height - spec.lines.length * _lineHeight - 24;
+    for (final size in _storySizes) {
+      final style = base?.copyWith(fontSize: size);
+      final text = TextPainter(
+        // Measured with the highlights, which are bold and so wider.
+        text: TextSpan(style: style, children: _storySpans(story)),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout(maxWidth: width - 24);
+      final fits = text.height <= room;
+      text.dispose();
+      if (fits) return style;
+    }
+    return base;
   }
 
   Widget _line(ThemeData theme, WorkLine line) {

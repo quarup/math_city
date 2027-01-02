@@ -52,7 +52,12 @@ bool hasSpokenLabels(DiagramSpec spec) => switch (spec) {
 /// Flutter widget. Used by the question screen so generators in
 /// `lib/domain/questions/` never import Flutter.
 class DiagramRenderer extends StatelessWidget {
-  const DiagramRenderer({required this.spec, this.stepInput, super.key});
+  const DiagramRenderer({
+    required this.spec,
+    this.stepInput,
+    this.room,
+    super.key,
+  });
 
   final DiagramSpec spec;
 
@@ -60,12 +65,19 @@ class DiagramRenderer extends StatelessWidget {
   /// entry boxes, and the wrong answers given. Most diagrams ignore it.
   final DiagramStepInput? stepInput;
 
+  /// The space the diagram may fill. The pictures that can use more of it
+  /// grow into it; without it every picture has its plain size.
+  final Size? room;
+
   @override
   Widget build(BuildContext context) => switch (spec) {
     final FractionBarSpec s => FractionBar(spec: s),
     final NumberLineSpec s => NumberLine(spec: s),
     final ClockSpec s => Clock(spec: s),
-    final AreaGridSpec s => AreaGrid(spec: s),
+    final AreaGridSpec s => AreaGrid(
+      spec: s,
+      cellSize: AreaGrid.cellSizeFor(s, room),
+    ),
     final PercentGridSpec s => PercentGrid(spec: s),
     final CoordinatePlaneSpec s => CoordinatePlane(spec: s),
     final BarChartSpec s => BarChart(spec: s),
@@ -88,7 +100,7 @@ class DiagramRenderer extends StatelessWidget {
     ),
     final BaseTenBlocksSpec s => BaseTenBlocks(spec: s),
     final TapeDiagramSpec s => TapeDiagram(spec: s),
-    final WorkBoardSpec s => WorkBoard(spec: s),
+    final WorkBoardSpec s => WorkBoard(spec: s, maxHeight: room?.height),
     final ScaleSceneSpec s => ScaleScene(
       spec: s,
       missed: stepInput?.missed ?? const [],

@@ -203,7 +203,9 @@ GeneratedQuestion addSub2stepWordProblems(Random rand) {
     }
   }
 
+  // Mid-sentence after "Then", so "A friend gives…" starts small.
   String fillAction(WordProblemContext ctx, int b) => ctx.action
+      .replaceFirst(RegExp('^A '), 'a ')
       .replaceAll('{Name}', name)
       .replaceAll('{b}', '$b')
       .replaceAll(
