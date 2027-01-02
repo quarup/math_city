@@ -289,7 +289,7 @@ GeneratedQuestion nestedGrouping(Random rand) {
     restSecond = -value;
     final same = '$restFirst $restOp $restSecond';
     signStep = WalkthroughStep(
-      prompt: 'Which one means the same as $rest?',
+      prompt: 'Which one means the same?',
       answer: same,
       distractors: [
         '$restFirst ${restOp == '+' ? _minus : '+'} $restSecond',
@@ -298,7 +298,13 @@ GeneratedQuestion nestedGrouping(Random rand) {
       ],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: WorkBoardSpec(lines: [problem, insideDone, WorkLine(rest)]),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          insideDone,
+          WorkLine(rest, mark: asking),
+        ],
+      ),
     );
     rest = same;
   }
@@ -316,8 +322,6 @@ GeneratedQuestion nestedGrouping(Random rand) {
     WalkthroughStep(
       prompt: 'Work out the inside of the parentheses.',
       answer: _signed(value),
-      // The pad only has a − key when the question's own choices do.
-      entry: value < 0 ? StepEntry.choices : StepEntry.auto,
       distractors: _eqStepWrong(value, [
         if (value < 0) -value,
         if (inner == '+') left - right else left + right,
@@ -758,7 +762,7 @@ List<WalkthroughStep> _eqDistributeSteps(
       diagram: WorkBoardSpec(lines: [problem]),
     ),
     WalkthroughStep(
-      prompt: 'Start with the x. What is $a times x?',
+      prompt: 'Start with the x. What do you get?',
       answer: '${a}x',
       distractors: ['x + $a', 'x'],
       entry: StepEntry.choices,
@@ -771,7 +775,7 @@ List<WalkthroughStep> _eqDistributeSteps(
       ),
     ),
     WalkthroughStep(
-      prompt: 'Now the other number inside.',
+      prompt: 'Now the number inside. What do you get?',
       answer: '$product',
       // Choices: a question answered with an expression has no pad.
       entry: StepEntry.choices,
@@ -919,11 +923,10 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final problem = WorkLine(prompt2.replaceFirst('Simplify: ', ''));
-  final spread = WorkLine('${a1}x + $b1 $_minus ${a2}x $_minus $b2');
-  final opened = [
-    problem,
-    if (!isPlus) WorkLine(spread.text, mark: worked),
-  ];
+  final spread = '${a1}x + $b1 $_minus ${a2}x $_minus $b2';
+  // Once the minus is spread, that line stands in for the problem: the
+  // board stays at four lines.
+  final opened = [if (isPlus) problem else WorkLine(spread, mark: worked)];
   final xDone = WorkLine('${a1}x $op ${a2}x = ${actualA}x', mark: worked);
   final numbersDone = WorkLine(
     '$b1 $op $b2 = ${_signed(actualB)}',
