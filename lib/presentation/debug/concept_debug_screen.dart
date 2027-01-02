@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +32,11 @@ class _ConceptDebugScreenState extends ConsumerState<ConceptDebugScreen> {
   /// (plan.md Phase 15). Null: the plain answer → result flow.
   DebugTrack? _track;
 
+  /// The concepts that have a walk-through, worked out once by drawing a
+  /// few questions of each (some generators have steps in only some of
+  /// their variants).
+  Set<String>? _withSteps;
+
   final _searchController = TextEditingController();
   String _query = '';
 
@@ -52,12 +58,24 @@ class _ConceptDebugScreenState extends ConsumerState<ConceptDebugScreen> {
     final registry = ref.watch(generatorRegistryProvider);
     final implementedIds = registry.implementedConceptIds.toSet();
     final query = _normalize(_query.trim());
+    // With a walk-through track chosen, list only what can play one.
+    final withSteps = _track == null
+        ? null
+        : _withSteps ??= {
+            for (final id in implementedIds)
+              if ([0, 1, 2].any(
+                (seed) =>
+                    registry.generate(id, random: Random(seed)).steps != null,
+              ))
+                id,
+          };
 
     // Group implemented concepts by category, preserving curriculum.md
     // category order and within-category row order.
     final byCategory = <String, List<Concept>>{};
     for (final c in allConcepts) {
       if (!implementedIds.contains(c.id)) continue;
+      if (withSteps != null && !withSteps.contains(c.id)) continue;
       if (query.isNotEmpty &&
           !_normalize(c.name).contains(query) &&
           !_normalize(c.id).contains(query)) {
@@ -111,13 +129,14 @@ class _ConceptDebugScreenState extends ConsumerState<ConceptDebugScreen> {
                     showSelectedIcon: false,
                     segments: const [
                       ButtonSegment(value: null, label: Text('Red')),
+                      // Straight into the walk-through, no miss needed.
                       ButtonSegment(
                         value: DebugTrack.intro,
-                        label: Text('New'),
+                        label: Text('Walk'),
                       ),
                       ButtonSegment(
                         value: DebugTrack.newInMode,
-                        label: Text('Walk'),
+                        label: Text('Miss'),
                       ),
                       ButtonSegment(
                         value: DebugTrack.steady,

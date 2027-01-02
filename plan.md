@@ -792,7 +792,7 @@ So steps fit well for roughly 215 concepts (the first three families), are unpro
 - **`fraction_a_over_b` asks for the whole fraction**, typed into two boxes; **`add_2digit_carry` is set out in columns**, as its walk-through is. The column helper also gave `add_within_1000`, `add_up_to_4_2digit` and `add_multidigit_standard_alg` walk-throughs.
 - **Slope handles negatives** by asking direction first: "From A to B you go down 4. What is the rise?"
 - **The question bar is one slim row (user, 2027-01-01).** The first simulator pass showed the 64 dp bar with the concept title, plus a banner strip under it, squeezing the diagram. Nobody reads the title. It is gone; the bar is 44 dp everywhere and holds the walk-through banner and its dots (or "2 of 5"). On scratch-pad questions the diagram may now take 70% of the paper instead of 45%; the pen writes over it anyway.
-- **In debug builds** the concept browser has an *On a miss* switch (Red / New / Walk / Retry) to play each rule without building a history.
+- **In debug builds** the concept browser has an *On a miss* switch (Red / Walk / Miss / Retry) to play each rule without building a history. *Walk* opens straight into the walk-through; any setting but *Red* lists only the concepts that have one.
 
 **Tasks:**
 - [x] Agree the rules (above)
