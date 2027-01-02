@@ -600,8 +600,12 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
     setState(() {
       if (key == NumberPadWidget.backKey) {
         if (_typed.isNotEmpty) _typed = _typed.substring(0, _typed.length - 1);
-      } else if (_typed.length < max) {
-        _typed += key;
+      } else {
+        // Cells on a sum take their digits as typed, zeros included.
+        final next = inPlace && step.slot == null
+            ? _typed + key
+            : appendNumberKey(_typed, key);
+        if (next.length <= max) _typed = next;
       }
     });
     // Copying the ghost finishes the step without reaching for Check.
@@ -626,9 +630,10 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
       }
       return;
     }
+    final typed = appendNumberKey(current, key);
     final next = key == NumberPadWidget.backKey
         ? (current.isEmpty ? '' : current.substring(0, current.length - 1))
-        : (current.length < 3 ? current + key : current);
+        : (typed.length <= 3 ? typed : current);
     setState(() => top ? _fracNum = next : _fracDen = next);
   }
 

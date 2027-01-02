@@ -38,11 +38,19 @@ AnswerOutcome checkAnswer(GeneratedQuestion question, String playerAnswer) {
   final input = playerAnswer.trim();
   if (input == question.correctAnswer) return AnswerOutcome.canonical;
 
+  // Extra zeros never change a number, so they are never a wrong answer —
+  // not even where the lesson demands one exact form (`03/05` is `3/5`).
+  if (question.answerFormat != AnswerFormat.string &&
+      withoutExtraZeros(input) == withoutExtraZeros(question.correctAnswer)) {
+    return AnswerOutcome.equivalentNonCanonical;
+  }
+
   // Shape check: reject inputs whose surface form is not allowed for this
   // question, even if their value matches.
   switch (question.answerShape) {
     case AnswerShape.exactString:
-      // Only the exact canonical string matches; we already failed that.
+      // Only the canonical string (give or take extra zeros) matches; we
+      // already failed that.
       return AnswerOutcome.wrong;
     case AnswerShape.any:
       break;
@@ -81,6 +89,17 @@ AnswerOutcome checkAnswer(GeneratedQuestion question, String playerAnswer) {
       return _checkCommaList(input, question.correctAnswer);
   }
 }
+
+/// [s] with the zeros that carry no value removed from every number in it:
+/// `0000035` → `35`, `0.10` → `0.1`, `35.0` → `35`, `03/05` → `3/5`.
+String withoutExtraZeros(String s) => s
+    .replaceAll(_leadingZeros, '')
+    .replaceAllMapped(_trailingZeros, (m) => m[1]!)
+    .replaceAll(_danglingPoint, '');
+
+final _leadingZeros = RegExp(r'(?<![\d.,])0+(?=\d)');
+final _trailingZeros = RegExp(r'(\.\d*?)0+(?!\d)');
+final _danglingPoint = RegExp(r'\.(?!\d)');
 
 /// Compares two comma-list answers entry-wise. Each entry is parsed as a
 /// `Fraction` (which already handles integers and mixed/improper forms);

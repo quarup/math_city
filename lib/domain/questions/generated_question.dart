@@ -48,7 +48,8 @@ enum AnswerShape {
   /// fine.
   any,
 
-  /// Only the exact canonical string matches. Use when the lesson IS
+  /// Only the exact canonical string matches, give or take extra zeros
+  /// (`03/05` for `3/5`). Use when the lesson IS
   /// producing one specific form — `simplify_fraction` (lowest terms),
   /// `equivalent_fractions_compute` (specified denominator),
   /// `equivalent_fractions_visual` (specified multiplier),

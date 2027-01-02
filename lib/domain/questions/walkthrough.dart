@@ -110,7 +110,11 @@ class WalkthroughStep {
 
   /// Whether [input] answers this step.
   bool accepts(String input) => switch (entry) {
-    StepEntry.inPlace => input.trim() == answer,
+    // A box of the two-box fraction is a number (`03` is 3); cells on a sum
+    // take exactly their digits.
+    StepEntry.inPlace =>
+      input.trim() == answer ||
+          (slot != null && withoutExtraZeros(input.trim()) == answer),
     _ => checkAnswer(_asQuestion, input) != AnswerOutcome.wrong,
   };
 }

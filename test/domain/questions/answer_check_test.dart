@@ -69,6 +69,65 @@ void main() {
     });
   });
 
+  group('extra zeros never make an answer wrong', () {
+    void accepts(
+      String correct,
+      String typed, {
+      AnswerFormat fmt = AnswerFormat.integer,
+      AnswerShape shape = AnswerShape.any,
+    }) => expect(
+      checkAnswer(_q(correct, fmt: fmt, shape: shape), typed),
+      AnswerOutcome.equivalentNonCanonical,
+      reason: '"$typed" for "$correct"',
+    );
+
+    test('integers', () {
+      accepts('35', '0000035');
+      accepts('-35', '-0035');
+      accepts('0', '000');
+      accepts('35', '35.0');
+      accepts('100,000', '0100000');
+    });
+
+    test('decimals', () {
+      accepts('0.1', '0.10', fmt: AnswerFormat.decimal);
+      accepts('0.10', '0.1', fmt: AnswerFormat.decimal);
+      accepts('0.1', '.1', fmt: AnswerFormat.decimal);
+      accepts('0.1', '000.100', fmt: AnswerFormat.decimal);
+      accepts('3', '3.00', fmt: AnswerFormat.decimal);
+    });
+
+    test('fractions, even where only one form is right', () {
+      accepts('3/5', '03/05', fmt: AnswerFormat.fraction);
+      accepts(
+        '3/5',
+        '03/05',
+        fmt: AnswerFormat.fraction,
+        shape: AnswerShape.exactString,
+      );
+      accepts('1 1/4', '01 1/4', fmt: AnswerFormat.mixedNumber);
+    });
+
+    test('zeros that do carry value still count', () {
+      for (final (correct, typed) in [
+        ('35', '350'),
+        ('305', '35'),
+        ('0.1', '0.01'),
+        ('1.05', '1.5'),
+        ('3/5', '30/5'),
+      ]) {
+        final fmt = correct.contains('/')
+            ? AnswerFormat.fraction
+            : AnswerFormat.decimal;
+        expect(
+          checkAnswer(_q(correct, fmt: fmt), typed),
+          AnswerOutcome.wrong,
+          reason: '"$typed" for "$correct"',
+        );
+      }
+    });
+  });
+
   group('fraction format', () {
     test('canonical match', () {
       expect(
