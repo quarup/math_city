@@ -1016,6 +1016,12 @@ GeneratedQuestion transformationsDilation(Random rand) {
   );
 }
 
+/// Whether the stretches a0–a1 and b0–b1 share more than a point.
+/// The walk-throughs below use it so that what they mark on one figure
+/// never covers what they mark on the other.
+bool _stretchesOverlap(int a0, int a1, int b0, int b1) =>
+    min(max(a0, a1), max(b0, b1)) > max(min(a0, a1), min(b0, b1));
+
 // ─────────────────────────────────────────────────────────────────────────
 // congruence_via_transformations (Grade 8)
 // ─────────────────────────────────────────────────────────────────────────
@@ -1042,6 +1048,7 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
   }
 
   late List<List<int>> image;
+  var moved = ''; // the rigid move in a kid's word, for the walk-through
   if (isCongruent) {
     // Pick T / R / Rot uniformly.
     final kind = rand.nextInt(3);
@@ -1056,14 +1063,17 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
         image = [
           for (final v in pre) [v[0] + dx, v[1] + dy],
         ];
+        moved = 'slid';
       case 1: // Reflection across x-axis
         image = [
           for (final v in pre) [v[0], -v[1]],
         ];
+        moved = 'flipped';
       default: // Rotation 180°
         image = [
           for (final v in pre) [-v[0], -v[1]],
         ];
+        moved = 'turned';
     }
   } else {
     // Dilation by k ∈ {2, 3}.
@@ -1075,7 +1085,7 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
 
   // Short enough for one line on a small phone: longer choices pushed
   // the plane off it.
-  const correctYes = 'Yes — same size';
+  const correctYes = 'Yes — exact copy';
   const correctNo = 'No — different size';
   final correct = isCongruent ? correctYes : correctNo;
   final distractors = [
@@ -1107,7 +1117,23 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
     for (final ax in const [0, 1]) {
       final along = (pre[s.$2][ax] - pre[s.$1][ax]).abs();
       if (along == 0) continue;
-      final cost = 2 * along + (pre[s.$2][1 - ax] == pre[s.$1][1 - ax] ? 0 : 1);
+      // Where the dashed stretch would be drawn (see `sameTrack` below).
+      final track = pre[s.$1][1 - ax];
+      final imageTrack = image[s.$1][1 - ax] == track
+          ? image[s.$2][1 - ax]
+          : image[s.$1][1 - ax];
+      final covered =
+          imageTrack == track &&
+          _stretchesOverlap(
+            pre[s.$1][ax],
+            pre[s.$2][ax],
+            image[s.$1][ax],
+            image[s.$2][ax],
+          );
+      final cost =
+          2 * along +
+          (pre[s.$2][1 - ax] == pre[s.$1][1 - ax] ? 0 : 1) +
+          (covered ? 1000 : 0);
       if (cost < sideCost) {
         side = s;
         axis = ax;
@@ -1187,7 +1213,7 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
         diagram: plane(alongOf(pre, DiagramMark.asking, '?')),
       ),
       WalkthroughStep(
-        prompt: 'How many squares $way is the matching dashed side?',
+        prompt: 'Now the matching side. How many squares $way?',
         answer: '$imageAlong',
         entry: StepEntry.keypad,
         diagram: plane([
@@ -1197,8 +1223,8 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
       ),
       WalkthroughStep(
         prompt: isCongruent
-            ? 'Both $preAlong: same size. Congruent?'
-            : '$preAlong became $imageAlong. Congruent?',
+            ? 'It only $moved. Congruent?'
+            : 'It grew. Congruent?',
         answer: correct,
         distractors: distractors,
         entry: StepEntry.choices,
@@ -1288,7 +1314,7 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
   final correct = isSimilar ? correctYes : correctNo;
   final distractors = [
     if (isSimilar) correctNo else correctYes,
-    'Only if bigger',
+    'Only if congruent',
     'Cannot tell',
   ];
 
@@ -1305,16 +1331,47 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
   final bound = maxAbs + 1;
 
   // Walk-through: take one slanted side (a triangle always has one) and
-  // compare how far it goes across and up in each figure.
+  // compare how far it goes across and up in each figure. The two legs
+  // under a side meet at one of two corners; take the longest side and the
+  // corners for which the dashed figure's legs don't lie along ABC's.
+  bool legsOverlap(
+    (int, int) s, {
+    required bool swapPre,
+    required bool swapImage,
+  }) {
+    final p = pre[swapPre ? s.$2 : s.$1];
+    final q = pre[swapPre ? s.$1 : s.$2];
+    final u = image[swapImage ? s.$2 : s.$1];
+    final v = image[swapImage ? s.$1 : s.$2];
+    return (p[1] == u[1] && _stretchesOverlap(p[0], q[0], u[0], v[0])) ||
+        (q[0] == v[0] && _stretchesOverlap(p[1], q[1], u[1], v[1]));
+  }
+
   const sides = [(0, 1), (1, 2), (0, 2)];
   var side = sides.first;
+  var swapPre = false;
+  var swapImage = false;
   var sideSize = 0;
+  var sideClear = false;
   for (final s in sides) {
     final dx = (pre[s.$2][0] - pre[s.$1][0]).abs();
     final dy = (pre[s.$2][1] - pre[s.$1][1]).abs();
-    if (dx * dy > sideSize) {
-      side = s;
-      sideSize = dx * dy;
+    final size = dx * dy;
+    if (size == 0) continue;
+    for (final (sp, si) in const [
+      (false, false),
+      (false, true),
+      (true, false),
+      (true, true),
+    ]) {
+      final clear = !legsOverlap(s, swapPre: sp, swapImage: si);
+      if (clear == sideClear ? size > sideSize : clear) {
+        side = s;
+        swapPre = sp;
+        swapImage = si;
+        sideSize = size;
+        sideClear = clear;
+      }
     }
   }
   final preAcross = (pre[side.$2][0] - pre[side.$1][0]).abs();
@@ -1331,16 +1388,8 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
   final timesAcross = preAcross == 0 ? 0 : imageAcross ~/ preAcross;
   final timesUp = preUp == 0 ? 0 : imageUp ~/ preUp;
 
-  // The two legs under a side meet at one of two corners. The dashed
-  // figure takes the other corner when its legs would lie along ABC's (a
-  // stretch one way keeps the other way's rows or columns).
-  final swapImage =
-      (image[side.$1][1] == pre[side.$1][1] ||
-          image[side.$2][0] == pre[side.$2][0]) &&
-      image[side.$2][1] != pre[side.$1][1] &&
-      image[side.$1][0] != pre[side.$2][0];
   (List<int>, List<int>) ends(List<List<int>> figure) =>
-      swapImage && identical(figure, image)
+      (identical(figure, image) ? swapImage : swapPre)
       ? (figure[side.$2], figure[side.$1])
       : (figure[side.$1], figure[side.$2]);
   CoordinatePlaneSegment acrossOf(
@@ -1417,7 +1466,7 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
       WalkthroughStep(
         prompt: 'Are the orange lines as long as the dark lines?',
         answer: 'Yes, $lo and $hi again',
-        distractors: const ['No, it is longer', 'No, it is shorter'],
+        distractors: const ['No, longer', 'No, shorter'],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: plane([

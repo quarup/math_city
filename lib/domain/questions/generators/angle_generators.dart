@@ -122,7 +122,9 @@ GeneratedQuestion rightAcuteObtuseAngle(Random rand) {
         prompt: switch (kind) {
           0 => 'It is smaller than a square corner. What is it called?',
           1 => 'It is exactly a square corner. What is it called?',
-          _ => 'It is bigger than a square corner. What is it called?',
+          _ =>
+            'It is bigger than a square corner, but not a straight line. '
+                'What is it called?',
         },
         answer: correct,
         distractors: questionDistractors,

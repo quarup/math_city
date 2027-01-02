@@ -127,7 +127,7 @@ GeneratedQuestion positionalWords(Random rand) {
     distractors: questionDistractors,
     steps: [
       WalkthroughStep(
-        prompt: 'Find the ${s.subject}. Where is it?',
+        prompt: 'Look at the ${s.reference}. Where is the ${s.subject}?',
         answer: plain(s.relation),
         distractors: [
           for (final r in PositionRelation.values)

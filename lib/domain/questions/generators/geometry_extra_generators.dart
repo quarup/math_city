@@ -112,7 +112,13 @@ GeneratedQuestion crossSection3d(Random rand) {
   final sliceName = c.$2;
   final questionDistractors = stringDistractorsFromPool(
     sliceName,
-    const ['square', 'circle', 'triangle', 'rectangle'],
+    [
+      'square',
+      'circle',
+      'triangle',
+      // A square is a rectangle too, so it can't be a wrong answer.
+      if (sliceName == 'square') 'hexagon' else 'rectangle',
+    ],
     rand,
   );
   // Walk-through: picture the cut from above and look at its edge.
@@ -128,22 +134,26 @@ GeneratedQuestion crossSection3d(Random rand) {
     steps: [
       if (round)
         const WalkthroughStep(
-          prompt: 'From above, what is the edge of the cut like?',
+          prompt:
+              'You cut it straight across. '
+              'From above, what is the edge of the cut like?',
           answer: 'Round all the way',
-          distractors: ['Straight sides with corners', 'Round with one point'],
+          distractors: ['Straight, with corners', 'Round, with a point'],
           entry: StepEntry.choices,
           answerFormat: AnswerFormat.string,
         )
       else
         const WalkthroughStep(
-          prompt: 'From above, how many straight sides does the cut have?',
+          prompt:
+              'You cut it straight across. '
+              'From above, how many sides does the cut have?',
           answer: '4',
           entry: StepEntry.keypad,
         ),
       WalkthroughStep(
         prompt: round
-            ? 'Flat, with a round edge all the way. What 2D shape is it?'
-            : '4 straight sides, all the same length. What 2D shape is it?',
+            ? 'The cut is round all the way. What 2D shape is it?'
+            : 'The cut has 4 sides, all the same length. What 2D shape is it?',
         answer: sliceName,
         distractors: questionDistractors,
         entry: StepEntry.choices,
