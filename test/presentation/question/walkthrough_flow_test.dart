@@ -92,6 +92,23 @@ void main() {
       if (registry.generate(id, random: Random(1)).steps != null) id,
   ];
 
+  // One database and container per test, not per question: a test plays
+  // every concept, and hundreds left open until its end took gigabytes.
+  ProviderContainer? shared;
+
+  Future<ProviderContainer> openContainer() async {
+    final db = AppDatabase(NativeDatabase.memory());
+    await db.createPlayer(name: 'Sam', gradeLevel: 3, avatarConfigJson: '{}');
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(() {
+      container.dispose();
+      shared = null;
+    });
+    return shared = container;
+  }
+
   Future<void> pump(
     WidgetTester tester,
     Size size,
@@ -102,12 +119,7 @@ void main() {
     tester.view.physicalSize = size * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    final db = AppDatabase(NativeDatabase.memory());
-    await db.createPlayer(name: 'Sam', gradeLevel: 3, avatarConfigJson: '{}');
-    final container = ProviderContainer(
-      overrides: [appDatabaseProvider.overrideWithValue(db)],
-    );
-    addTearDown(container.dispose);
+    final container = shared ?? await openContainer();
     await tester.pumpWidget(
       RepaintBoundary(
         key: _shotKey,
@@ -167,6 +179,10 @@ void main() {
     await tester.tap(button);
     await tester.pump();
   }
+
+  /// Whether [q] shows a number pad in a [keypad] block (the screen's rule).
+  bool usesPadFor(GeneratedQuestion q, {required bool keypad}) =>
+      keypad && !q.multipleChoiceOnly && formatSupportsKeypad(q.answerFormat);
 
   /// Answers the step on screen, right or wrong, the way a kid would.
   Future<void> answerStep(
@@ -231,6 +247,7 @@ void main() {
     Future<void> Function(String name)? shot,
   }) async {
     final steps = q.steps!;
+    final pad = usesPadFor(q, keypad: keypad);
     for (final (i, step) in steps.indexed) {
       expect(find.text(step.prompt), findsOneWidget, reason: 'step ${i + 1}');
       expect(
@@ -240,7 +257,7 @@ void main() {
       );
       await shot?.call('step${i + 1}');
       if (missFirst && i == 0) {
-        await answerStep(tester, step, keypad: keypad, right: false);
+        await answerStep(tester, step, keypad: pad, right: false);
         expect(find.text('Try again'), findsOneWidget);
         expect(find.text(step.prompt), findsOneWidget, reason: 'stays put');
         expect(
@@ -250,14 +267,14 @@ void main() {
         );
         await shot?.call('ghost');
         // Copying the ghost goes on without Check for typed steps.
-        final entry = step.resolvedEntry(questionUsesKeypad: keypad);
+        final entry = step.resolvedEntry(questionUsesKeypad: pad);
         if (entry == StepEntry.choices) {
           await tapChoice(tester, step.answer);
         } else {
           await type(tester, step.answer);
         }
       } else {
-        await answerStep(tester, step, keypad: keypad, right: true);
+        await answerStep(tester, step, keypad: pad, right: true);
       }
     }
     expect(find.text(_solo), findsOneWidget);
@@ -307,22 +324,41 @@ void main() {
     }
   });
 
-  for (final MapEntry(key: name, value: size) in _sizes.entries) {
+  for (final (i, MapEntry(key: name, value: size)) in _sizes.entries.indexed) {
     for (final keypad in [false, true]) {
+      // Each run plays its own numbers, so the ten runs cover ten
+      // questions per concept instead of one.
+      final seed = 3 + i * 2 + (keypad ? 1 : 0);
       final mode = keypad ? 'keypad' : 'choices';
       testWidgets('$name, $mode: every walk-through plays without overflow', (
         tester,
       ) async {
+        // Every concept is played before the test fails, so one run lists
+        // all that is broken.
+        final broken = <String>[];
         for (final id in concepts) {
-          final q = registry.generate(id, random: Random(3));
-          await pump(tester, size, q, keypad: keypad, track: DebugTrack.intro);
-          expect(find.text(_together), findsOneWidget, reason: id);
-          await walkAllSteps(tester, q, keypad: keypad, missFirst: true);
-          await answerQuestion(tester, q, keypad: keypad, right: true);
-          expect(find.byType(ResultScreen), findsOneWidget, reason: id);
-          expect(find.text('Correct!'), findsOneWidget, reason: id);
-          expect(tester.takeException(), isNull, reason: id);
+          final q = registry.generate(id, random: Random(seed));
+          if (q.steps == null) continue;
+          try {
+            await pump(
+              tester,
+              size,
+              q,
+              keypad: keypad,
+              track: DebugTrack.intro,
+            );
+            expect(find.text(_together), findsOneWidget);
+            await walkAllSteps(tester, q, keypad: keypad, missFirst: true);
+            await answerQuestion(tester, q, keypad: keypad, right: true);
+            expect(find.byType(ResultScreen), findsOneWidget);
+            expect(find.text('Correct!'), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          } on Object catch (e) {
+            tester.takeException();
+            broken.add('$id (seed $seed): $e');
+          }
         }
+        expect(broken, isEmpty, reason: broken.join('\n'));
       });
     }
   }

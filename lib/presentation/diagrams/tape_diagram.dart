@@ -90,11 +90,13 @@ class TapeDiagram extends StatelessWidget {
   /// about or found there ("books: 9"), in the mark's color.
   Widget _label(String label, String? note, DiagramMark mark, TextStyle style) {
     if (note == null) return SpokenLabel(label, style: style);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    // A long label ("spoons of cocoa") beside a narrow tape sends its note
+    // to the next line.
+    return Wrap(
+      spacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         SpokenLabel('$label:', style: style),
-        const SizedBox(width: 6),
         Text(
           note,
           style: style.copyWith(
