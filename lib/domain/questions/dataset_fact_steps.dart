@@ -101,7 +101,7 @@ List<WalkthroughStep> _timesOneSteps(int a, int b) {
   final m = a * b;
   return [
     WalkthroughStep(
-      prompt: '$a\u00A0×\u00A0$b is 1 row of $m. How many squares is that?',
+      prompt: '$a\u00A0×\u00A0$b is just 1 row. How many squares are in it?',
       answer: '$m',
       distractors: stepDistractors([
         m + 1, // added the 1
@@ -242,12 +242,12 @@ List<WalkthroughStep> _alreadyRoundSteps(
     ),
   ),
   WalkthroughStep(
-    prompt: 'So it is a round number already and stays put. What is it?',
+    prompt: 'You land right on $text. What does it round to?',
     answer: '$n',
     distractors: stepDistractors([
       n + factor,
       n - factor,
-      n - n % (factor * 10),
+      n + 2 * factor,
     ], answer: n),
     diagram: WorkBoardSpec(
       lines: [
@@ -294,8 +294,9 @@ List<WalkthroughStep>? _roundDecimalSteps(String prompt) {
       ),
       WalkthroughStep(
         prompt:
-            'To the nearest $name, keep that many. '
-            'So nothing changes. What is it?',
+            'To the nearest $name, keep $scale '
+            '${scale == 1 ? 'digit' : 'digits'} after the point. '
+            'What does $text round to?',
         answer: text,
         distractors: [
           fixed(value.scaled + 1),
@@ -526,8 +527,8 @@ List<WalkthroughStep> _onwardSteps(
       if (alone)
         WalkthroughStep(
           prompt:
-              'Count on ${_minutesWord(left)} from $minute. '
-              'How many minutes?',
+              'Count on ${_minutesWord(left)} from minute $minute. '
+              'Which minute do you land on?',
           answer: '$sum',
           distractors: stepDistractors([left, sum + 1, sum - 1], answer: sum),
           entry: StepEntry.choices,
@@ -536,7 +537,7 @@ List<WalkthroughStep> _onwardSteps(
             arcs: [ClockArc(fromMinute: minute, toMinute: sum)],
             notes: [
               ClockNote(now),
-              const ClockNote('minutes ?', mark: _asking),
+              const ClockNote('minute ?', mark: _asking),
             ],
           ),
         ),
@@ -558,7 +559,7 @@ List<WalkthroughStep> _onwardSteps(
           notes: [
             ClockNote(now),
             if (alone)
-              ClockNote('minutes $sum')
+              ClockNote('minute $sum')
             else
               ClockNote('$left min later: ?', mark: _asking),
           ],
@@ -588,12 +589,29 @@ List<WalkthroughStep> _onwardSteps(
         notes: [ClockNote('? min to $fullHour', mark: _asking)],
       ),
     ),
+    if (rest > 0)
+      WalkthroughStep(
+        prompt: '${_minutesWord(left)} is $toHour and how many more?',
+        answer: '$rest',
+        distractors: stepDistractors([
+          left,
+          rest + 10,
+          if (rest > 10) rest - 10,
+        ], answer: rest),
+        entry: StepEntry.choices,
+        diagram: _clockAt(
+          mid,
+          arcs: [ClockArc(fromMinute: minute, toMinute: 60, mark: _worked)],
+          notes: [
+            ClockNote('$toHour min to $fullHour'),
+            const ClockNote('? more', mark: _asking),
+          ],
+        ),
+      ),
     _endStep(
       q,
       prompt: rest > 0
-          ? '$toHour of the ${_minutesWord(left)} '
-                '${toHour == 1 ? 'is' : 'are'} gone at $fullHour. '
-                'What time is it after the rest?'
+          ? 'So what time is it ${_minutesWord(rest)} after $fullHour?'
           : 'So what time is it ${_minutesWord(left)} after $now?',
       diagram: _clockAt(
         mid,
@@ -603,7 +621,7 @@ List<WalkthroughStep> _onwardSteps(
         ],
         notes: [
           ClockNote('$toHour min to $fullHour'),
-          if (rest > 0) ClockNote('$left − $toHour more', mark: _asking),
+          if (rest > 0) ClockNote('$rest more'),
         ],
       ),
     ),
@@ -626,8 +644,8 @@ List<WalkthroughStep> _backSteps(
       if (alone)
         WalkthroughStep(
           prompt:
-              'Count back ${_minutesWord(left)} from $minute. '
-              'How many minutes?',
+              'Count back ${_minutesWord(left)} from minute $minute. '
+              'Which minute do you land on?',
           answer: '$difference',
           distractors: stepDistractors([
             minute + left,
@@ -640,7 +658,7 @@ List<WalkthroughStep> _backSteps(
             arcs: [ClockArc(fromMinute: difference, toMinute: minute)],
             notes: [
               ClockNote(now),
-              const ClockNote('minutes ?', mark: _asking),
+              const ClockNote('minute ?', mark: _asking),
             ],
           ),
         ),
@@ -662,7 +680,7 @@ List<WalkthroughStep> _backSteps(
           notes: [
             ClockNote(now),
             if (alone)
-              ClockNote('minutes $difference')
+              ClockNote('minute $difference')
             else
               ClockNote('$left min earlier: ?', mark: _asking),
           ],
@@ -745,7 +763,7 @@ List<WalkthroughStep> _backSteps(
         ],
         notes: [
           if (minute > 0) ClockNote('$minute min back to $fullHour'),
-          ClockNote(minute > 0 ? '$rest more' : 'minutes ${60 - left}'),
+          ClockNote(minute > 0 ? '$rest more' : 'minute ${60 - left}'),
         ],
       ),
     ),
