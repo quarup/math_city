@@ -83,6 +83,18 @@ GeneratedQuestion readNumerals0to20(Random rand) {
 // write_numerals_0_20 (K) — "How do you write 17?" → MC over word strings
 // ─────────────────────────────────────────────────────────────────────────
 
+/// The wrong words of the last step for the teen number [n]: the
+/// question's own ([own]). When all of them are short, the last one gives
+/// way to the "twenty-" word with the same ones (17 as "twenty-seven"), a
+/// slip the question uses too. One long word makes the screen list the
+/// choices one per row; in its two-column grid a word of 7 to 9 letters
+/// next to its speaker button wraps and is cut off.
+List<String> _teenWordChoices(int n, List<String> own) {
+  bool short(String w) => w.length <= 9;
+  if (!own.every(short) || !short(numberToWords(n))) return own;
+  return [...own.take(own.length - 1), numberToWords(n + 10)];
+}
+
 /// Walk-through for 13 to 19 only (see [readNumerals0to20]): split the
 /// number into ten and ones, then say the ones first and "teen" after.
 GeneratedQuestion writeNumerals0to20(Random rand) {
@@ -109,7 +121,9 @@ GeneratedQuestion writeNumerals0to20(Random rand) {
               prompt: '$n is 10 and how many more?',
               answer: '${n - 10}',
               distractors: stepDistractors([n, 10, 1], answer: n - 10),
-              entry: StepEntry.keypad,
+              // Not a pad: a hyphen in one of the question's words
+              // ("twenty-three") would put a stray − key on it.
+              entry: StepEntry.choices,
               diagram: WorkBoardSpec(
                 lines: [WorkLine('$n = 10 + ?', mark: DiagramMark.asking)],
               ),
@@ -119,7 +133,7 @@ GeneratedQuestion writeNumerals0to20(Random rand) {
                   'Say the ${n - 10} first, then the ten. '
                   'Which word is $n?',
               answer: correct,
-              distractors: list.take(3).toList(),
+              distractors: _teenWordChoices(n, list.take(3).toList()),
               entry: StepEntry.choices,
               answerFormat: AnswerFormat.string,
               diagram: WorkBoardSpec(
@@ -127,6 +141,10 @@ GeneratedQuestion writeNumerals0to20(Random rand) {
                   WorkLine('$n = 10 + ${n - 10}', mark: DiagramMark.worked),
                   WorkLine('${n - 10} is “${_teenStems[n]}”'),
                   const WorkLine('10 is “teen”'),
+                  WorkLine(
+                    '“${_teenStems[n]}” + “teen” = ?',
+                    mark: DiagramMark.asking,
+                  ),
                 ],
               ),
             ),

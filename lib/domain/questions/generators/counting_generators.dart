@@ -42,8 +42,9 @@ List<String> _distinctIntStrings(int correct, List<String> candidates) {
 /// that got marked wrong.
 ///
 /// Walk-through: up to 20 the numbers are counters, each with its number,
-/// and the next one is orange. Past 20 nobody counts from 1: the ones go
-/// up by one (or, after 9 ones, the tens do).
+/// and the next one is orange. Past 20 nobody counts from 1: leave out the
+/// tens, count on (7, 8, ?), and put the tens back. After a 9 the step is
+/// which ten comes next; after a round ten it is that ten and 1 more.
 List<WalkthroughStep> _countUpSteps(int n) {
   final next = n + 1;
   if (next <= 20) {
@@ -61,44 +62,39 @@ List<WalkthroughStep> _countUpSteps(int n) {
       ),
     ];
   }
-  final tens = n ~/ 10;
+  final decade = n - n % 10;
   final ones = n % 10;
-  final given = [
-    WorkLine('${n - 1}, $n, ?'),
-    WorkLine('$n is $tens tens and $ones ones'),
-  ];
+  final sequence = WorkLine('${n - 1}, $n, ?');
   if (ones == 9) {
+    // The hard spot: the decade is used up, so the next ten starts.
     return [
       WalkthroughStep(
-        prompt: 'After 9 ones comes a new ten. How many tens now?',
-        answer: '${tens + 1}',
-        distractors: stepDistractors([tens, 10, tens - 1], answer: tens + 1),
-        diagram: WorkBoardSpec(
-          lines: [
-            ...given,
-            WorkLine('tens: $tens + 1 = ?', mark: DiagramMark.asking),
-          ],
-        ),
-      ),
-      WalkthroughStep(
-        prompt: 'The ones start again at 0. What number comes next?',
+        prompt: '$n is the last of the ${decade}s. Which ten comes next?',
         answer: '$next',
         distractors: stepDistractors([
-          tens * 10, // kept the old tens
+          decade, // went back to the start of the same ten
+          n - 1, // counted down
           n + 10,
-          n - 1,
         ], answer: next),
         diagram: WorkBoardSpec(
           lines: [
-            ...given,
-            WorkLine(
-              'tens: $tens + 1 = ${tens + 1}',
-              mark: DiagramMark.worked,
-            ),
-            WorkLine(
-              '${tens + 1} tens and 0 ones = ?',
-              mark: DiagramMark.asking,
-            ),
+            sequence,
+            WorkLine('${decade - 10}, $decade, ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    ];
+  }
+  if (ones == 0) {
+    return [
+      WalkthroughStep(
+        prompt: '$n and 1 more. What number is that?',
+        answer: '$next',
+        distractors: stepDistractors([n - 1, n + 10, n], answer: next),
+        diagram: WorkBoardSpec(
+          lines: [
+            sequence,
+            WorkLine('$n + 1 = ?', mark: DiagramMark.asking),
           ],
         ),
       ),
@@ -106,35 +102,36 @@ List<WalkthroughStep> _countUpSteps(int n) {
   }
   return [
     WalkthroughStep(
-      prompt: 'Counting up gives 1 more one. How many ones now?',
+      prompt: 'Leave out the $decade for now. What comes after $ones?',
       answer: '${ones + 1}',
       distractors: stepDistractors([
         ones,
-        if (ones > 0) ones - 1,
+        ones - 1,
         ones + 2,
       ], answer: ones + 1),
       diagram: WorkBoardSpec(
         lines: [
-          ...given,
-          WorkLine('ones: $ones + 1 = ?', mark: DiagramMark.asking),
+          sequence,
+          WorkLine('${ones - 1}, $ones, ?', mark: DiagramMark.asking),
         ],
       ),
     ),
     WalkthroughStep(
-      prompt: 'The tens stay the same. What number comes next?',
+      prompt: 'Now put the $decade back. What number comes next?',
       answer: '$next',
-      distractors: stepDistractors([n - 1, n + 10, n + 2], answer: next),
+      distractors: stepDistractors([
+        ones + 1, // left the tens out
+        n - 1,
+        n + 10,
+      ], answer: next),
       diagram: WorkBoardSpec(
         lines: [
-          ...given,
+          sequence,
           WorkLine(
-            'ones: $ones + 1 = ${ones + 1}',
+            '${ones - 1}, $ones, ${ones + 1}',
             mark: DiagramMark.worked,
           ),
-          WorkLine(
-            '$tens tens and ${ones + 1} ones = ?',
-            mark: DiagramMark.asking,
-          ),
+          WorkLine('$decade + ${ones + 1} = ?', mark: DiagramMark.asking),
         ],
       ),
     ),
@@ -591,6 +588,8 @@ NumberLineSpec _countOnLine(int start, int count, {required int done}) {
 // ten_more_ten_less (G1)
 // ─────────────────────────────────────────────────────────────────────────
 
+String _onesWords(int ones) => ones == 1 ? '1 one' : '$ones ones';
+
 /// Walk-through of `ten_more_ten_less` on the blocks of the answer: ten
 /// more or less is one ten rod more or less (count the rods), and the ones
 /// do not change. With no rod left there is nothing to count, so that case
@@ -614,7 +613,7 @@ List<WalkthroughStep> _tenMoreLessSteps(int n, int correct) {
       diagram: noRods
           ? WorkBoardSpec(
               lines: [
-                WorkLine('$n is 1 ten and $ones ones'),
+                WorkLine('$n is 1 ten and ${_onesWords(ones)}'),
                 const WorkLine('tens: 1 − 1 = ?', mark: DiagramMark.asking),
               ],
             )
@@ -639,9 +638,12 @@ List<WalkthroughStep> _tenMoreLessSteps(int n, int correct) {
       diagram: noRods
           ? WorkBoardSpec(
               lines: [
-                WorkLine('$n is 1 ten and $ones ones'),
+                WorkLine('$n is 1 ten and ${_onesWords(ones)}'),
                 const WorkLine('tens: 1 − 1 = 0', mark: DiagramMark.worked),
-                WorkLine('0 tens and $ones ones = ?', mark: DiagramMark.asking),
+                WorkLine(
+                  '0 tens and ${_onesWords(ones)} = ?',
+                  mark: DiagramMark.asking,
+                ),
               ],
             )
           : BaseTenBlocksSpec(
