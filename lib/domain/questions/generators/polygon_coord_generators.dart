@@ -1085,7 +1085,7 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
 
   // Short enough for one line on a small phone: longer choices pushed
   // the plane off it.
-  const correctYes = 'Yes — exact copy';
+  const correctYes = 'Yes — identical';
   const correctNo = 'No — different size';
   final correct = isCongruent ? correctYes : correctNo;
   final distractors = [
