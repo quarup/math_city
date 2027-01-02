@@ -488,6 +488,7 @@ List<WalkthroughStep> _experimentalSteps({
           '${reduced.numerator}/${reduced.denominator + 1}',
         ]),
         answerFormat: AnswerFormat.fraction,
+        answerShape: AnswerShape.exactString,
         diagram: WorkBoardSpec(
           lines: [
             tries,

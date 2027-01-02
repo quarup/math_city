@@ -1070,9 +1070,8 @@ GeneratedQuestion addFractionsUnlikeDenom(Random rand) {
     ],
     rand,
   );
-  // Walk-through: common bottom, each fraction rewritten, the sum, and a
-  // last step to simplify only when there is something to simplify. Every
-  // line worked out stays on the board.
+  // Walk-through: common bottom, each fraction rewritten, the sum, and
+  // simplifying only when there is something to simplify.
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final problem = WorkLine('$n1/$d1 + $n2/$d2');
@@ -1147,26 +1146,28 @@ GeneratedQuestion addFractionsUnlikeDenom(Random rand) {
       ),
       practices: 'add_within_20',
     ),
-    WalkthroughStep(
-      prompt: correct == unreduced
-          ? 'So what is $n1/$d1 + $n2/$d2?'
-          : 'Simplify $unreduced to lowest terms.',
-      answer: correct,
-      distractors: fractionDistractors(sumF, [
-        '${n1 + n2}/${d1 + d2}',
-        '$sumNum/${common + 1}',
-        '${sumNum + 1}/$common',
-      ], rand),
-      answerFormat: AnswerFormat.fraction,
-      diagram: WorkBoardSpec(
-        lines: [
-          problem,
-          rewritten,
-          WorkLine('= $unreduced', mark: worked),
-          if (correct != unreduced) const WorkLine('= ?', mark: asking),
-        ],
-      ),
-    ),
+    if (correct == unreduced)
+      WalkthroughStep(
+        prompt: 'So what is $n1/$d1 + $n2/$d2?',
+        answer: correct,
+        distractors: fractionDistractors(sumF, [
+          '${n1 + n2}/${d1 + d2}',
+          '$sumNum/${common + 1}',
+          '${sumNum + 1}/$common',
+        ], rand),
+        answerFormat: AnswerFormat.fraction,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            rewritten,
+            WorkLine('= $unreduced', mark: worked),
+          ],
+        ),
+      )
+    else
+      // The rewritten sum stands in for the problem: with the number pad
+      // up a phone has room for four lines.
+      ..._lowestTermsSteps(sumNum, common, [rewritten]),
   ];
   return GeneratedQuestion(
     conceptId: 'add_fractions_unlike_denom',
@@ -1322,24 +1323,7 @@ GeneratedQuestion subFractionsUnlikeDenom(Random rand) {
         ),
         practices: scaled1 <= 20 ? 'sub_within_20' : null,
       ),
-      WalkthroughStep(
-        prompt: 'Simplify $unreduced to lowest terms.',
-        answer: correct,
-        distractors: [
-          '${scaled1 + scaled2}/$common',
-          '$diffNum/${common + 1}',
-          '${diffNum + 1}/$common',
-        ],
-        answerFormat: AnswerFormat.fraction,
-        diagram: WorkBoardSpec(
-          lines: [
-            problem,
-            rewritten,
-            WorkLine('= $unreduced', mark: worked),
-            const WorkLine('= ?', mark: asking),
-          ],
-        ),
-      ),
+      ..._lowestTermsSteps(diffNum, common, [rewritten]),
     ],
   ];
   return GeneratedQuestion(
@@ -1444,6 +1428,7 @@ List<WalkthroughStep> _lowestTermsSteps(
       ],
     ]),
     answerFormat: AnswerFormat.fraction,
+    answerShape: AnswerShape.exactString,
     diagram: WorkBoardSpec(
       story: story,
       lines: [

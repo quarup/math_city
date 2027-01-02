@@ -42,6 +42,7 @@ class WalkthroughStep {
     this.distractors = const [],
     this.entry = StepEntry.auto,
     this.answerFormat = AnswerFormat.integer,
+    this.answerShape = AnswerShape.any,
     this.diagram,
     this.slot,
     this.practices,
@@ -64,6 +65,11 @@ class WalkthroughStep {
 
   /// How a typed answer is compared (`1.50` for `1.5`).
   final AnswerFormat answerFormat;
+
+  /// Which forms of the right value count. [AnswerShape.exactString] on a
+  /// step that asks for lowest terms: the fraction it starts from has the
+  /// same value and would be taken otherwise.
+  final AnswerShape answerShape;
 
   /// The picture while this step is on screen: the question's diagram with
   /// this step's highlight and everything earlier steps worked out. Null
@@ -106,6 +112,7 @@ class WalkthroughStep {
     distractors: distractors,
     explanation: const [],
     answerFormat: answerFormat,
+    answerShape: answerShape,
   );
 
   /// Whether [input] answers this step.
