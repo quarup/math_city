@@ -463,6 +463,10 @@ class _ExplanationCard extends StatelessWidget {
   final List<SpeechItem> speechItems;
   final DiagramSpec? diagram;
 
+  /// Between a line and its ring, which is drawn inside the line's box and
+  /// would otherwise cover the first and last characters.
+  static const _ringRoom = EdgeInsets.symmetric(horizontal: 6, vertical: 3);
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -478,18 +482,21 @@ class _ExplanationCard extends StatelessWidget {
         Card(
           color: theme.colorScheme.surfaceContainerLowest,
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SpeakingRing(
                   itemId: 'answered',
                   borderRadius: lineRadius,
-                  child: SpokenWords(
-                    'You answered: $selectedAnswer',
-                    itemId: 'answered',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: palette.errorRedDeep,
+                  child: Padding(
+                    padding: _ringRoom,
+                    child: SpokenWords(
+                      'You answered: $selectedAnswer',
+                      itemId: 'answered',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: palette.errorRedDeep,
+                      ),
                     ),
                   ),
                 ),
@@ -504,11 +511,14 @@ class _ExplanationCard extends StatelessWidget {
                     child: SpeakingRing(
                       itemId: 'step:$i',
                       borderRadius: lineRadius,
-                      child: SpokenWords(
-                        explanation[i],
-                        itemId: 'step:$i',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      child: Padding(
+                        padding: _ringRoom,
+                        child: SpokenWords(
+                          explanation[i],
+                          itemId: 'step:$i',
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),

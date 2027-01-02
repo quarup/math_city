@@ -23,6 +23,7 @@ import 'package:math_city/presentation/result/result_screen.dart';
 import 'package:math_city/presentation/theme/app_palette.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 import 'package:math_city/presentation/widgets/coin_icon.dart';
+import 'package:math_city/presentation/widgets/keep_together.dart';
 import 'package:math_city/presentation/widgets/on_side.dart';
 import 'package:math_city/presentation/widgets/site_progress_bar.dart';
 import 'package:math_city/presentation/widgets/speech.dart';
@@ -860,9 +861,11 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
           children: [
             Expanded(child: promptPane),
             const SizedBox(height: 16),
-            if (_showsChoices && _step != null && _choicesFitGrid(box.maxWidth))
-              // Short step answers go two by two, leaving the height to
-              // the diagram the step is about.
+            if (_showsChoices &&
+                (_step != null || question.diagram != null) &&
+                _choicesFitGrid(box.maxWidth))
+              // Beside a diagram, short answers go two by two and leave it
+              // the height.
               _choiceGrid(question)
             else if (_showsChoices)
               for (var i = 0; i < _choices.length; i++)
@@ -960,7 +963,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
 
   bool get _choicesHaveWords => _choices.any(hasReadableWords);
 
-  Widget _choiceButton(int i, {bool expand = false}) {
+  Widget _choiceButton(int i, {bool expand = false, bool slim = false}) {
     final label = _choices[i];
     final step = _step;
     final _ChoiceLook look;
@@ -980,6 +983,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
           ? () => _onAnswerSubmitted(label)
           : () => _submitStep(label),
       expand: expand,
+      slim: slim,
       look: look,
     );
   }
@@ -1267,7 +1271,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
       for (var i = 0; i < _choices.length; i++)
         Padding(
           padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
-          child: SizedBox(height: 46, child: _choiceButton(i, expand: true)),
+          child: _choiceButton(i, slim: true),
         ),
     ],
   );
@@ -1429,11 +1433,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
     }
     final step = _step;
     return CustomMultiChildLayout(
-      // A step's diagram is what the step is about (and carries what has
-      // been worked out), so it gets the larger share.
-      delegate: _DiagramThenCardLayout(
-        diagramShare: step == null ? 0.45 : 0.62,
-      ),
+      delegate: _DiagramThenCardLayout(),
       children: [
         LayoutId(
           id: _QuestionSlot.diagram,
@@ -1445,7 +1445,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
                 child: ConstrainedBox(
                   // Bound the width so self-sizing diagram widgets lay out
                   // at phone width; FittedBox then scales the result down
-                  // if the 45% cap binds.
+                  // if the height binds.
                   constraints: BoxConstraints(maxWidth: constraints.maxWidth),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1481,6 +1481,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
             child: _PromptCard(
               prompt: prompt,
               compact: true,
+              overKeypad: !_showsChoices,
               step: step != null,
             ),
           ),
@@ -1691,39 +1692,36 @@ class _BandBonusBurst extends StatelessWidget {
 
 enum _QuestionSlot { diagram, card }
 
-/// Sequential two-slot layout: the diagram is measured first at its
-/// natural size (its max height capped at 45% of the available space so
-/// a long prompt can never crush it), then the prompt card receives
-/// everything that remains. A fixed reserved slot either crushed the
-/// card under a short diagram or wasted the space a big diagram never
-/// claimed; measuring in order gives each question the split it needs.
-/// The pair is vertically centred when both fit with room to spare.
+/// Sequential two-slot layout: the prompt card is measured first at its
+/// natural size (capped, so a long prompt can never crush the diagram),
+/// then the diagram gets everything that remains, scaled down if it has
+/// to be. Measured the other way around, a four-line prompt ran out of
+/// room and was drawn over the first answer, while a diagram under a short
+/// prompt stayed small beside empty space. The pair is vertically centred
+/// when both fit with room to spare.
 class _DiagramThenCardLayout extends MultiChildLayoutDelegate {
-  _DiagramThenCardLayout({this.diagramShare = 0.45});
-
-  /// The most of the height the diagram may take.
-  final double diagramShare;
+  /// The most of the height the card may take before it scrolls.
+  static const _cardShare = 0.62;
 
   static const _gap = 16.0;
 
   @override
   void performLayout(Size size) {
-    final diagramSize = layoutChild(
-      _QuestionSlot.diagram,
-      BoxConstraints(
-        maxWidth: size.width,
-        maxHeight: size.height * diagramShare,
-      ),
-    );
     final cardSize = layoutChild(
       _QuestionSlot.card,
       BoxConstraints(
         // The card stretches to the full width (matching the old
-        // stretched Column) and scrolls when the prompt exceeds the
-        // remaining height.
+        // stretched Column).
         minWidth: size.width,
         maxWidth: size.width,
-        maxHeight: (size.height - diagramSize.height - _gap).clamp(
+        maxHeight: size.height * _cardShare,
+      ),
+    );
+    final diagramSize = layoutChild(
+      _QuestionSlot.diagram,
+      BoxConstraints(
+        maxWidth: size.width,
+        maxHeight: (size.height - cardSize.height - _gap).clamp(
           0.0,
           size.height,
         ),
@@ -1742,8 +1740,7 @@ class _DiagramThenCardLayout extends MultiChildLayoutDelegate {
   }
 
   @override
-  bool shouldRelayout(_DiagramThenCardLayout oldDelegate) =>
-      oldDelegate.diagramShare != diagramShare;
+  bool shouldRelayout(_DiagramThenCardLayout oldDelegate) => false;
 }
 
 // ---------------------------------------------------------------------------
@@ -1754,6 +1751,7 @@ class _PromptCard extends StatelessWidget {
   const _PromptCard({
     required this.prompt,
     this.compact = false,
+    this.overKeypad = false,
     this.step = false,
   });
 
@@ -1769,12 +1767,19 @@ class _PromptCard extends StatelessWidget {
   /// behind the keypad next to a tall diagram).
   final bool compact;
 
+  /// True when the keypad takes the lower half of the screen as well: a
+  /// prompt of more than one line then gets the smaller type and a slimmer
+  /// card, or the diagram above it shrinks to nothing.
+  final bool overKeypad;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     // Long word problems step down a text size so four-line prompts fit
     // above the keypad instead of scrolling out of view mid-word.
-    final style = step || prompt.length > (compact ? 76 : 120)
+    final tight =
+        compact && overKeypad && (prompt.length > 24 || prompt.contains('\n'));
+    final style = step || tight || prompt.length > (compact ? 76 : 120)
         ? theme.textTheme.titleLarge
         : theme.textTheme.headlineMedium;
     final radius = BorderRadius.circular(12);
@@ -1795,11 +1800,11 @@ class _PromptCard extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: radius),
             child: Padding(
               padding: EdgeInsets.symmetric(
-                vertical: step ? 12 : 24,
+                vertical: step || tight ? 12 : 24,
                 horizontal: step ? 16 : 20,
               ),
               child: SpokenWords(
-                prompt,
+                keepTogether(prompt),
                 itemId: 'prompt',
                 style: style?.copyWith(fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
@@ -1811,8 +1816,8 @@ class _PromptCard extends StatelessWidget {
           // A step's card is slimmer, so its speaker sits further out:
           // at the question's offsets it covered the first letter of a
           // prompt whose first line filled the card.
-          top: step ? -18 : -12,
-          left: step ? -16 : -10,
+          top: step || tight ? -18 : -12,
+          left: step || tight ? -16 : -10,
           child: SpeakerChip(
             items: [SpeechItem('prompt', prompt)],
             tooltip: 'Hear the question',
@@ -1835,6 +1840,7 @@ class _ChoiceButton extends StatelessWidget {
     required this.speakerSlot,
     required this.onTap,
     this.expand = false,
+    this.slim = false,
     this.look = _ChoiceLook.normal,
   });
 
@@ -1848,6 +1854,9 @@ class _ChoiceButton extends StatelessWidget {
   /// button's own.
   final bool expand;
 
+  /// A low button that still grows when its words need two lines.
+  final bool slim;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1858,7 +1867,11 @@ class _ChoiceButton extends StatelessWidget {
         onPressed: look == _ChoiceLook.off ? null : onTap,
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.symmetric(
-            vertical: expand ? 4 : 18,
+            vertical: switch ((expand, slim)) {
+              (true, _) => 4,
+              (_, true) => 7,
+              _ => 18,
+            },
             horizontal: 20,
           ),
           textStyle: theme.textTheme.headlineSmall,

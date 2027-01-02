@@ -19,6 +19,7 @@ import 'package:math_city/presentation/question/number_pad_widget.dart';
 import 'package:math_city/presentation/question/question_screen.dart';
 import 'package:math_city/presentation/result/result_screen.dart';
 import 'package:math_city/presentation/theme/app_theme.dart';
+import 'package:math_city/presentation/widgets/keep_together.dart';
 import 'package:math_city/state/player_provider.dart';
 
 import '../../support/bundled_questions.dart';
@@ -254,7 +255,11 @@ void main() {
     final steps = q.steps!;
     final pad = usesPadFor(q, keypad: keypad);
     for (final (i, step) in steps.indexed) {
-      expect(find.text(step.prompt), findsOneWidget, reason: 'step ${i + 1}');
+      expect(
+        find.text(keepTogether(step.prompt)),
+        findsOneWidget,
+        reason: 'step ${i + 1}',
+      );
       expect(
         tester.takeException(),
         isNull,
@@ -264,7 +269,11 @@ void main() {
       if (missFirst && i == 0) {
         await answerStep(tester, step, keypad: pad, right: false);
         expect(find.text('Try again'), findsOneWidget);
-        expect(find.text(step.prompt), findsOneWidget, reason: 'stays put');
+        expect(
+          find.text(keepTogether(step.prompt)),
+          findsOneWidget,
+          reason: 'stays put',
+        );
         expect(
           tester.takeException(),
           isNull,

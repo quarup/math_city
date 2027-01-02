@@ -196,10 +196,33 @@ void main() {
   });
 
   group('an upright phone (411 × 914, Pixel 7)', () {
-    testWidgets('the choices are the stack of 68 dp pills as before', (
+    testWidgets('beside a picture, short choices go two by two', (
       tester,
     ) async {
       await pump(tester, const Size(411, 914), _plain);
+      final rects = choiceRects(tester);
+      expect(rects, hasLength(4));
+      for (final r in rects) {
+        expect(r.height, 54);
+        expect(r.width, (411 - 48 - 10) / 2);
+      }
+      expect(labelFontSize(tester), 24);
+    });
+
+    testWidgets('with no picture, they are the stack of 68 dp pills', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        const Size(411, 914),
+        GeneratedQuestion(
+          conceptId: _plain.conceptId,
+          prompt: _plain.prompt,
+          correctAnswer: _plain.correctAnswer,
+          distractors: _plain.distractors,
+          explanation: _plain.explanation,
+        ),
+      );
       expectRects(choiceRects(tester), [
         for (var i = 0; i < 4; i++)
           Rect.fromLTWH(24, 576 + i * 80, 411 - 48, 68),
