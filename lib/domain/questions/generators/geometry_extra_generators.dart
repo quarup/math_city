@@ -37,6 +37,27 @@ GeneratedQuestion composeShapes(Random rand) {
   final c = _compositions[rand.nextInt(_compositions.length)];
   final resultName = c.$1.displayName;
   final partName = c.$2;
+  final questionDistractors = stringDistractorsFromPool(
+    partName,
+    [
+      'square',
+      // A square is a rectangle too, so it can't be a wrong answer.
+      if (partName != 'square') 'rectangle',
+      'triangle',
+      'trapezoid',
+      'hexagon',
+      'circle',
+    ],
+    rand,
+  );
+  // Walk-through: count the sides of one piece (the cut is one of them),
+  // then name it.
+  final partSides = partName == 'triangle' ? 3 : 4;
+  final partLook = switch (partName) {
+    'square' => '4 sides, all the same length.',
+    'trapezoid' => '4 sides, and two of them slant.',
+    _ => '3 sides.',
+  };
   return GeneratedQuestion(
     conceptId: 'compose_shapes',
     prompt:
@@ -44,19 +65,23 @@ GeneratedQuestion composeShapes(Random rand) {
         'What shape is each piece?',
     diagram: ShapeSpec(kind: c.$1, showHalvingCut: true),
     correctAnswer: partName,
-    distractors: stringDistractorsFromPool(
-      partName,
-      [
-        'square',
-        // A square is a rectangle too, so it can't be a wrong answer.
-        if (partName != 'square') 'rectangle',
-        'triangle',
-        'trapezoid',
-        'hexagon',
-        'circle',
-      ],
-      rand,
-    ),
+    distractors: questionDistractors,
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'How many sides does one piece have? '
+            'Count the dashed cut too.',
+        answer: '$partSides',
+        entry: StepEntry.keypad,
+      ),
+      WalkthroughStep(
+        prompt: '$partLook What shape is it?',
+        answer: partName,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+      ),
+    ],
     answerFormat: AnswerFormat.string,
     explanation: [
       'Each piece is a $partName.',
@@ -85,6 +110,13 @@ GeneratedQuestion crossSection3d(Random rand) {
   final c = _crossSections[rand.nextInt(_crossSections.length)];
   final solidName = c.$1.displayName;
   final sliceName = c.$2;
+  final questionDistractors = stringDistractorsFromPool(
+    sliceName,
+    const ['square', 'circle', 'triangle', 'rectangle'],
+    rand,
+  );
+  // Walk-through: picture the cut from above and look at its edge.
+  final round = sliceName == 'circle';
   return GeneratedQuestion(
     conceptId: 'cross_section_3d',
     prompt:
@@ -92,11 +124,32 @@ GeneratedQuestion crossSection3d(Random rand) {
         'at the cut?',
     diagram: ShapeSpec(kind: c.$1),
     correctAnswer: sliceName,
-    distractors: stringDistractorsFromPool(
-      sliceName,
-      const ['square', 'circle', 'triangle', 'rectangle'],
-      rand,
-    ),
+    distractors: questionDistractors,
+    steps: [
+      if (round)
+        const WalkthroughStep(
+          prompt: 'From above, what is the edge of the cut like?',
+          answer: 'Round all the way',
+          distractors: ['Straight sides with corners', 'Round with one point'],
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.string,
+        )
+      else
+        const WalkthroughStep(
+          prompt: 'From above, how many straight sides does the cut have?',
+          answer: '4',
+          entry: StepEntry.keypad,
+        ),
+      WalkthroughStep(
+        prompt: round
+            ? 'Flat, with a round edge all the way. What 2D shape is it?'
+            : '4 straight sides, all the same length. What 2D shape is it?',
+        answer: sliceName,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+      ),
+    ],
     answerFormat: AnswerFormat.string,
     explanation: [
       'A horizontal slice through a $solidName is a $sliceName.',

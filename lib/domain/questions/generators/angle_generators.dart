@@ -54,6 +54,49 @@ GeneratedQuestion rightAcuteObtuseAngle(Random rand) {
       a = rand.nextInt(71) + 95; // 95..165
       correct = 'Obtuse';
   }
+  final questionDistractors = _distinctStringDistractors(correct, [
+    if (correct != 'Acute') 'Acute',
+    if (correct != 'Right') 'Right',
+    if (correct != 'Obtuse') 'Obtuse',
+    'Straight',
+  ]);
+  // Walk-through: hold the angle against a square corner. A third line
+  // straight up makes the 90° corner to compare with.
+  const smaller = 'Smaller than 90°';
+  const exactly = 'Exactly 90°';
+  const bigger = 'Bigger than 90°';
+  final compared = switch (kind) {
+    0 => smaller,
+    1 => exactly,
+    _ => bigger,
+  };
+  final againstCorner = switch (kind) {
+    0 => AngleSpec(
+      rayAnglesDeg: [0, a, 90],
+      wedgeLabels: const [
+        AngleWedgeLabel(rayIndex: 0, label: '?', mark: DiagramMark.asking),
+        AngleWedgeLabel(rayIndex: 0, toRayIndex: 2, label: '90°'),
+      ],
+    ),
+    1 => AngleSpec(
+      rayAnglesDeg: [0, a],
+      wedgeLabels: const [
+        AngleWedgeLabel(rayIndex: 0, label: '?', mark: DiagramMark.asking),
+      ],
+    ),
+    _ => AngleSpec(
+      rayAnglesDeg: [0, 90, a],
+      wedgeLabels: const [
+        AngleWedgeLabel(rayIndex: 0, label: '90°'),
+        AngleWedgeLabel(
+          rayIndex: 0,
+          toRayIndex: 2,
+          label: '?',
+          mark: DiagramMark.asking,
+        ),
+      ],
+    ),
+  };
   return GeneratedQuestion(
     conceptId: 'right_acute_obtuse_angle',
     prompt: 'How would you classify this angle?',
@@ -62,12 +105,45 @@ GeneratedQuestion rightAcuteObtuseAngle(Random rand) {
       wedgeLabels: const [AngleWedgeLabel(rayIndex: 0, label: '?')],
     ),
     correctAnswer: correct,
-    distractors: _distinctStringDistractors(correct, [
-      if (correct != 'Acute') 'Acute',
-      if (correct != 'Right') 'Right',
-      if (correct != 'Obtuse') 'Obtuse',
-      'Straight',
-    ]),
+    distractors: questionDistractors,
+    steps: [
+      WalkthroughStep(
+        prompt: 'A square corner is 90°. How big is the orange angle?',
+        answer: compared,
+        distractors: [
+          for (final c in const [smaller, exactly, bigger])
+            if (c != compared) c,
+        ],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: againstCorner,
+      ),
+      WalkthroughStep(
+        prompt: switch (kind) {
+          0 => 'It is smaller than a square corner. What is it called?',
+          1 => 'It is exactly a square corner. What is it called?',
+          _ => 'It is bigger than a square corner. What is it called?',
+        },
+        answer: correct,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: AngleSpec(
+          rayAnglesDeg: [0, a],
+          wedgeLabels: [
+            AngleWedgeLabel(
+              rayIndex: 0,
+              label: switch (kind) {
+                0 => '< 90°',
+                1 => '90°',
+                _ => '> 90°',
+              },
+              mark: DiagramMark.worked,
+            ),
+          ],
+        ),
+      ),
+    ],
     explanation: [
       'Acute: less than 90°. Right: exactly 90°. Obtuse: more than 90°.',
       'This angle measures $a°, so it is $correct.',

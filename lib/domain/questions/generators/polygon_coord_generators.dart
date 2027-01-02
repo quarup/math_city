@@ -1073,13 +1073,15 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
     ];
   }
 
-  const correctYes = 'Yes — same size and same shape';
-  const correctNo = 'No — sizes are different';
+  // Short enough for one line on a small phone: longer choices pushed
+  // the plane off it.
+  const correctYes = 'Yes — same size';
+  const correctNo = 'No — different size';
   final correct = isCongruent ? correctYes : correctNo;
   final distractors = [
     if (isCongruent) correctNo else correctYes,
     'Only if reflected',
-    'Cannot tell from a diagram',
+    'Cannot tell',
   ];
 
   final preLabelled = [
@@ -1094,26 +1096,119 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
   ].reduce((a, b) => a > b ? a : b);
   final bound = maxAbs + 1;
 
+  // Walk-through: measure one side of each figure, across or up,
+  // whichever is fewest squares (a flat or upright side first), so a
+  // tripled copy is still quick to count.
+  const sides = [(0, 1), (1, 2), (0, 2)];
+  var side = sides.first;
+  var axis = 0; // 0: across, 1: up and down
+  var sideCost = 1 << 20;
+  for (final s in sides) {
+    for (final ax in const [0, 1]) {
+      final along = (pre[s.$2][ax] - pre[s.$1][ax]).abs();
+      if (along == 0) continue;
+      final cost = 2 * along + (pre[s.$2][1 - ax] == pre[s.$1][1 - ax] ? 0 : 1);
+      if (cost < sideCost) {
+        side = s;
+        axis = ax;
+        sideCost = cost;
+      }
+    }
+  }
+  final sideName = '${'ABC'[side.$1]}${'ABC'[side.$2]}';
+  final way = axis == 0 ? 'across' : 'up and down';
+  final preAlong = (pre[side.$2][axis] - pre[side.$1][axis]).abs();
+  final imageAlong = (image[side.$2][axis] - image[side.$1][axis]).abs();
+
+  // The chosen side of one figure with its stretch across (or up) beside
+  // it. A slide along that direction would lay the dashed stretch on top
+  // of ABC's, so there it starts from the side's other end.
+  final sameTrack = image[side.$1][1 - axis] == pre[side.$1][1 - axis];
+  List<CoordinatePlaneSegment> alongOf(
+    List<List<int>> figure,
+    DiagramMark mark,
+    String? label,
+  ) {
+    final swap = sameTrack && identical(figure, image);
+    final p = figure[swap ? side.$2 : side.$1];
+    final q = figure[swap ? side.$1 : side.$2];
+    return [
+      if (p[1 - axis] != q[1 - axis])
+        CoordinatePlaneSegment(
+          x1: p[0],
+          y1: p[1],
+          x2: q[0],
+          y2: q[1],
+          mark: mark,
+        ),
+      CoordinatePlaneSegment(
+        x1: p[0],
+        y1: p[1],
+        x2: axis == 0 ? q[0] : p[0],
+        y2: axis == 0 ? p[1] : q[1],
+        mark: mark,
+        label: label,
+      ),
+    ];
+  }
+
+  CoordinatePlaneSpec plane([
+    List<CoordinatePlaneSegment> segments = const [],
+  ]) => CoordinatePlaneSpec(
+    minX: -bound,
+    maxX: bound,
+    minY: -bound,
+    maxY: bound,
+    points: preLabelled,
+    polygons: [
+      CoordinatePlanePolygon(vertices: preLabelled),
+      CoordinatePlanePolygon(
+        vertices: [
+          for (var i = 0; i < 3; i++)
+            CoordinatePlanePoint(x: image[i][0], y: image[i][1]),
+        ],
+        style: CoordinatePlanePolygonStyle.dashed,
+      ),
+    ],
+    segments: segments,
+  );
+
   return GeneratedQuestion(
     conceptId: 'congruence_via_transformations',
     prompt: 'Are these two figures congruent?',
-    diagram: CoordinatePlaneSpec(
-      minX: -bound,
-      maxX: bound,
-      minY: -bound,
-      maxY: bound,
-      points: preLabelled,
-      polygons: [
-        CoordinatePlanePolygon(vertices: preLabelled),
-        CoordinatePlanePolygon(
-          vertices: [
-            for (var i = 0; i < 3; i++)
-              CoordinatePlanePoint(x: image[i][0], y: image[i][1]),
-          ],
-          style: CoordinatePlanePolygonStyle.dashed,
-        ),
-      ],
-    ),
+    diagram: plane(),
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'How many squares $way is it from ${sideName[0]} to '
+            '${sideName[1]}?',
+        answer: '$preAlong',
+        entry: StepEntry.keypad,
+        diagram: plane(alongOf(pre, DiagramMark.asking, '?')),
+      ),
+      WalkthroughStep(
+        prompt: 'How many squares $way is the matching dashed side?',
+        answer: '$imageAlong',
+        entry: StepEntry.keypad,
+        diagram: plane([
+          ...alongOf(pre, DiagramMark.worked, '$preAlong'),
+          ...alongOf(image, DiagramMark.asking, '?'),
+        ]),
+      ),
+      WalkthroughStep(
+        prompt: isCongruent
+            ? 'Both $preAlong: same size. Congruent?'
+            : '$preAlong became $imageAlong. Congruent?',
+        answer: correct,
+        distractors: distractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane([
+          ...alongOf(pre, DiagramMark.worked, '$preAlong'),
+          ...alongOf(image, DiagramMark.worked, '$imageAlong'),
+        ]),
+      ),
+    ],
     correctAnswer: correct,
     distractors: distractors,
     explanation: [
@@ -1186,13 +1281,15 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
     }
   }
 
-  const correctYes = 'Yes — same shape (corresponding sides in proportion)';
-  const correctNo = 'No — corresponding sides are NOT in proportion';
+  // Short enough for one line on a small phone: the old three-line
+  // choices covered the prompt and shrank the plane to a thumbnail.
+  const correctYes = 'Yes — same shape';
+  const correctNo = 'No — stretched';
   final correct = isSimilar ? correctYes : correctNo;
   final distractors = [
     if (isSimilar) correctNo else correctYes,
-    'Only if congruent',
-    'Cannot tell from a diagram',
+    'Only if bigger',
+    'Cannot tell',
   ];
 
   final preLabelled = [
@@ -1207,26 +1304,174 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
   ].reduce((a, b) => a > b ? a : b);
   final bound = maxAbs + 1;
 
+  // Walk-through: take one slanted side (a triangle always has one) and
+  // compare how far it goes across and up in each figure.
+  const sides = [(0, 1), (1, 2), (0, 2)];
+  var side = sides.first;
+  var sideSize = 0;
+  for (final s in sides) {
+    final dx = (pre[s.$2][0] - pre[s.$1][0]).abs();
+    final dy = (pre[s.$2][1] - pre[s.$1][1]).abs();
+    if (dx * dy > sideSize) {
+      side = s;
+      sideSize = dx * dy;
+    }
+  }
+  final preAcross = (pre[side.$2][0] - pre[side.$1][0]).abs();
+  final preUp = (pre[side.$2][1] - pre[side.$1][1]).abs();
+  final imageAcross = (image[side.$2][0] - image[side.$1][0]).abs();
+  final imageUp = (image[side.$2][1] - image[side.$1][1]).abs();
+  // A quarter turn swaps across and up; every other move multiplies each
+  // of them by a whole number.
+  final turned =
+      (image[side.$2][0] - image[side.$1][0]) ==
+          -(pre[side.$2][1] - pre[side.$1][1]) &&
+      (image[side.$2][1] - image[side.$1][1]) ==
+          (pre[side.$2][0] - pre[side.$1][0]);
+  final timesAcross = preAcross == 0 ? 0 : imageAcross ~/ preAcross;
+  final timesUp = preUp == 0 ? 0 : imageUp ~/ preUp;
+
+  // The two legs under a side meet at one of two corners. The dashed
+  // figure takes the other corner when its legs would lie along ABC's (a
+  // stretch one way keeps the other way's rows or columns).
+  final swapImage =
+      (image[side.$1][1] == pre[side.$1][1] ||
+          image[side.$2][0] == pre[side.$2][0]) &&
+      image[side.$2][1] != pre[side.$1][1] &&
+      image[side.$1][0] != pre[side.$2][0];
+  (List<int>, List<int>) ends(List<List<int>> figure) =>
+      swapImage && identical(figure, image)
+      ? (figure[side.$2], figure[side.$1])
+      : (figure[side.$1], figure[side.$2]);
+  CoordinatePlaneSegment acrossOf(
+    List<List<int>> figure,
+    DiagramMark mark,
+    String label,
+  ) {
+    final (p, q) = ends(figure);
+    return CoordinatePlaneSegment(
+      x1: p[0],
+      y1: p[1],
+      x2: q[0],
+      y2: p[1],
+      mark: mark,
+      label: label,
+    );
+  }
+
+  CoordinatePlaneSegment upOf(
+    List<List<int>> figure,
+    DiagramMark mark,
+    String label,
+  ) {
+    final (p, q) = ends(figure);
+    return CoordinatePlaneSegment(
+      x1: q[0],
+      y1: p[1],
+      x2: q[0],
+      y2: q[1],
+      mark: mark,
+      label: label,
+    );
+  }
+
+  CoordinatePlaneSpec plane([
+    List<CoordinatePlaneSegment> segments = const [],
+  ]) => CoordinatePlaneSpec(
+    minX: -bound,
+    maxX: bound,
+    minY: -bound,
+    maxY: bound,
+    points: preLabelled,
+    polygons: [
+      CoordinatePlanePolygon(vertices: preLabelled),
+      CoordinatePlanePolygon(
+        vertices: [
+          for (var i = 0; i < 3; i++)
+            CoordinatePlanePoint(x: image[i][0], y: image[i][1]),
+        ],
+        style: CoordinatePlanePolygonStyle.dashed,
+      ),
+    ],
+    segments: segments,
+  );
+
+  WalkthroughStep verdict(String seen, List<CoordinatePlaneSegment> found) =>
+      WalkthroughStep(
+        prompt: '$seen Similar?',
+        answer: correct,
+        distractors: distractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane(found),
+      );
+
+  final List<WalkthroughStep>? steps;
+  if (sideSize == 0) {
+    // No slanted side: only the flat triangle the retry loop gave up on.
+    steps = null;
+  } else if (turned) {
+    final lo = preAcross < preUp ? preAcross : preUp;
+    final hi = preAcross < preUp ? preUp : preAcross;
+    steps = [
+      WalkthroughStep(
+        prompt: 'Are the orange lines as long as the dark lines?',
+        answer: 'Yes, $lo and $hi again',
+        distractors: const ['No, it is longer', 'No, it is shorter'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: plane([
+          acrossOf(pre, DiagramMark.none, '$preAcross'),
+          upOf(pre, DiagramMark.none, '$preUp'),
+          acrossOf(image, DiagramMark.asking, '$imageAcross'),
+          upOf(image, DiagramMark.asking, '$imageUp'),
+        ]),
+      ),
+      verdict('Only turned.', [
+        acrossOf(image, DiagramMark.worked, '$imageAcross'),
+        upOf(image, DiagramMark.worked, '$imageUp'),
+      ]),
+    ];
+  } else {
+    final acrossFound = acrossOf(image, DiagramMark.worked, '×$timesAcross');
+    steps = [
+      WalkthroughStep(
+        prompt:
+            'Look at the orange lines going across. '
+            '$preAcross × ? = $imageAcross',
+        answer: '$timesAcross',
+        entry: StepEntry.keypad,
+        diagram: plane([
+          acrossOf(pre, DiagramMark.asking, '$preAcross'),
+          acrossOf(image, DiagramMark.asking, '$imageAcross'),
+        ]),
+      ),
+      WalkthroughStep(
+        prompt:
+            'Now the orange lines going up and down. '
+            '$preUp × ? = $imageUp',
+        answer: '$timesUp',
+        entry: StepEntry.keypad,
+        diagram: plane([
+          acrossFound,
+          upOf(pre, DiagramMark.asking, '$preUp'),
+          upOf(image, DiagramMark.asking, '$imageUp'),
+        ]),
+      ),
+      verdict(
+        timesAcross != timesUp
+            ? 'Across ×$timesAcross but up ×$timesUp.'
+            : 'Across ×$timesAcross and up ×$timesUp.',
+        [acrossFound, upOf(image, DiagramMark.worked, '×$timesUp')],
+      ),
+    ];
+  }
+
   return GeneratedQuestion(
     conceptId: 'similarity_via_transformations',
     prompt: 'Are these two figures similar?',
-    diagram: CoordinatePlaneSpec(
-      minX: -bound,
-      maxX: bound,
-      minY: -bound,
-      maxY: bound,
-      points: preLabelled,
-      polygons: [
-        CoordinatePlanePolygon(vertices: preLabelled),
-        CoordinatePlanePolygon(
-          vertices: [
-            for (var i = 0; i < 3; i++)
-              CoordinatePlanePoint(x: image[i][0], y: image[i][1]),
-          ],
-          style: CoordinatePlanePolygonStyle.dashed,
-        ),
-      ],
-    ),
+    diagram: plane(),
+    steps: steps,
     correctAnswer: correct,
     distractors: distractors,
     explanation: [

@@ -2237,6 +2237,7 @@ class PositionalSceneSpec extends DiagramSpec {
     required this.subjectLabel,
     required this.referenceLabel,
     required this.relation,
+    this.subjectMark = DiagramMark.none,
   });
 
   /// The object whose position is being asked about (e.g. "book").
@@ -2246,6 +2247,10 @@ class PositionalSceneSpec extends DiagramSpec {
   final String referenceLabel;
 
   final PositionRelation relation;
+
+  /// Walk-through state of the subject: a ring round it in the asking or
+  /// worked color, so a step can point at the thing it is about.
+  final DiagramMark subjectMark;
 }
 
 class CoordinatePlaneSpec extends DiagramSpec {

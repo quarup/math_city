@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 import 'package:math_city/presentation/widgets/speech.dart';
 
 /// Renders a [PositionalSceneSpec] as two labelled rectangles placed in
@@ -28,13 +29,28 @@ class PositionalScene extends StatelessWidget {
         theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11);
     final edge = theme.colorScheme.onSurface;
 
-    final subject = _Box(
+    final ring = markStroke(spec.subjectMark);
+    final plainSubject = _Box(
       label: spec.subjectLabel,
       size: subjectSize,
       fill: subjectStyle.withValues(alpha: 0.30),
       edge: edge,
       labelStyle: labelStyle,
     );
+    // Walk-through: a ring round the subject.
+    final subject = ring == null
+        ? plainSubject
+        : DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              border: Border.all(color: ring, width: 3),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: plainSubject,
+            ),
+          );
     final reference = _Box(
       label: spec.referenceLabel,
       size: referenceSize,

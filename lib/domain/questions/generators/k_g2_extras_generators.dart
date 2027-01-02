@@ -89,6 +89,32 @@ String _relationWord(PositionRelation r) => switch (r) {
 GeneratedQuestion positionalWords(Random rand) {
   final s = _positionalScenarios[rand.nextInt(_positionalScenarios.length)];
   final answer = _relationWord(s.relation);
+  final questionDistractors = stringDistractorsFromPool(
+    answer,
+    const ['above', 'below', 'beside', 'inside'],
+    rand,
+  );
+  // Walk-through: say where it is in everyday words, then match the
+  // position word to them.
+  // Short, so each choice stays on one line on a small phone.
+  String plain(PositionRelation r) => switch (r) {
+    PositionRelation.above => 'higher up',
+    PositionRelation.below => 'lower down',
+    PositionRelation.beside => 'next to it',
+    PositionRelation.inside => 'in it',
+  };
+  final plainFull = switch (s.relation) {
+    PositionRelation.above => 'higher up than the ${s.reference}',
+    PositionRelation.below => 'lower down than the ${s.reference}',
+    PositionRelation.beside => 'next to the ${s.reference}',
+    PositionRelation.inside => 'in the ${s.reference}',
+  };
+  PositionalSceneSpec scene(DiagramMark mark) => PositionalSceneSpec(
+    subjectLabel: s.subject,
+    referenceLabel: s.reference,
+    relation: s.relation,
+    subjectMark: mark,
+  );
   return GeneratedQuestion(
     conceptId: 'positional_words',
     prompt: s.prompt,
@@ -98,11 +124,30 @@ GeneratedQuestion positionalWords(Random rand) {
       relation: s.relation,
     ),
     correctAnswer: answer,
-    distractors: stringDistractorsFromPool(
-      answer,
-      const ['above', 'below', 'beside', 'inside'],
-      rand,
-    ),
+    distractors: questionDistractors,
+    steps: [
+      WalkthroughStep(
+        prompt: 'Find the ${s.subject}. Where is it?',
+        answer: plain(s.relation),
+        distractors: [
+          for (final r in PositionRelation.values)
+            if (r != s.relation) plain(r),
+        ],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: scene(DiagramMark.asking),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The ${s.subject} is $plainFull. '
+            'Which word says that?',
+        answer: answer,
+        distractors: questionDistractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: scene(DiagramMark.worked),
+      ),
+    ],
     answerFormat: AnswerFormat.string,
     explanation: ['The ${s.subject} is $answer the ${s.reference}.'],
   );
@@ -130,6 +175,32 @@ GeneratedQuestion partitionCircleRectHalves(Random rand) {
     diagram: FractionBarSpec(numerator: 1, denominator: denom),
     correctAnswer: isHalves ? yesChoice : noChoice,
     distractors: [if (isHalves) 'No — the parts are not equal' else yesChoice],
+    steps: [
+      WalkthroughStep(
+        prompt: 'How many equal parts is the shape cut into?',
+        answer: '$denom',
+        entry: StepEntry.keypad,
+        diagram: FractionBarSpec(
+          numerator: 1,
+          denominator: denom,
+          count: FractionBarCount.all,
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'Halves are 2 equal parts. Is it cut into halves?',
+        answer: isHalves ? yesChoice : noChoice,
+        distractors: [
+          if (isHalves) 'No — the parts are not equal' else yesChoice,
+        ],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: FractionBarSpec(
+          numerator: 1,
+          denominator: denom,
+          found: '$denom equal parts',
+        ),
+      ),
+    ],
     answerFormat: AnswerFormat.string,
     explanation: [
       if (isHalves)
