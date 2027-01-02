@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/column_form.dart';
+import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/superscripts.dart';
@@ -132,6 +133,26 @@ GeneratedQuestion decompose10(Random rand) {
       rand,
       misconception: 10 + a, // added instead of subtracted
     ),
+    // Ten counters, the known part counted off in green: the missing part
+    // is what is left to count.
+    steps: [
+      WalkthroughStep(
+        prompt:
+            'Here are 10 dots. $a ${a == 1 ? 'is' : 'are'} counted. '
+            'How many are left?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          a, // gave the part that was counted
+          10, // gave the whole
+        ], answer: correct),
+        diagram: AreaGridSpec.count(
+          cols: 5,
+          count: 10,
+          countedObjects: a,
+          askingObjects: correct,
+        ),
+      ),
+    ],
     explanation: [
       'To find the missing part, subtract: 10 − $a = $correct.',
       'Check: $a + $correct = 10.',
@@ -171,6 +192,38 @@ GeneratedQuestion associativeAdd(Random rand) {
       rand,
       misconception: sum + 1,
     ),
+    // What changed between the two lines, then the sum it leaves alone.
+    steps: [
+      WalkthroughStep(
+        prompt: 'Both lines add $a, $b and $c in that order. What moved?',
+        answer: 'Only the parentheses',
+        distractors: const ['The numbers', 'The signs', 'Nothing'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('$lhs = $sum'),
+            WorkLine('$rhs = ?'),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'Moving the parentheses keeps the sum. What is it?',
+        answer: '$sum',
+        distractors: stepDistractors([
+          sum + 1,
+          // Only the sum inside the parentheses.
+          if (leftFirst) b + c else a + b,
+          sum - 1,
+        ], answer: sum),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('$lhs = $sum'),
+            WorkLine('$rhs = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    ],
     explanation: [
       'Associative: regrouping addends gives the same sum.',
       '$lhs = $rhs = $sum.',
@@ -207,11 +260,67 @@ GeneratedQuestion add2digitMultipleOf10(Random rand) {
       rand,
       misconception: correct + 10, // added one too many tens
     ),
+    steps: _add2digitMultipleOf10Steps(a, b),
     explanation: [
       tensLine,
       'The ones stay ${a % 10}, so $a + $b = $correct.',
     ],
   );
+}
+
+/// Walk-through of `a + b` where `b` is whole tens: add the tens, then
+/// put the ones of `a` back, which never changed.
+List<WalkthroughStep> _add2digitMultipleOf10Steps(int a, int b) {
+  final aTens = a ~/ 10;
+  final bTens = b ~/ 10;
+  final ones = a % 10;
+  final tens = aTens + bTens;
+  final correct = a + b;
+  String tensOf(int n) => n == 1 ? '1 ten' : '$n tens';
+  final problem = WorkLine('$a + $b = ?');
+  return [
+    WalkthroughStep(
+      prompt:
+          '$a has ${tensOf(aTens)}. $b has ${tensOf(bTens)}. '
+          'How many tens is that in all?',
+      answer: '$tens',
+      distractors: stepDistractors([
+        tens + 1, // one ten too many
+        ones + bTens, // added the tens to the ones
+        correct, // gave the whole sum
+      ], answer: tens),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine(
+            '${tensOf(aTens)} + ${tensOf(bTens)} = ? tens',
+            mark: DiagramMark.asking,
+          ),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: ones == 0
+          ? 'There are no ones to add. What number is $tens tens?'
+          : 'The ones stay $ones. What number is $tens tens and '
+                '$ones ${ones == 1 ? 'one' : 'ones'}?',
+      answer: '$correct',
+      distractors: stepDistractors([
+        correct + 10, // one ten too many
+        tens + ones, // added the tens and ones as plain numbers
+        if (ones != 0) ones * 10 + tens, // digits the wrong way round
+      ], answer: correct),
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(
+            '${tensOf(aTens)} + ${tensOf(bTens)} = ${tensOf(tens)}',
+            mark: DiagramMark.worked,
+          ),
+          WorkLine('$a + $b = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -288,8 +397,107 @@ GeneratedQuestion addSubFluencyWithin20(Random rand) {
       // Misconception: did the other operation.
       misconception: isAdd ? (a - b).abs() : a + b,
     ),
+    steps: _fluencyWithin20Steps(a, b, isAdd: isAdd),
     explanation: ['$a $op $b = $correct'],
   );
+}
+
+/// Walk-through of a fact within 20. A fact that crosses ten stops at ten
+/// on the way (8 + 5 is 2 to reach 10, then 3 more; 13 − 5 is 3 back to
+/// 10, then 2 more); any other fact is one hop on a number line. An
+/// addition starts from its bigger number.
+List<WalkthroughStep> _fluencyWithin20Steps(
+  int a,
+  int b, {
+  required bool isAdd,
+}) {
+  final start = isAdd ? max(a, b) : a;
+  final move = isAdd ? min(a, b) : b;
+  final end = isAdd ? start + move : start - move;
+  final sign = isAdd ? '+' : '−';
+  // Only the ten the hop stays inside, so the ticks stay countable.
+  final bottom = min(start, end) >= 10 ? 10 : 0;
+  final top = max(start, end) <= 10 ? 10 : 20;
+  // A fact that crosses ten goes to ten first, then the rest.
+  final toTen = isAdd ? 10 - start : start - 10;
+  final crosses = toTen > 0 && toTen < move;
+  final rest = move - toTen;
+
+  NumberLineSpec line(List<NumberLineHop> hops, int landing) => NumberLineSpec(
+    min: bottom,
+    max: top,
+    divisions: top - bottom,
+    markedPoints: [start],
+    hops: hops,
+    ticks: [
+      NumberLineTick(
+        value: start,
+        mark: DiagramMark.worked,
+        label: '$start',
+      ),
+      NumberLineTick(value: landing, mark: DiagramMark.asking, label: '?'),
+    ],
+  );
+
+  // The other operation, one hop too many, one hop short.
+  final slips = isAdd
+      ? [(a - b).abs(), end + 1, end - 1]
+      : [a + b, end - 1, end + 1];
+  if (!crosses) {
+    return [
+      WalkthroughStep(
+        prompt:
+            'Start at $start. Hop ${isAdd ? 'on' : 'back'} $move. '
+            'Where do you land?',
+        answer: '$end',
+        distractors: stepDistractors(slips, answer: end),
+        diagram: line([
+          NumberLineHop(
+            from: start,
+            to: end,
+            label: '$sign$move',
+            mark: DiagramMark.asking,
+          ),
+        ], end),
+      ),
+    ];
+  }
+  // Crossing ten is two small sums, and twenty ticks are too fine to count
+  // on a phone: the working goes on a board instead.
+  final problem = WorkLine('$a $sign $b = ?');
+  return [
+    WalkthroughStep(
+      prompt: isAdd
+          ? 'Start with the bigger number, $start. How many more make 10?'
+          : 'How many do you take from $start to get to 10?',
+      answer: '$toTen',
+      distractors: stepDistractors([
+        move, // gave the whole number to add or take away
+        toTen + 1,
+        toTen - 1,
+      ], answer: toTen),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$start $sign ? = 10', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: isAdd
+          ? 'That used $toTen of the $move. Now add the other $rest.'
+          : 'That took $toTen of the $move. Now take away the other $rest.',
+      answer: '$end',
+      distractors: stepDistractors(slips, answer: end),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$start $sign $toTen = 10', mark: DiagramMark.worked),
+          WorkLine('10 $sign $rest = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -865,11 +1073,63 @@ GeneratedQuestion powersOf10(Random rand) {
       '${_pow10(exp + 1)}',
       if (10 * exp != correct) '${10 * exp}' else '${_pow10(exp + 2)}',
     ],
+    steps: _powersOf10Steps(exp),
     explanation: [
       '10${sup(exp)} means 10 used as a factor $exp times.',
       'That is a 1 followed by $exp zeros: $correct.',
     ],
   );
+}
+
+/// Walk-through of `10ⁿ`: the small number counts the tens multiplied,
+/// then the product written out is a 1 with that many zeros.
+List<WalkthroughStep> _powersOf10Steps(int exp) {
+  final correct = _pow10(exp);
+  final power = '10${sup(exp)}';
+  final product = [for (var i = 0; i < exp; i++) '10'].join(' × ');
+  final slips = stepDistractors([
+    _pow10(exp - 1), // one zero too few
+    _pow10(exp + 1), // one zero too many
+    10 * exp, // multiplied 10 by the small number
+  ], answer: correct);
+  if (exp == 1) {
+    return [
+      WalkthroughStep(
+        prompt: 'The small 1 says: use 10 just one time. What is $power?',
+        answer: '$correct',
+        distractors: slips,
+        diagram: WorkBoardSpec(
+          lines: [WorkLine('$power = ?', mark: DiagramMark.asking)],
+        ),
+      ),
+    ];
+  }
+  return [
+    WalkthroughStep(
+      prompt: 'How many 10s does the small number say to multiply?',
+      answer: '$exp',
+      distractors: stepDistractors([
+        10, // gave the big number
+        exp + 1,
+        exp - 1,
+      ], answer: exp),
+      diagram: WorkBoardSpec(
+        lines: [WorkLine('$power = ?', mark: DiagramMark.asking)],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Each 10 puts a zero after the 1. What number is it?',
+      answer: '$correct',
+      distractors: slips,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine('$power ='),
+          WorkLine(product, mark: DiagramMark.worked),
+          const WorkLine('= ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 int _pow10(int exp) {

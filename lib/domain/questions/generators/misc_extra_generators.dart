@@ -51,6 +51,38 @@ GeneratedQuestion amPm(Random rand) {
     correctAnswer: correct,
     answerFormat: AnswerFormat.string,
     distractors: [wrong],
+    // Which half of the day the words point to, then its name.
+    steps: [
+      WalkthroughStep(
+        prompt: 'Noon is the middle of the day. Is this before or after it?',
+        answer: isAm ? 'Before noon' : 'After noon',
+        distractors: [if (isAm) 'After noon' else 'Before noon'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          story: '$hour:$mm $ctx',
+          storyHighlights: [ctx],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: isAm
+            ? 'Times before noon have one name. Is it a.m. or p.m.?'
+            : 'Times after noon have one name. Is it a.m. or p.m.?',
+        answer: correct,
+        distractors: [wrong],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          story: '$hour:$mm $ctx',
+          lines: [
+            WorkLine(
+              isAm ? 'before noon' : 'after noon',
+              mark: DiagramMark.worked,
+            ),
+          ],
+        ),
+      ),
+    ],
     // No trailing period after "a.m." / "p.m." — it doubled up.
     explanation: ['"$ctx" tells you it is $correct'],
   );
@@ -176,15 +208,61 @@ GeneratedQuestion triangleInequalityRecognize(Random rand) {
     if (isValid == wantValid) break;
   }
   final correct = wantValid ? 'Yes' : 'No';
+  final distractors = [
+    if (wantValid) 'No' else 'Yes',
+    'Only if it is a right triangle',
+    'Only if it is equilateral',
+  ];
+  // The test on these sides: the two shorter ones, end to end, have to be
+  // longer than the longest or they cannot meet above it.
+  final sorted = [a, b, c]..sort();
+  final reach = sorted[0] + sorted[1];
+  final longest = sorted[2];
+  final sidesLine = WorkLine('Sides: $a, $b, $c');
   return GeneratedQuestion(
     conceptId: 'triangle_inequality_recognize',
     prompt: 'Can a triangle have sides of length $a, $b, and $c?',
     correctAnswer: correct,
     answerFormat: AnswerFormat.string,
-    distractors: [
-      if (wantValid) 'No' else 'Yes',
-      'Only if it is a right triangle',
-      'Only if it is equilateral',
+    distractors: distractors,
+    steps: [
+      WalkthroughStep(
+        prompt: 'Add the two shortest sides. How long are they together?',
+        answer: '$reach',
+        distractors: stepDistractors([
+          sorted[1] + longest, // added the two longest
+          a + b + c, // added all three
+          longest, // gave the longest side
+        ], answer: reach),
+        diagram: WorkBoardSpec(
+          lines: [
+            sidesLine,
+            WorkLine(
+              '${sorted[0]} + ${sorted[1]} = ?',
+              mark: DiagramMark.asking,
+            ),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'To meet, they must be longer than $longest. '
+            'Can this be a triangle?',
+        answer: correct,
+        distractors: distractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            sidesLine,
+            WorkLine(
+              'Two shortest: ${sorted[0]} + ${sorted[1]} = $reach',
+              mark: DiagramMark.worked,
+            ),
+            WorkLine('Longest: $longest', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
     ],
     explanation: [
       'Each side must be less than the sum of the other two.',
@@ -467,6 +545,14 @@ GeneratedQuestion inspectSystemNoSolution(Random rand) {
     correctAnswer: correct,
     answerFormat: AnswerFormat.string,
     distractors: distractors,
+    steps: _inspectSystemSteps(
+      first: 'y = ${_fmtMx(m1)} ${_fmtB(b1)}'.trim(),
+      second: 'y = ${_fmtMx(m2)} ${_fmtB(b2)}'.trim(),
+      sameSlope: m1 == m2,
+      sameIntercept: b1 == b2,
+      correct: correct,
+      distractors: distractors,
+    ),
     explanation: [
       switch (outcome) {
         0 => 'The slopes differ, so the lines cross exactly once.',
@@ -478,6 +564,81 @@ GeneratedQuestion inspectSystemNoSolution(Random rand) {
       'So: $correct.',
     ],
   );
+}
+
+/// Walk-through of `inspect_system_no_solution`: compare the slopes, then
+/// (only when they match) the intercepts, then say how often such lines
+/// meet.
+List<WalkthroughStep> _inspectSystemSteps({
+  required String first,
+  required String second,
+  required bool sameSlope,
+  required bool sameIntercept,
+  required String correct,
+  required List<String> distractors,
+}) {
+  const worked = DiagramMark.worked;
+  final equations = [WorkLine(first), WorkLine(second)];
+  // The three real outcomes only: with the question's fourth choice, a
+  // two-line one, the last step does not fit a small phone.
+  final outcomes = [
+    for (final d in distractors)
+      if (!d.startsWith('Cannot')) d,
+  ];
+  WalkthroughStep choose(
+    String prompt,
+    String answer,
+    List<String> wrong,
+    List<WorkLine> found,
+  ) => WalkthroughStep(
+    prompt: prompt,
+    answer: answer,
+    distractors: wrong,
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: WorkBoardSpec(lines: [...equations, ...found]),
+  );
+  final slopes = choose(
+    'The slope is the number in front of x. Are the slopes the same?',
+    sameSlope ? 'Same slope' : 'Different slopes',
+    [if (sameSlope) 'Different slopes' else 'Same slope'],
+    const [],
+  );
+  if (!sameSlope) {
+    return [
+      slopes,
+      choose(
+        'Different slopes: the lines cross once. How many solutions?',
+        correct,
+        outcomes,
+        const [WorkLine('different slopes', mark: worked)],
+      ),
+    ];
+  }
+  return [
+    slopes,
+    choose(
+      'The y-intercept is the number on its own. Is it the same in both?',
+      sameIntercept ? 'Same y-intercept' : 'Different y-intercepts',
+      [if (sameIntercept) 'Different y-intercepts' else 'Same y-intercept'],
+      const [WorkLine('same slope', mark: worked)],
+    ),
+    choose(
+      sameIntercept
+          ? 'Both are the same line: every point fits. How many solutions?'
+          : 'Parallel lines never meet. How many solutions?',
+      correct,
+      outcomes,
+      [
+        WorkLine(
+          sameIntercept
+              ? 'same slope, same y-intercept'
+              : 'same slope, different y-intercepts',
+          mark: worked,
+        ),
+      ],
+    ),
+  ];
 }
 
 String _fmtMx(int m) {

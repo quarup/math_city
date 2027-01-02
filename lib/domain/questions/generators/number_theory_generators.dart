@@ -278,6 +278,7 @@ GeneratedQuestion primeOrComposite(Random rand) {
     prompt: 'Is $n prime or composite?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: _primeOrCompositeSteps(n, correct, distractors),
     explanation: [
       if (isPrime)
         '$n has no factors other than 1 and itself — it is prime.'
@@ -286,6 +287,94 @@ GeneratedQuestion primeOrComposite(Random rand) {
     ],
     answerFormat: AnswerFormat.string,
   );
+}
+
+/// Walk-through of `prime_or_composite`: look for a way to make [n] other
+/// than 1 × n, then name what was found. A composite number is split by
+/// its smallest factor; a prime is shown sitting between two neighbors in
+/// each small times table that could have held it.
+List<WalkthroughStep> _primeOrCompositeSteps(
+  int n,
+  String correct,
+  List<String> distractors,
+) {
+  var p = 2;
+  while (p * p <= n && n % p != 0) {
+    p++;
+  }
+  WalkthroughStep name(String prompt, List<WorkLine> lines) => WalkthroughStep(
+    prompt: prompt,
+    answer: correct,
+    // The question's choices with "of them" added: four short words would
+    // be set two to a row, where "composite" does not fit on a phone.
+    distractors: [distractors.first, 'neither of them', 'both of them'],
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: WorkBoardSpec(lines: lines),
+  );
+  if (n % p == 0 && p != n) {
+    final q = n ~/ p;
+    return [
+      WalkthroughStep(
+        prompt: 'Try sharing $n into $p equal groups. How many in each?',
+        answer: '$q',
+        distractors: stepDistractors([
+          q + 1,
+          q - 1,
+          n - p, // took away instead of sharing
+        ], answer: q),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('1 × $n = $n'),
+            WorkLine('$p × ? = $n', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      name('$n can be made without using 1. Is $n prime or composite?', [
+        WorkLine('1 × $n = $n'),
+        WorkLine('$p × $q = $n', mark: DiagramMark.worked),
+      ]),
+    ];
+  }
+  // The tables worth trying: a factor pair always has one number whose
+  // square is no bigger than n.
+  final tables = [
+    for (final t in const [2, 3, 5, 7])
+      if (t * t <= n) t,
+  ];
+  final tablesText = switch (tables.length) {
+    1 => '${tables.single}',
+    2 => '${tables[0]} or ${tables[1]}',
+    _ =>
+      '${tables.sublist(0, tables.length - 1).join(', ')} '
+          'or ${tables.last}',
+  };
+  return [
+    WalkthroughStep(
+      prompt: 'Is $n in the times table of $tablesText?',
+      answer: 'No',
+      distractors: [
+        if (tables.length == 1)
+          'Yes'
+        else
+          for (final t in tables) 'Yes, the $t times table',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          for (final t in tables)
+            WorkLine(
+              '$t × ${n ~/ t} = ${n - n % t},  '
+              '$t × ${n ~/ t + 1} = ${n - n % t + t}',
+            ),
+        ],
+      ),
+    ),
+    name('Only 1 × $n makes $n. Is $n prime or composite?', [
+      WorkLine('1 × $n = $n', mark: DiagramMark.worked),
+    ]),
+  ];
 }
 
 bool _isPrime(int n) {
@@ -550,6 +639,7 @@ GeneratedQuestion sqrtPerfectSquares(Random rand) {
     prompt: 'What is √$square?',
     correctAnswer: correct,
     distractors: _wholeDistractors(root, candidates, rand),
+    steps: _rootSteps(root, cube: false),
     explanation: [
       '√$square = the number whose square is $square.',
       '$root × $root = $square, so √$square = $root.',
@@ -581,11 +671,75 @@ GeneratedQuestion cbrtPerfectCubes(Random rand) {
     prompt: 'What is ∛$cube?',
     correctAnswer: correct,
     distractors: _wholeDistractors(root, candidates, rand),
+    steps: _rootSteps(root, cube: true),
     explanation: [
       '∛$cube = the number whose cube is $cube.',
       '$root × $root × $root = $cube, so ∛$cube = $root.',
     ],
   );
+}
+
+/// Walk-through of a square or cube root: the root written as a product
+/// with the same number in every blank. A root past a landmark the kid
+/// knows (5 × 5, 10 × 10, 5 × 5 × 5) is first placed above or below it.
+List<WalkthroughStep> _rootSteps(int root, {required bool cube}) {
+  final times = cube ? 3 : 2;
+  int power(int n) => cube ? n * n * n : n * n;
+  String product(String n) => [for (var i = 0; i < times; i++) n].join(' × ');
+  final target = power(root);
+  final question = WorkLine(
+    cube ? 'cube root of $target = ?' : '√$target = ?',
+  );
+  // The landmark just below the root, when the root is beyond the facts a
+  // kid knows cold.
+  final landmark = switch (root) {
+    > 10 => 10,
+    > 5 && < 10 => 5,
+    _ => null,
+  };
+  final landmarkLine = landmark == null
+      ? null
+      : WorkLine('${product('$landmark')} = ${power(landmark)}');
+  final blanks = cube ? 'all three blanks' : 'both blanks';
+  return [
+    if (landmark != null)
+      WalkthroughStep(
+        prompt:
+            '${product('$landmark')} is ${power(landmark)}. '
+            'Is the number for $target bigger or smaller than $landmark?',
+        answer: 'Bigger than $landmark',
+        distractors: ['Smaller than $landmark', 'Exactly $landmark'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            question,
+            landmarkLine!,
+            WorkLine('${product('?')} = $target', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: landmark == null
+          ? 'The same number goes in $blanks. Which number?'
+          : 'It is bigger than $landmark. '
+                'Which number goes in $blanks?',
+      answer: '$root',
+      distractors: stepDistractors([
+        root + 1,
+        root - 1,
+        target ~/ times, // shared instead of finding the root
+      ], answer: root),
+      diagram: WorkBoardSpec(
+        lines: [
+          question,
+          if (landmarkLine != null)
+            WorkLine(landmarkLine.text, mark: DiagramMark.worked),
+          WorkLine('${product('?')} = $target', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
