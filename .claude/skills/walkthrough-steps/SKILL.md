@@ -61,6 +61,52 @@ the build changed* before you start.
    must make sense when its answer is simply handed over; don't build a
    step whose point is lost that way (for example "guess a number").
 
+## Facts and names
+
+Two families have nothing to work out in several operations, so their
+walk-through is short: **one or two steps**, and never more than three.
+A step here teaches a *way to get the answer next time*, on the same
+problem with the same numbers. A missed question of these families also
+comes back as the block's last question (`fact_concepts.dart`), so the
+kid gets to use the way once more without help.
+
+**Facts (the recall family): a strategy, with a picture where one fits.**
+The first step asks for the half-way number of a strategy a teacher would
+teach for this exact fact; the last step is the fact.
+
+- Adding and taking away within 10: the two groups as counters
+  (`AreaGridSpec` count layout) or a hop on a `NumberLineSpec`; one step
+  ("Start at 6. Count on 3 more. Where do you land?") is enough.
+- Crossing ten (8 + 5, 13 − 5): make ten. "How many more does 8 need to
+  make 10?" then "10 and 3 more?".
+- Two-digit mental sums: break apart tens and ones on a work board.
+- Multiplication: a known fact plus a bit. ×2 is a double, ×4 a double
+  of the double, ×5 half of ×10, ×6 is ×5 plus one more group, ×9 is ×10
+  take away one group, 7 × 8 is 5 × 8 and 2 × 8. An array
+  (`AreaGridSpec`) split in two colors shows the two parts.
+- Division: the multiplication it undoes ("? × 6 = 42").
+- Counting on and skip counting: the numbers so far on a number line or
+  board, "How big is each jump?", then the next number.
+- Squares, cubes, powers of ten: the product written out on the board.
+
+Pick the strategy from the numbers of the question (8 + 2 needs no
+make-ten; 9 + 6 does). When no strategy beats knowing it (2 + 1), use a
+single counting step on the picture.
+
+**Names (the names family): the defining feature first, then the name.**
+Step one asks about the feature that decides the answer, observed on
+this very instance, with that part of the picture orange: "How many
+sides does it have?", "Do these two lines ever meet?", "Can 21 be shared
+into equal groups: 3 × ? = 21". The last step asks for the name or the
+verdict, its choices being the question's own. For a rule or property
+("which shows the commutative property?") the feature is what changed and
+what stayed: "Are the numbers the same on both sides? What moved?".
+
+Do not invent a feature step where the feature *is* the answer (which
+numeral is this?). There a single step that points at the thing, or no
+walk-through at all, is right: list the concept as skipped with the
+reason.
+
 ## The API in short
 
 ```dart
