@@ -446,10 +446,14 @@ GeneratedQuestion scaledPictureGraph(Random rand) {
     scale: scale,
   );
   final drawn = iconCounts[askIdx];
+  // The fruit graph is a survey: its pictures stand for kids, not fruit.
+  final question = ctx.title == 'Favorite fruit'
+      ? 'How many kids chose ${plurals[askIdx]}?'
+      : 'How many ${plurals[askIdx]} are there?';
 
   return GeneratedQuestion(
     conceptId: 'scaled_picture_graph',
-    prompt: 'How many ${plurals[askIdx]} are there?',
+    prompt: question,
     diagram: graph,
     correctAnswer: '$correct',
     distractors: integerDistractorsWith(
@@ -482,7 +486,7 @@ GeneratedQuestion scaledPictureGraph(Random rand) {
         ),
       ),
       WalkthroughStep(
-        prompt: 'So how many ${plurals[askIdx]} are there?',
+        prompt: 'So ${question.replaceFirst('How', 'how')}',
         answer: '$correct',
         distractors: stepDistractors([
           drawn,

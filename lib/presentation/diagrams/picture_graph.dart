@@ -19,12 +19,13 @@ class PictureGraph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final titleStyle =
-        (theme.textTheme.titleSmall ?? const TextStyle(fontSize: 13)).copyWith(
+    final titleStyle = (theme.textTheme.titleSmall ?? const TextStyle())
+        .copyWith(
+          fontSize: 17,
           fontWeight: FontWeight.bold,
         );
-    final labelStyle =
-        theme.textTheme.labelMedium ?? const TextStyle(fontSize: 12);
+    final labelStyle = (theme.textTheme.labelMedium ?? const TextStyle())
+        .copyWith(fontSize: 15);
     // letterSpacing keeps a visible gap between icons — some emoji
     // advance widths are tighter than the glyph, so repeated icons
     // (rain clouds, dog ears) touched and became uncountable.
@@ -94,41 +95,54 @@ class PictureGraph extends StatelessWidget {
                     : const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 child: SpokenLabel(
                   'Each picture = ${spec.scale}',
+                  // The answer depends on the key, so it is the largest
+                  // text of the graph.
                   style: labelStyle.copyWith(
-                    fontStyle: FontStyle.italic,
+                    fontSize: 18,
                     color: markInk(spec.keyMark),
-                    fontWeight: spec.keyMark == DiagramMark.none
-                        ? null
-                        : FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (spec.footer.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            DecoratedBox(
-              decoration: _markBox(spec.footerMark) ?? const BoxDecoration(),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                child: Text(
-                  spec.footer,
-                  style: TextStyle(
-                    fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: markInk(spec.footerMark),
                   ),
                 ),
               ),
             ),
           ],
+          if (spec.footer.isNotEmpty)
+            DiagramFooter(text: spec.footer, mark: spec.footerMark),
         ],
       ),
     );
   }
+}
+
+/// The line of working under a chart or a plane (`9 − 5 = ?`), boxed in
+/// its mark's color. Shared by the graph widgets.
+class DiagramFooter extends StatelessWidget {
+  const DiagramFooter({required this.text, required this.mark, super.key});
+
+  final String text;
+  final DiagramMark mark;
+
+  /// Height to set aside for it, its gap above included.
+  static const double height = 48;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: DecoratedBox(
+      decoration: _markBox(mark) ?? const BoxDecoration(),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: markInk(mark),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// The box around a marked part: soft wash, 2 dp outline. Null for

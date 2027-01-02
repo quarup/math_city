@@ -903,6 +903,8 @@ class BarChartSpec extends DiagramSpec {
     this.guideBars = const [],
     this.axisMark = DiagramMark.none,
     this.axisNote = '',
+    this.footer = '',
+    this.footerMark = DiagramMark.none,
   }) : assert(labels.length == values.length, 'labels & values must align'),
        assert(labels.length >= 2, 'need at least 2 bars'),
        assert(scale > 0, 'scale must be > 0'),
@@ -947,6 +949,11 @@ class BarChartSpec extends DiagramSpec {
 
   /// Short text above the y-axis in [axisMark]'s color, e.g. `by 5s`.
   final String axisNote;
+
+  /// One line of working under the chart (`9 − 5 = ?`), in [footerMark]'s
+  /// color. Empty draws nothing.
+  final String footer;
+  final DiagramMark footerMark;
 }
 
 /// A semicircular protractor with one ray fixed along the 0°-180° base
@@ -2305,6 +2312,9 @@ class CoordinatePlaneSpec extends DiagramSpec {
     this.lines = const [],
     this.polygons = const [],
     this.segments = const [],
+    this.axisNames = false,
+    this.footer = '',
+    this.footerMark = DiagramMark.none,
   }) : assert(maxX > minX, 'maxX must be > minX'),
        assert(maxY > minY, 'maxY must be > minY');
 
@@ -2324,6 +2334,15 @@ class CoordinatePlaneSpec extends DiagramSpec {
 
   /// Walk-through only: marked stretches (rise, run) drawn over the lines.
   final List<CoordinatePlaneSegment> segments;
+
+  /// Writes `x` and `y` at the ends of the two axes, for a question that
+  /// talks about x-values and y-values.
+  final bool axisNames;
+
+  /// One line of working under the plane (`4² + 3² = 16 + ?`), in
+  /// [footerMark]'s color. Empty draws nothing.
+  final String footer;
+  final DiagramMark footerMark;
 }
 
 /// One line of working on a [WorkBoardSpec]: a short piece of maths

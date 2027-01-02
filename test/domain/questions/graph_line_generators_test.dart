@@ -89,5 +89,27 @@ void main() {
         expect(slopesSeen, {-2, -1, 1, 2});
       },
     );
+
+    test('the dashed line is the line of best fit of the dots', () {
+      for (var i = 0; i < _iterations; i++) {
+        final q = _gen(registry, 'informal_line_of_fit', i);
+        final spec = q.diagram! as ScatterPlotSpec;
+        final line = spec.lineOfFit!;
+        final m = (line.y2 - line.y1) ~/ 2;
+        final b = line.y1 + m;
+        var sum = 0;
+        var lean = 0;
+        for (final p in spec.points) {
+          final gap = p.y - (m * p.x + b);
+          expect(gap.abs(), lessThanOrEqualTo(1));
+          expect(p.x.abs(), lessThan(spec.maxX));
+          expect(p.y.abs(), lessThan(spec.maxY));
+          sum += gap;
+          lean += gap * p.x;
+        }
+        // Least squares: no gap on average, and none that grows with x.
+        expect((sum, lean), (0, 0), reason: 'seed $i');
+      }
+    });
   });
 }

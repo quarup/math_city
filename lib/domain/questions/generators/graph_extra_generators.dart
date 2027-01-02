@@ -19,6 +19,9 @@ List<String> _distinctStrings(String correct, List<String> candidates) {
   return out.take(3).toList();
 }
 
+/// [n] with a true minus sign.
+String _signed(int n) => n >= 0 ? '$n' : '−${-n}';
+
 String _qualSlopeExplanation() =>
     'Positive slope → increasing; negative slope → decreasing; '
     'zero slope → constant.';
@@ -180,14 +183,14 @@ GeneratedQuestion graphProportionalSlope(Random rand) {
         x2: 1,
         y2: k,
         mark: riseMark,
-        label: riseMark == DiagramMark.worked ? '$k' : '?',
+        label: riseMark == DiagramMark.worked ? _signed(k) : '?',
       ),
     ],
   );
-  final questionDistractors = _distinctStrings('$k', [
-    '${-k}', // sign flip
-    '${k + 1}',
-    '${k - 1}',
+  final questionDistractors = _distinctStrings(_signed(k), [
+    _signed(-k), // sign flip
+    _signed(k + 1),
+    _signed(k - 1),
     '$magnitude', // dropped sign
     '0',
   ]);
@@ -211,10 +214,10 @@ GeneratedQuestion graphProportionalSlope(Random rand) {
         ),
       ],
     ),
-    correctAnswer: '$k',
+    correctAnswer: _signed(k),
     distractors: questionDistractors,
     explanation: [
-      'When x = 1, y = $k. So the slope is $k.',
+      'When x = 1, y = ${_signed(k)}. So the slope is ${_signed(k)}.',
     ],
     // Always answered from choices (see multipleChoiceOnly below), so the
     // format says so too: nothing then expects a number pad here.
@@ -226,21 +229,25 @@ GeneratedQuestion graphProportionalSlope(Random rand) {
             ? 'From 0, go 1 to the right. The line is $magnitude down. '
                   'What is the rise?'
             : 'From 0, go 1 to the right. How far up is the line?',
-        answer: '$k',
-        distractors: stepDistractors([
-          -k,
-          1,
-          k + 1,
-          k - 1,
-        ], answer: k),
+        answer: _signed(k),
+        distractors: _distinctStrings(_signed(k), [
+          _signed(-k),
+          '1',
+          _signed(k + 1),
+          _signed(k - 1),
+        ]),
         entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
         diagram: plane(DiagramMark.asking),
       ),
       WalkthroughStep(
-        prompt: 'The slope k is rise ÷ run. What is $k\u00A0÷\u00A01?',
-        answer: '$k',
+        prompt:
+            'The slope k is rise ÷ run. '
+            'What is ${_signed(k)}\u00A0÷\u00A01?',
+        answer: _signed(k),
         distractors: questionDistractors,
         entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
         diagram: plane(DiagramMark.worked),
       ),
     ],
@@ -369,7 +376,7 @@ GeneratedQuestion qualitativeGraphFeatures(Random rand) {
     distractors: distractors,
     explanation: [
       _qualSlopeExplanation(),
-      'Here the slope is $slope, so the function is $correct.',
+      'Here the slope is ${_signed(slope)}, so the function is $correct.',
     ],
     answerFormat: AnswerFormat.string,
     steps: steps,

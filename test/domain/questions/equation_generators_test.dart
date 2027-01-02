@@ -475,9 +475,9 @@ void main() {
         final x = _parseSigned(am!.group(1)!);
         final y = _parseSigned(am.group(2)!);
         // Pull the two RHS expressions out and evaluate at x.
-        // Prompt is "Solve the system: y = ... and y = ....".
+        // Prompt is "Solve the system:", then one equation per line.
         final pmatch = RegExp(
-          r'^Solve the system: y = (.*) and y = (.*)\.$',
+          r'^Solve the system:\ny = (.*)\ny = (.*)$',
         ).firstMatch(q.prompt);
         expect(pmatch, isNotNull, reason: q.prompt);
         for (final side in [pmatch!.group(1)!, pmatch.group(2)!]) {
@@ -491,11 +491,11 @@ void main() {
   group('solve_system_elimination', () {
     test('answer (x, y) satisfies both equations', () {
       final ans = RegExp(r'^\((−?\d+), (−?\d+)\)$');
-      // Prompt: "Solve the system: ax + by = c1 and dx − by = c2."
+      // Prompt: "Solve the system:", "ax + by = c1", "dx − by = c2".
       // (Where coefficient "1" is rendered as "x" or "y" with no leading 1.)
       final p = RegExp(
-        r'^Solve the system: ((?:\d+)?x) \+ ((?:\d+)?y) = (−?\d+) '
-        r'and ((?:\d+)?x) − ((?:\d+)?y) = (−?\d+)\.$',
+        r'^Solve the system:\n((?:\d+)?x) \+ ((?:\d+)?y) = (−?\d+)\n'
+        r'((?:\d+)?x) − ((?:\d+)?y) = (−?\d+)$',
       );
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'solve_system_elimination', i);

@@ -54,6 +54,7 @@ GeneratedQuestion ratioToCoordinatePairs(Random rand) {
     maxX: 3 * a + 2,
     minY: 0,
     maxY: 3 * b + 2,
+    axisNames: true,
     points: [
       CoordinatePlanePoint(
         x: a,
@@ -104,6 +105,7 @@ GeneratedQuestion ratioToCoordinatePairs(Random rand) {
       maxX: 3 * a + 2,
       minY: 0,
       maxY: 3 * b + 2,
+      axisNames: true,
       points: points,
     ),
     correctAnswer: correct,
@@ -243,7 +245,7 @@ GeneratedQuestion dependentIndependentVars(Random rand) {
       ),
     ] else
       WalkthroughStep(
-        prompt: 'Dependent means it depends on the other. Which one?',
+        prompt: 'Dependent means it depends. Which one depends on the other?',
         answer: correct,
         distractors: [wrong, 'Both vary together', 'Neither is a variable'],
         entry: StepEntry.choices,

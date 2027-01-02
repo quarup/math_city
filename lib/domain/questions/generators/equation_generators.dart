@@ -1546,7 +1546,8 @@ GeneratedQuestion solveTwoStepInequality(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'We divided by a positive $p. Which is the answer?',
+      prompt:
+          'Dividing by a positive number keeps the sign. Which is the answer?',
       answer: correct,
       distractors: [
         'x ${isGreater ? '<' : '>'} $boundary',
@@ -1973,7 +1974,7 @@ GeneratedQuestion solveSystemSubstitution(Random rand) {
     return 'y = $mPart $_minus ${-b}';
   }
 
-  final prompt = 'Solve the system: ${eqn(m1, b1)} and ${eqn(m2, b2)}.';
+  final prompt = 'Solve the system:\n${eqn(m1, b1)}\n${eqn(m2, b2)}';
 
   final candidates = <String>[
     // Misconception: swapped coords.
@@ -2180,8 +2181,8 @@ GeneratedQuestion solveSystemElimination(Random rand) {
       coeff == 1 ? varName : '$coeff$varName';
 
   final prompt =
-      'Solve the system: ${term(a, "x")} + ${term(b, "y")} = ${_signed(c1)} '
-      'and ${term(d, "x")} $_minus ${term(b, "y")} = ${_signed(c2)}.';
+      'Solve the system:\n${term(a, "x")} + ${term(b, "y")} = ${_signed(c1)}\n'
+      '${term(d, "x")} $_minus ${term(b, "y")} = ${_signed(c2)}';
 
   final candidates = <String>[
     // Swapped coords.

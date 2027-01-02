@@ -728,7 +728,10 @@ GeneratedQuestion pythagoreanDistanceCoords(Random rand) {
     DiagramMark bottom = DiagramMark.none,
     DiagramMark side = DiagramMark.none,
     DiagramMark slant = DiagramMark.none,
+    String work = '',
   }) => CoordinatePlaneSpec(
+    footer: work,
+    footerMark: DiagramMark.asking,
     minX: lo,
     maxX: hi,
     minY: lo,
@@ -830,12 +833,14 @@ GeneratedQuestion pythagoreanDistanceCoords(Random rand) {
           '${absDy * absDy + absDy}',
         ]),
         entry: StepEntry.choices,
-        diagram: plane(bottom: DiagramMark.worked, side: DiagramMark.worked),
+        diagram: plane(
+          bottom: DiagramMark.worked,
+          side: DiagramMark.worked,
+          work: '$absDx² + $absDy² = ${absDx * absDx} + ?',
+        ),
       ),
       WalkthroughStep(
-        prompt:
-            'Add the squares. What is '
-            '${absDx * absDx}\u00A0+\u00A0${absDy * absDy}?',
+        prompt: 'Add the squares of the two sides. What do you get?',
         answer: '$sumOfSquares',
         distractors: _planeStepChoices('$sumOfSquares', [
           '${sumOfSquares + 10}',
@@ -843,7 +848,11 @@ GeneratedQuestion pythagoreanDistanceCoords(Random rand) {
           '${sumOfSquares + 1}',
         ]),
         entry: StepEntry.choices,
-        diagram: plane(bottom: DiagramMark.worked, side: DiagramMark.worked),
+        diagram: plane(
+          bottom: DiagramMark.worked,
+          side: DiagramMark.worked,
+          work: '${absDx * absDx} + ${absDy * absDy} = ?',
+        ),
       ),
       WalkthroughStep(
         prompt:

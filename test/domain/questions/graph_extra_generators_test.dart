@@ -48,10 +48,23 @@ void main() {
     test('correct slope is non-zero integer', () {
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'graph_proportional_slope', i);
-        final k = int.parse(q.correctAnswer);
+        final k = int.parse(q.correctAnswer.replaceAll('−', '-'));
         expect(k, isNot(0));
         expect(k.abs(), inInclusiveRange(2, 5));
         _expectThreeDistinctDistractors(q);
+      }
+    });
+
+    test('every choice is written with a true minus sign', () {
+      for (var i = 0; i < _iterations; i++) {
+        final q = _gen(registry, 'graph_proportional_slope', i);
+        for (final text in [
+          q.correctAnswer,
+          ...q.distractors,
+          for (final s in q.steps!) ...[s.answer, ...s.distractors],
+        ]) {
+          expect(text, matches(r'^−?\d+$'), reason: 'seed $i');
+        }
       }
     });
   });

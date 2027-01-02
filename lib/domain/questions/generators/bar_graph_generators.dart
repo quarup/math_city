@@ -124,6 +124,7 @@ BarChartSpec _walkChart(
   List<int> guides = const [],
   DiagramMark axisMark = DiagramMark.none,
   String axisNote = '',
+  String footer = '',
 }) => BarChartSpec(
   title: base.title,
   labels: base.labels,
@@ -137,6 +138,8 @@ BarChartSpec _walkChart(
   guideBars: guides,
   axisMark: axisMark,
   axisNote: axisNote,
+  footer: footer,
+  footerMark: footer.isEmpty ? DiagramMark.none : DiagramMark.asking,
 );
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -320,6 +323,7 @@ GeneratedQuestion barGraphCompare(Random rand) {
           chart,
           marks: {hi: DiagramMark.worked, lo: DiagramMark.worked},
           notes: {hi: '${values[hi]}', lo: '${values[lo]}'},
+          footer: '${values[hi]} − ${values[lo]} = ?',
         ),
       ),
     ],

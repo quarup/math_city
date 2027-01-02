@@ -589,9 +589,10 @@ GeneratedQuestion functionDefinitionCheck(Random rand) {
     ),
     WalkthroughStep(
       prompt: repeatedX == null
-          ? 'Every x shows up once, so each has one y. Is this a function?'
-          : 'x = ${_signed(repeatedX)} goes to ${repeatedYs.join(' and to ')}: '
-                'two outputs. Is this a function?',
+          ? 'A function gives each x just one y. Is this a function?'
+          : 'A function gives each x just one y. '
+                'Here ${_signed(repeatedX)} goes to '
+                '${repeatedYs.join(' and ')}. Is this a function?',
       answer: correct,
       distractors: distractors,
       entry: StepEntry.choices,
@@ -602,7 +603,7 @@ GeneratedQuestion functionDefinitionCheck(Random rand) {
 
   return GeneratedQuestion(
     conceptId: 'function_definition_check',
-    prompt: 'Is this a function? $setText',
+    prompt: 'Is this a function?\n$setText',
     correctAnswer: correct,
     distractors: distractors,
     explanation: [

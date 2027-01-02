@@ -2,75 +2,113 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/diagrams/picture_graph.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [CoordinatePlaneSpec] as a grid with labelled axes and a set
 /// of marked, optionally-lettered points. Used by `plot_*_quadrant`,
 /// `read_first_quadrant`, and (later) transformations / graph generators.
 ///
-/// [cellSize] is the *requested* pixel size of each grid cell. The widget
-/// shrinks below this value to fit the available width when the parent
-/// constraint is narrower than the natural size — important for the
-/// `[-8, 8]` grid (17 cells × 24 px = 408 px, which exceeds typical
-/// phone widths). It never grows beyond the requested size.
+/// The grid takes the space it is offered: the full width, and the height
+/// of [room] when the caller knows it. Without a [room] it is laid out at
+/// a natural size of about [cellSize] per cell. Numbers and letters keep
+/// their size; where the cells get too small for a number each, every
+/// second one is written.
 class CoordinatePlane extends StatelessWidget {
-  const CoordinatePlane({required this.spec, this.cellSize = 24, super.key});
+  const CoordinatePlane({
+    required this.spec,
+    this.cellSize = 24,
+    this.room,
+    super.key,
+  });
 
   final CoordinatePlaneSpec spec;
   final double cellSize;
 
+  /// The space the plane may fill, if known.
+  final Size? room;
+
+  /// Space around the grid: numbers left and below, a little air (and the
+  /// axis names) right and above.
+  static const _margins = EdgeInsets.fromLTRB(28, 18, 20, 24);
+
+  /// The plot is at least this long on its longer side without a [room].
+  static const double _naturalSide = 260;
+
+  /// Limits of a cell when there is a [room]. Below the smaller one the
+  /// caller scales the whole picture down instead.
+  static const double _smallestCell = 11;
+  static const double _largestCell = 52;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    const gutter = 24.0;
     final cols = spec.maxX - spec.minX;
     final rows = spec.maxY - spec.minY;
-    return LayoutBuilder(
+    final footer = spec.footer;
+    final space = room;
+    final plane = LayoutBuilder(
       builder: (context, constraints) {
-        // Auto-shrink cellSize when the parent is narrower than the
-        // natural grid size. Never grow beyond the requested cellSize.
-        var effective = cellSize;
+        var effective = space == null
+            ? math.max(cellSize, _naturalSide / math.max(cols, rows))
+            : ((space.height -
+                          _margins.vertical -
+                          (footer.isEmpty ? 0 : DiagramFooter.height)) /
+                      rows)
+                  .clamp(_smallestCell, _largestCell);
         if (constraints.maxWidth.isFinite) {
-          final perCell = (constraints.maxWidth - 2 * gutter) / cols;
+          final perCell = (constraints.maxWidth - _margins.horizontal) / cols;
           if (perCell > 0) effective = math.min(effective, perCell);
         }
-        final width = cols * effective;
-        final height = rows * effective;
         return SizedBox(
-          width: width + 2 * gutter,
-          height: height + 2 * gutter,
+          width: cols * effective + _margins.horizontal,
+          height: rows * effective + _margins.vertical,
           child: CustomPaint(
             painter: _CoordinatePlanePainter(
               spec: spec,
               cellSize: effective,
-              gutter: gutter,
+              origin: _margins.topLeft,
               gridColor: theme.colorScheme.outlineVariant,
               axisColor: theme.colorScheme.onSurface,
               pointColor: theme.colorScheme.primary,
               haloColor: theme.colorScheme.surface,
               solidLineColor: theme.colorScheme.primary,
               dashedLineColor: theme.colorScheme.tertiary,
-              labelStyle:
-                  theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11),
+              labelStyle: (theme.textTheme.labelSmall ?? const TextStyle())
+                  .copyWith(fontSize: 13, letterSpacing: 0),
               pointLabelStyle:
-                  (theme.textTheme.labelMedium ?? const TextStyle(fontSize: 13))
-                      .copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.primary,
-                      ),
+                  (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
+                    fontSize: 16,
+                    // The label's box is its letters: room around it is
+                    // what the placing below is about.
+                    height: 1.1,
+                    fontWeight: FontWeight.bold,
+                    color: theme.colorScheme.primary,
+                  ),
             ),
           ),
         );
       },
     );
+    if (footer.isEmpty) return plane;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        plane,
+        DiagramFooter(text: footer, mark: spec.footerMark),
+      ],
+    );
   }
 }
+
+/// [n] with a true minus sign, as an axis number.
+String signedNumber(int n) => n < 0 ? '\u2212${-n}' : '$n';
 
 class _CoordinatePlanePainter extends CustomPainter {
   _CoordinatePlanePainter({
     required this.spec,
     required this.cellSize,
-    required this.gutter,
+    required this.origin,
     required this.gridColor,
     required this.axisColor,
     required this.pointColor,
@@ -83,7 +121,9 @@ class _CoordinatePlanePainter extends CustomPainter {
 
   final CoordinatePlaneSpec spec;
   final double cellSize;
-  final double gutter;
+
+  /// Where the plot's top-left corner is.
+  final Offset origin;
   final Color gridColor;
   final Color axisColor;
   final Color pointColor;
@@ -97,8 +137,8 @@ class _CoordinatePlanePainter extends CustomPainter {
   // bottom-left of the drawable area; y is flipped because Flutter's
   // y axis points down.
   Offset _pixel(num x, num y) {
-    final px = gutter + (x - spec.minX) * cellSize;
-    final py = gutter + (spec.maxY - y) * cellSize;
+    final px = origin.dx + (x - spec.minX) * cellSize;
+    final py = origin.dy + (spec.maxY - y) * cellSize;
     return Offset(px, py);
   }
 
@@ -127,25 +167,59 @@ class _CoordinatePlanePainter extends CustomPainter {
       canvas.drawLine(_pixel(spec.minX, 0), _pixel(spec.maxX, 0), axisPaint);
     }
 
-    // Tick labels along x and y. Place x-labels below the bottom edge and
-    // y-labels left of the left edge. Skip 0 on each axis to avoid label
-    // collisions at the origin.
+    // Numbers along x (under the bottom edge) and y (left of the left
+    // edge), without 0: that one is at the origin. Where cells are small
+    // the numbers shrink a little, then only every second one is written.
+    final widest = [
+      for (final n in [spec.minX, spec.maxX])
+        _layout(signedNumber(n), labelStyle).width,
+    ].reduce(math.max);
+    final shrink = (cellSize / (widest + 5)).clamp(0.78, 1.0);
+    final tickStyle = labelStyle.copyWith(
+      fontSize: (labelStyle.fontSize ?? 13) * shrink,
+      height: 1,
+    );
+    final xStep = widest * shrink + 3 > cellSize ? 2 : 1;
+    final yStep = (tickStyle.fontSize ?? 13) > cellSize ? 2 : 1;
     for (var x = spec.minX; x <= spec.maxX; x++) {
-      if (x == 0) continue;
-      _drawLabel(canvas, '$x', _pixel(x, spec.minY) + const Offset(0, 10));
+      if (x == 0 || x % xStep != 0) continue;
+      _drawTextStyled(
+        canvas,
+        signedNumber(x),
+        _pixel(x, spec.minY) + const Offset(0, 12),
+        tickStyle,
+      );
     }
     for (var y = spec.minY; y <= spec.maxY; y++) {
-      if (y == 0) continue;
-      _drawLabel(canvas, '$y', _pixel(spec.minX, y) + const Offset(-10, 0));
+      if (y == 0 || y % yStep != 0) continue;
+      final tp = _layout(signedNumber(y), tickStyle);
+      tp.paint(
+        canvas,
+        _pixel(spec.minX, y) + Offset(-6 - tp.width, -tp.height / 2),
+      );
     }
-    // Origin label "0" sits in the corner where both axes meet.
-    if (spec.minX <= 0 && 0 <= spec.maxX && spec.minY <= 0 && 0 <= spec.maxY) {
-      _drawLabel(canvas, '0', _pixel(0, 0) + const Offset(-8, 8));
+    final hasX = spec.minY <= 0 && 0 <= spec.maxY;
+    final hasY = spec.minX <= 0 && 0 <= spec.maxX;
+    if (spec.axisNames) {
+      final nameStyle = pointLabelStyle.copyWith(color: axisColor);
+      _drawTextStyled(
+        canvas,
+        'x',
+        _pixel(spec.maxX, hasX ? 0 : spec.minY) + const Offset(12, -4),
+        nameStyle,
+      );
+      _drawTextStyled(
+        canvas,
+        'y',
+        _pixel(hasY ? 0 : spec.minX, spec.maxY) + const Offset(11, -8),
+        nameStyle,
+      );
     }
 
     // The polygon edges, lines and axes: what a walk-through label should
     // not sit on when it has the choice.
     final strokes = <(Offset, Offset)>[];
+    final insides = <Path>[];
 
     // Polygons (drawn first, beneath lines and points). Each polygon is
     // auto-closed (last vertex → first).
@@ -161,6 +235,7 @@ class _CoordinatePlanePainter extends CustomPainter {
         }
       }
       path.close();
+      insides.add(path);
       for (var i = 0; i < poly.vertices.length; i++) {
         final a = poly.vertices[i];
         final b = poly.vertices[(i + 1) % poly.vertices.length];
@@ -218,13 +293,10 @@ class _CoordinatePlanePainter extends CustomPainter {
       }
     }
 
-    // Walk-through state. Labels placed so far and the strokes and dots
-    // they must keep clear of; only used while a walk-through is on the
-    // plane, so a plain question draws exactly as before.
-    final walking =
-        spec.segments.isNotEmpty ||
-        spec.points.any((p) => p.mark != DiagramMark.none);
+    // Labels placed so far and the strokes and dots they must keep clear
+    // of.
     final taken = <Rect>[];
+    final words = <Rect>[];
     // Every dot, with its ring when the step asks about it.
     final dots = [
       for (final p in spec.points)
@@ -233,46 +305,87 @@ class _CoordinatePlanePainter extends CustomPainter {
           radius: p.mark == DiagramMark.asking ? 14 : 6,
         ),
     ];
-    final segmentLabelStyle = pointLabelStyle.copyWith(fontSize: 16);
+    final segmentLabelStyle = pointLabelStyle;
     // Strokes as rows of small boxes (a slanted one has no useful
-    // bounding box), plus the `0` at the origin.
+    // bounding box).
     final soft = <Rect>[];
-    if (walking) {
-      final hasX = spec.minY <= 0 && 0 <= spec.maxY;
-      final hasY = spec.minX <= 0 && 0 <= spec.maxX;
-      if (hasX) strokes.add((_pixel(spec.minX, 0), _pixel(spec.maxX, 0)));
-      if (hasY) strokes.add((_pixel(0, spec.minY), _pixel(0, spec.maxY)));
-      if (hasX && hasY) {
+    void soften((Offset, Offset) stroke) {
+      final (a, b) = stroke;
+      final length = (b - a).distance;
+      if (length < 1) return;
+      for (var d = 0.0; d <= length; d += 5) {
         soft.add(
-          Rect.fromCenter(
-            center: _pixel(0, 0) + const Offset(-8, 8),
-            width: 10,
-            height: 12,
-          ),
+          Rect.fromCircle(center: a + (b - a) * (d / length), radius: 1.5),
         );
       }
-      for (final (a, b) in strokes) {
-        final length = (b - a).distance;
-        if (length < 1) continue;
-        for (var d = 0.0; d <= length; d += 5) {
-          soft.add(
-            Rect.fromCircle(center: a + (b - a) * (d / length), radius: 1.5),
-          );
+    }
+
+    strokes.forEach(soften);
+    for (final seg in spec.segments) {
+      soften((_pixel(seg.x1, seg.y1), _pixel(seg.x2, seg.y2)));
+    }
+    // The `0` goes in the corner under and left of the origin, or in
+    // another one when something is drawn there. When the origin is the
+    // corner of the plot it stands outside, clear of everything.
+    if (hasX && hasY) {
+      final tp = _layout('0', tickStyle);
+      const d = 9.0;
+      Rect? zero;
+      var least = 1 << 20;
+      for (final o in const [
+        Offset(-d, d),
+        Offset(d, d),
+        Offset(-d, -d),
+        Offset(d, -d),
+      ]) {
+        final box = Rect.fromCenter(
+          center: _pixel(0, 0) + o,
+          width: tp.width,
+          height: tp.height,
+        );
+        final hits =
+            soft.where(box.inflate(1).overlaps).length +
+            3 * dots.where(box.overlaps).length;
+        if (hits < least) {
+          least = hits;
+          zero = box;
         }
       }
+      tp.paint(canvas, zero!.topLeft);
+      taken.add(zero);
     }
+    if (hasX) soften((_pixel(spec.minX, 0), _pixel(spec.maxX, 0)));
+    if (hasY) soften((_pixel(0, spec.minY), _pixel(0, spec.maxY)));
     // How bad a label at [r] is: on a dot, a walk-through stroke or
-    // another label is far worse than on a line of the picture.
+    // another label is far worse than on a line of the picture or inside
+    // a figure, or near another dot, which it could be taken for the
+    // name of.
     double cost(Rect r, {int? ownDot}) {
       var c = 0.0;
       for (final t in taken) {
         if (r.overlaps(t)) c += 100;
       }
       for (final (j, dot) in dots.indexed) {
-        if (j != ownDot && r.overlaps(dot)) c += 100;
+        if (j == ownDot) continue;
+        if (r.overlaps(dot)) {
+          c += 100;
+        } else if (ownDot == null) {
+          if (r.overlaps(dot.inflate(6))) c += 4;
+        } else if ((r.center - dot.center).distance <
+            1.1 * (r.center - dots[ownDot].center).distance) {
+          c += 8;
+        }
       }
       for (final t in soft) {
         if (r.overlaps(t)) c += 3;
+      }
+      // Side by side two labels read as one (`3 B`).
+      final wide = Rect.fromLTRB(r.left - 10, r.top, r.right + 10, r.bottom);
+      for (final w in words) {
+        if (wide.overlaps(w)) c += 6;
+      }
+      for (final path in insides) {
+        if (path.contains(r.center)) c += 8;
       }
       return c;
     }
@@ -283,7 +396,11 @@ class _CoordinatePlanePainter extends CustomPainter {
       Offset? pick;
       var least = double.infinity;
       for (final (i, o) in spots.indexed) {
-        final c = cost((o & box).inflate(2), ownDot: ownDot) + i * 0.5;
+        // The spots from the ninth on are further out: only when needed.
+        final c =
+            cost((o & box).inflate(2), ownDot: ownDot) +
+            i * 0.5 +
+            (i >= 8 ? 3 : 0);
         if (c < least) {
           least = c;
           pick = o;
@@ -319,6 +436,92 @@ class _CoordinatePlanePainter extends CustomPainter {
         );
       }
     }
+
+    // The points, with the guides and the ring of the one asked about.
+    final pointPaint = Paint()..color = pointColor;
+    for (final p in spec.points) {
+      final centre = _pixel(p.x, p.y);
+      if (p.mark == DiagramMark.asking) {
+        // Dashed guides down to the x axis and across to the y axis (or
+        // the plot edge when 0 is off the grid), and a ring on the point.
+        if (p.guides) {
+          final guide = Paint()
+            ..color = kStepAsking
+            ..strokeWidth = 2.5;
+          final ax = spec.minX <= 0 && 0 <= spec.maxX ? 0 : spec.minX;
+          final ay = spec.minY <= 0 && 0 <= spec.maxY ? 0 : spec.minY;
+          for (final end in [_pixel(p.x, ay), _pixel(ax, p.y)]) {
+            _drawDashed(canvas, centre, end, guide);
+            soften((centre, end));
+          }
+        }
+        canvas.drawCircle(
+          centre,
+          12,
+          Paint()
+            ..color = kStepAsking
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3,
+        );
+      }
+      canvas.drawCircle(centre, 5, pointPaint);
+    }
+
+    // The name of point [i].
+    void nameOf(int i) {
+      final p = spec.points[i];
+      final label = p.label;
+      if (label == null) return;
+      final centre = _pixel(p.x, p.y);
+      // The first of these spots around the dot that stays on the plot
+      // and is clear of everything else: a label may be long (`A (2, 3)`)
+      // and shares the plane with figures, axes and segment labels.
+      final style = pointLabelStyle.copyWith(color: markInk(p.mark));
+      final tp = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final up = centre.dy - 12 - tp.height / 2;
+      final down = centre.dy + 12 - tp.height / 2;
+      final spots = [
+        Offset(centre.dx + 8, up),
+        Offset(centre.dx - 8 - tp.width, up),
+        Offset(centre.dx + 8, down),
+        Offset(centre.dx - 8 - tp.width, down),
+        Offset(centre.dx - tp.width / 2, up - 10),
+        Offset(centre.dx - tp.width / 2, down + 10),
+        Offset(centre.dx + 12, centre.dy - tp.height / 2),
+        Offset(centre.dx - 12 - tp.width, centre.dy - tp.height / 2),
+        // Further out, when a figure or an axis crowds the dot.
+        Offset(centre.dx + 15, up - 6),
+        Offset(centre.dx - 15 - tp.width, up - 6),
+        Offset(centre.dx + 15, down + 6),
+        Offset(centre.dx - 15 - tp.width, down + 6),
+      ];
+      bool onPlot(Offset o) =>
+          o.dx >= plotRect.left &&
+          o.dx + tp.width <= size.width &&
+          o.dy >= 0 &&
+          o.dy + tp.height <= plotRect.bottom + 2;
+      final onPlotSpots = spots.where(onPlot).toList();
+      final (topLeft, onLine) = best(
+        onPlotSpots.isEmpty ? [spots.first] : onPlotSpots,
+        tp.size,
+        ownDot: i,
+      );
+      if (onLine && p.mark != DiagramMark.none) {
+        _paintPlate(canvas, topLeft & tp.size);
+      }
+      _paintHaloText(canvas, tp, label, style, topLeft);
+      taken.add(topLeft & tp.size);
+      words.add(topLeft & tp.size);
+    }
+
+    // The point a step is about gets the best spot for its name, then the
+    // values of the stretches, then the other names.
+    for (final (i, p) in spec.points.indexed) {
+      if (p.mark != DiagramMark.none) nameOf(i);
+    }
     for (final seg in spec.segments) {
       final label = seg.label;
       if (label == null || (seg.x1 == seg.x2 && seg.y1 == seg.y2)) continue;
@@ -332,14 +535,15 @@ class _CoordinatePlanePainter extends CustomPainter {
         textDirection: TextDirection.ltr,
       )..layout();
       // The label's top-left corner when it sits beside the point [t] of
-      // the way along the stretch, on its usual side or the other one.
-      Offset spot(double t, {required bool usual}) {
+      // the way along the stretch, on its usual side or the other one,
+      // and [far] further out than usual.
+      Offset spot(double t, {required bool usual, double far = 0}) {
         final at = a + (b - a) * t;
         if (seg.x1 == seg.x2) {
           // Beside a vertical stretch: right of it unless flipped.
           final right = usual != seg.labelFlipped;
           return Offset(
-            right ? at.dx + 10 : at.dx - 10 - tp.width,
+            right ? at.dx + 10 + far : at.dx - 10 - far - tp.width,
             at.dy - tp.height / 2,
           );
         }
@@ -348,7 +552,7 @@ class _CoordinatePlanePainter extends CustomPainter {
         final above = usual == (slanted != seg.labelFlipped);
         return Offset(
           at.dx - tp.width / 2,
-          (above ? at.dy - 14 : at.dy + 14) - tp.height / 2,
+          (above ? at.dy - 14 - far : at.dy + 14 + far) - tp.height / 2,
         );
       }
 
@@ -368,6 +572,10 @@ class _CoordinatePlanePainter extends CustomPainter {
         spot(0.7, usual: true),
         spot(0.3, usual: false),
         spot(0.7, usual: false),
+        for (final far in const [0.0, 9.0])
+          for (final usual in const [true, false])
+            for (final t in const [0.5, 0.2, 0.8])
+              spot(t, usual: usual, far: far),
       ];
       final fitting = spots.where(fits).toList();
       final (topLeft, onLine) = best(
@@ -377,90 +585,10 @@ class _CoordinatePlanePainter extends CustomPainter {
       if (onLine) _paintPlate(canvas, topLeft & tp.size);
       _paintHaloText(canvas, tp, label, style, topLeft);
       taken.add(topLeft & tp.size);
+      words.add(topLeft & tp.size);
     }
-
-    // Marked points. Draw the dot first; if the point has a label, render
-    // it just above-right of the dot so it never overlaps the dot itself.
-    final pointPaint = Paint()..color = pointColor;
     for (final (i, p) in spec.points.indexed) {
-      final centre = _pixel(p.x, p.y);
-      if (p.mark == DiagramMark.asking) {
-        // Dashed guides down to the x axis and across to the y axis (or
-        // the plot edge when 0 is off the grid), and a ring on the point.
-        if (p.guides) {
-          final guide = Paint()
-            ..color = kStepAsking
-            ..strokeWidth = 2.5;
-          final ax = spec.minX <= 0 && 0 <= spec.maxX ? 0 : spec.minX;
-          final ay = spec.minY <= 0 && 0 <= spec.maxY ? 0 : spec.minY;
-          _drawDashed(canvas, centre, _pixel(p.x, ay), guide);
-          _drawDashed(canvas, centre, _pixel(ax, p.y), guide);
-        }
-        canvas.drawCircle(
-          centre,
-          12,
-          Paint()
-            ..color = kStepAsking
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 3,
-        );
-      }
-      canvas.drawCircle(centre, 5, pointPaint);
-      final label = p.label;
-      if (label == null) continue;
-      final style = p.mark == DiagramMark.none
-          ? pointLabelStyle
-          : pointLabelStyle.copyWith(
-              fontSize: 15,
-              color: markInk(p.mark),
-            );
-      if (!walking) {
-        _drawTextStyled(
-          canvas,
-          label,
-          centre + const Offset(8, -12),
-          style,
-          alignLeft: true,
-        );
-        continue;
-      }
-      // In a walk-through a label may be long (`A (2, 3)`) and shares the
-      // plane with segment labels: take the first of four spots around
-      // the dot that stays on the plot and clear of everything else.
-      final tp = TextPainter(
-        text: TextSpan(text: label, style: style),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final up = centre.dy - 12 - tp.height / 2;
-      final down = centre.dy + 12 - tp.height / 2;
-      final spots = [
-        Offset(centre.dx + 8, up),
-        Offset(centre.dx - 8 - tp.width, up),
-        Offset(centre.dx + 8, down),
-        Offset(centre.dx - 8 - tp.width, down),
-        Offset(centre.dx - tp.width / 2, up - 10),
-        Offset(centre.dx - tp.width / 2, down + 10),
-        Offset(centre.dx + 12, centre.dy - tp.height / 2),
-        Offset(centre.dx - 12 - tp.width, centre.dy - tp.height / 2),
-      ];
-      bool onPlot(Offset o) =>
-          o.dx >= plotRect.left &&
-          o.dx + tp.width <= size.width &&
-          o.dy >= 0 &&
-          o.dy + tp.height <= plotRect.bottom + 2;
-      final onPlotSpots = spots.where(onPlot).toList();
-      final (topLeft, onLine) = best(
-        onPlotSpots.isEmpty ? [spots.first] : onPlotSpots,
-        tp.size,
-        ownDot: i,
-      );
-      if (p.mark == DiagramMark.none) {
-        tp.paint(canvas, topLeft);
-      } else {
-        if (onLine) _paintPlate(canvas, topLeft & tp.size);
-        _paintHaloText(canvas, tp, label, style, topLeft);
-      }
-      taken.add(topLeft & tp.size);
+      if (p.mark == DiagramMark.none) nameOf(i);
     }
   }
 
@@ -496,24 +624,19 @@ class _CoordinatePlanePainter extends CustomPainter {
     tp.paint(canvas, topLeft);
   }
 
-  void _drawLabel(Canvas canvas, String text, Offset centre) {
-    _drawTextStyled(canvas, text, centre, labelStyle);
-  }
+  TextPainter _layout(String text, TextStyle style) => TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+  )..layout();
 
   void _drawTextStyled(
     Canvas canvas,
     String text,
-    Offset anchor,
-    TextStyle style, {
-    bool alignLeft = false,
-  }) {
-    final tp = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final dx = alignLeft ? anchor.dx : anchor.dx - tp.width / 2;
-    final dy = anchor.dy - tp.height / 2;
-    tp.paint(canvas, Offset(dx, dy));
+    Offset centre,
+    TextStyle style,
+  ) {
+    final tp = _layout(text, style);
+    tp.paint(canvas, centre - Offset(tp.width / 2, tp.height / 2));
   }
 
   /// Compute the two endpoints where [line] (an infinite line through

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/diagrams/coordinate_plane.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [ScatterPlotSpec] as a coordinate plot tuned for scatter
@@ -24,6 +25,7 @@ class ScatterPlot extends StatelessWidget {
     required this.spec,
     this.cellSize = 28,
     this.maxPlotHeight = 280,
+    this.room,
     super.key,
   });
 
@@ -35,6 +37,10 @@ class ScatterPlot extends StatelessWidget {
   /// phone-screens tall — the y scale compresses independently instead.
   final double maxPlotHeight;
 
+  /// The space the plot may fill, if known: the plot takes it, and the
+  /// numbers keep their size.
+  final Size? room;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -45,13 +51,25 @@ class ScatterPlot extends StatelessWidget {
     final rows = spec.maxY - spec.minY;
     return LayoutBuilder(
       builder: (context, constraints) {
-        var effective = cellSize;
-        if (constraints.maxWidth.isFinite) {
-          final perCell =
-              (constraints.maxWidth - 2 * gutter - extraLeft) / cols;
-          if (perCell > 0) effective = math.min(effective, perCell);
+        final space = room;
+        final plotHeight = space == null
+            ? maxPlotHeight
+            : (space.height - 2 * gutter - extraBottom).clamp(140.0, 440.0);
+        final availWidth = constraints.maxWidth.isFinite
+            ? math.max(0, constraints.maxWidth - 2 * gutter - extraLeft)
+            : double.infinity;
+        final cap = space == null ? cellSize : cellSize * 2;
+        // Square cells, as large as the space allows, unless y runs over
+        // many more units than x: then the two scales part, and the plot
+        // is about as wide as it is tall rather than a thin strip.
+        var effective = math.min(cap, availWidth / cols);
+        var effectiveY = math.min(effective, plotHeight / rows);
+        if (rows > 2 * cols) {
+          effectiveY = math.min(cap, plotHeight / rows);
+          effective = math.min(availWidth, plotHeight * 1.15) / cols;
+        } else if (cols <= 2 * rows) {
+          effective = effectiveY;
         }
-        final effectiveY = math.min(effective, maxPlotHeight / rows);
         final width = cols * effective;
         final height = rows * effectiveY;
         return SizedBox(
@@ -72,8 +90,8 @@ class ScatterPlot extends StatelessWidget {
               pointColor: theme.colorScheme.primary,
               fitLineColor: theme.colorScheme.tertiary,
               haloColor: theme.colorScheme.surface,
-              labelStyle:
-                  theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11),
+              labelStyle: (theme.textTheme.labelSmall ?? const TextStyle())
+                  .copyWith(fontSize: 13, letterSpacing: 0),
               axisLabelStyle:
                   (theme.textTheme.labelMedium ?? const TextStyle(fontSize: 12))
                       .copyWith(fontWeight: FontWeight.w600),
@@ -163,22 +181,27 @@ class _ScatterPlotPainter extends CustomPainter {
 
     // Independent tick steps: a tall y range must not thin out the
     // x labels (a 0..10 x-axis with no labels at all was the result).
-    final xStep = _tickStepFor(spec.maxX - spec.minX);
-    final yStep = _tickStepFor(spec.maxY - spec.minY);
-    for (var x = spec.minX; x <= spec.maxX; x += xStep) {
+    final widest = [
+      for (final n in [spec.minX, spec.maxX])
+        _layout(signedNumber(n), labelStyle).width,
+    ].reduce(math.max);
+    final xStep = _tickStepFor(widest + 5, cellSize);
+    final yStep = _tickStepFor(15, cellSizeY);
+    for (var x = spec.minX; x <= spec.maxX; x++) {
+      if (x % xStep != 0) continue;
       _drawText(
         canvas,
-        '$x',
+        signedNumber(x),
         _pixel(x, spec.minY) + const Offset(0, 10),
         labelStyle,
       );
     }
-    for (var y = spec.minY; y <= spec.maxY; y += yStep) {
-      _drawText(
+    for (var y = spec.minY; y <= spec.maxY; y++) {
+      if (y % yStep != 0) continue;
+      final tp = _layout(signedNumber(y), labelStyle);
+      tp.paint(
         canvas,
-        '$y',
-        _pixel(spec.minX, y) + const Offset(-10, 0),
-        labelStyle,
+        _pixel(spec.minX, y) + Offset(-6 - tp.width, -tp.height / 2),
       );
     }
 
@@ -206,6 +229,9 @@ class _ScatterPlotPainter extends CustomPainter {
     // Places the labels must keep clear of: every dot, and points along
     // the line of fit and the walk-through stretches.
     final busy = <Offset>[for (final p in spec.points) _pixel(p.x, p.y)];
+    // Where the y axis crosses the plot, a label would be struck through.
+    final innerAxis = spec.minX < 0 && 0 < spec.maxX;
+    if (innerAxis) _sample(_pixel(0, spec.minY), _pixel(0, spec.maxY), busy);
     final plotRect = Rect.fromPoints(
       _pixel(spec.minX, spec.maxY),
       _pixel(spec.maxX, spec.minY),
@@ -265,8 +291,12 @@ class _ScatterPlotPainter extends CustomPainter {
           ..strokeCap = StrokeCap.round,
       );
       _sample(a, b, busy);
-      final mid = (a + b) / 2;
       final vertical = seg.x1 == seg.x2;
+      var mid = (a + b) / 2;
+      // A run across the y axis: its value stands beside the axis.
+      if (!vertical && innerAxis && (mid.dx - _pixel(0, 0).dx).abs() < 8) {
+        mid = Offset.lerp(a, b, 0.75)!;
+      }
       // Which side of the stretch the line of fit passes on.
       var side = 1.0;
       if (fitVisible != null) {
@@ -508,10 +538,13 @@ class _ScatterPlotPainter extends CustomPainter {
     _drawText(canvas, text, centre, style);
   }
 
-  int _tickStepFor(int span) {
-    if (span <= 8) return 1;
-    if (span <= 16) return 2;
-    return (span / 8).ceil();
+  /// How many units apart the numbers of an axis are, when one of them
+  /// takes [need] pixels and a unit is [cell] pixels.
+  int _tickStepFor(double need, double cell) {
+    for (final step in const [1, 2, 5, 10, 20]) {
+      if (step * cell >= need) return step;
+    }
+    return 50;
   }
 
   void _drawText(Canvas canvas, String text, Offset centre, TextStyle style) {

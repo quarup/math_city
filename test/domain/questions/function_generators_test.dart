@@ -92,7 +92,7 @@ void main() {
 
   group('function_definition_check', () {
     test('"Yes" iff no x is repeated; "No" iff some x repeats', () {
-      final re = RegExp(r'^Is this a function\? \{(.+)\}$');
+      final re = RegExp(r'^Is this a function\?\n\{(.+)\}$');
       final pairRe = RegExp(r'\((−?\d+), (−?\d+)\)');
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'function_definition_check', i);

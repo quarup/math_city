@@ -127,6 +127,7 @@ GeneratedQuestion graphLinearEquation(Random rand) {
   }
 
   final questionDistractors = _distinctStrings(correct, candidates);
+  final upOrDown = m > 0 ? 'up' : 'down';
 
   return GeneratedQuestion(
     conceptId: 'graph_linear_equation',
@@ -148,8 +149,8 @@ GeneratedQuestion graphLinearEquation(Random rand) {
     correctAnswer: correct,
     distractors: questionDistractors,
     explanation: [
-      'The line rises by $m for every step right (slope m = $m).',
-      'It crosses the y-axis at $b (intercept b = $b).',
+      'The slope is m = ${_signed(m)}: 1 right, ${m.abs()} $upOrDown.',
+      'It crosses the y-axis at ${_signed(b)} (intercept b = ${_signed(b)}).',
       'So y = mx + b = $correct.',
     ],
     answerFormat: AnswerFormat.string,
@@ -198,6 +199,40 @@ GeneratedQuestion graphLinearEquation(Random rand) {
 // informal_line_of_fit (Grade 8)
 // ─────────────────────────────────────────────────────────────────────────
 
+/// Eight dots on or one square off y = [m]x + [b], all inside ±5, for
+/// which that line is exactly the line of best fit: the gaps add up to
+/// zero and do not lean to one side (Σe = 0 and Σxe = 0).
+List<ScatterPlotPoint> _dotsAroundLine(int m, int b, Random rand) {
+  final spots = [
+    for (var x = -5; x <= 5; x++)
+      for (final e in const [-1, 0, 1])
+        if ((m * x + b + e).abs() <= 5) (x: x, e: e),
+  ];
+  // A steep line leaves the plot after 5 or 6 columns, so some columns
+  // hold two dots there.
+  final columns = {for (final s in spots) s.x}.length;
+  final perColumn = columns >= 8 ? 1 : 2;
+  while (true) {
+    final used = <int, int>{};
+    final pick = <({int x, int e})>[];
+    for (final s in spots..shuffle(rand)) {
+      if (pick.length == 8) break;
+      if ((used[s.x] ?? 0) == perColumn) continue;
+      used[s.x] = (used[s.x] ?? 0) + 1;
+      pick.add(s);
+    }
+    final sum = pick.fold(0, (t, s) => t + s.e);
+    final lean = pick.fold(0, (t, s) => t + s.x * s.e);
+    final onLine = pick.where((s) => s.e == 0).length;
+    if (pick.length < 8 || sum != 0 || lean != 0) continue;
+    if (onLine > 4 || used.length < 5) continue;
+    pick.sort((p, q) => p.x.compareTo(q.x));
+    return [
+      for (final s in pick) ScatterPlotPoint(x: s.x, y: m * s.x + b + s.e),
+    ];
+  }
+}
+
 /// Show 8 scatter-plot points along y ≈ mx + b plus a dashed "best fit"
 /// line at the exact (m, b). Ask: "What is the slope of the dashed line
 /// of best fit?" Slope is restricted to ±1 or ±2 for clean MC.
@@ -206,16 +241,13 @@ GeneratedQuestion informalLineOfFit(Random rand) {
   // Intercept chosen so the line passes near the centre of the visible
   // [-6, 6] × [-6, 6] plot at reasonable x values.
   final b = rand.nextInt(3) - 1; // -1, 0, 1
-  const xs = [-5, -4, -2, -1, 1, 2, 4, 5];
-  final points = <ScatterPlotPoint>[];
-  for (final x in xs) {
-    // y = mx + b with small symmetric jitter (-1, 0, +1)
-    final y = (m * x + b + rand.nextInt(3) - 1).clamp(-6, 6);
-    points.add(ScatterPlotPoint(x: x, y: y));
-  }
+  final points = _dotsAroundLine(m, b, rand);
   // Two anchor points for the dashed best-fit line.
   final p1 = (x: -1, y: -m + b);
   final p2 = (x: 1, y: m + b);
+
+  final pointA = '(${_signed(p1.x)}, ${_signed(p1.y)})';
+  final pointB = '(${_signed(p2.x)}, ${_signed(p2.y)})';
 
   final correct = _signed(m);
   // MC over plausible-but-wrong slope guesses.
@@ -353,8 +385,9 @@ GeneratedQuestion informalLineOfFit(Random rand) {
     correctAnswer: correct,
     distractors: _distinctStrings(correct, candidates),
     explanation: [
-      'Pick two points on the line such as (-1, ${-m + b}) and (1, ${m + b}).',
-      'Slope = (${m + b} − ${-m + b}) / (1 − ${-1}) = ${2 * m} / 2 = $m.',
+      'Two points on the line: $pointA and $pointB.',
+      'The rise is ${_signed(rise)} and the run is $run.',
+      'Slope = rise ÷ run = ${_signed(rise)} ÷ $run = $correct.',
     ],
     answerFormat: AnswerFormat.string,
     steps: steps,

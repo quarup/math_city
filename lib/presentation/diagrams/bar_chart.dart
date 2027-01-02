@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
+import 'package:math_city/presentation/diagrams/picture_graph.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 
 /// Renders a [BarChartSpec] as a vertical bar chart: title up top,
@@ -20,14 +21,24 @@ class BarChart extends StatelessWidget {
     required this.spec,
     this.barWidth = 36,
     this.barGap = 18,
-    this.plotHeight = 160,
+    this.plotHeight = 180,
+    this.room,
     super.key,
   });
 
   final BarChartSpec spec;
   final double barWidth;
   final double barGap;
+
+  /// Height of the plot when there is no [room] to go by.
   final double plotHeight;
+
+  /// The space the chart may fill, if known: the plot grows or shrinks to
+  /// its height so that the numbers keep their size.
+  final Size? room;
+
+  /// Bars widen up to this much to use the width.
+  static const _widest = 1.7;
 
   @override
   Widget build(BuildContext context) {
@@ -39,45 +50,56 @@ class BarChart extends StatelessWidget {
     const bottomGutter = 42.0;
     final naturalBars =
         spec.labels.length * barWidth + (spec.labels.length + 1) * barGap;
-    return LayoutBuilder(
+    final footer = spec.footer;
+    final space = room;
+    final height = space == null
+        ? plotHeight
+        : (space.height -
+                  topGutter -
+                  bottomGutter -
+                  (footer.isEmpty ? 0 : DiagramFooter.height))
+              .clamp(130.0, 340.0);
+    final chart = LayoutBuilder(
       builder: (context, constraints) {
-        var bw = barWidth;
-        var gap = barGap;
+        var stretch = 1.0;
         if (constraints.maxWidth.isFinite) {
           final availPlot = constraints.maxWidth - leftGutter - rightGutter;
-          if (availPlot > 0 && naturalBars > availPlot) {
-            final scaleFactor = availPlot / naturalBars;
-            bw = barWidth * scaleFactor;
-            gap = barGap * scaleFactor;
+          if (availPlot > 0) {
+            stretch = math.min(_widest, availPlot / naturalBars);
           }
         }
-        final plotWidth =
-            spec.labels.length * bw + (spec.labels.length + 1) * gap;
         return SizedBox(
-          width: plotWidth + leftGutter + rightGutter,
-          height: plotHeight + topGutter + bottomGutter,
+          width: naturalBars * stretch + leftGutter + rightGutter,
+          height: height + topGutter + bottomGutter,
           child: CustomPaint(
             painter: _BarChartPainter(
               spec: spec,
-              barWidth: bw,
-              barGap: gap,
-              plotHeight: plotHeight,
+              barWidth: barWidth * stretch,
+              barGap: barGap * stretch,
+              plotHeight: height,
               leftGutter: leftGutter,
               topGutter: topGutter,
               gridColor: theme.colorScheme.outlineVariant,
               axisColor: theme.colorScheme.onSurface,
               barColor: theme.colorScheme.primary,
-              titleStyle:
-                  (theme.textTheme.titleSmall ?? const TextStyle(fontSize: 13))
-                      .copyWith(fontWeight: FontWeight.bold),
-              tickStyle:
-                  theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11),
-              labelStyle:
-                  theme.textTheme.labelMedium ?? const TextStyle(fontSize: 12),
+              titleStyle: (theme.textTheme.titleSmall ?? const TextStyle())
+                  .copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+              tickStyle: (theme.textTheme.labelSmall ?? const TextStyle())
+                  .copyWith(fontSize: 13, letterSpacing: 0),
+              labelStyle: (theme.textTheme.labelMedium ?? const TextStyle())
+                  .copyWith(fontSize: 14, letterSpacing: 0),
             ),
           ),
         );
       },
+    );
+    if (footer.isEmpty) return chart;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        chart,
+        DiagramFooter(text: footer, mark: spec.footerMark),
+      ],
     );
   }
 }
@@ -165,6 +187,12 @@ class _BarChartPainter extends CustomPainter {
             ..strokeWidth = 2,
         );
     }
+    // A tall scale on a low chart: smaller numbers first, then every
+    // second one.
+    final spacing = plotHeight / ticks;
+    final numberSize = spacing.clamp(10, 13).toDouble();
+    final numberStyle = tickStyle.copyWith(fontSize: numberSize, height: 1);
+    final every = spacing < 9.5 ? 2 : 1;
     for (var i = 0; i <= ticks; i++) {
       final value = i * spec.scale;
       final y = yFor(value);
@@ -173,13 +201,14 @@ class _BarChartPainter extends CustomPainter {
         Offset(plotRight, y),
         i == 0 ? axisPaint : gridPaint,
       );
+      if (i % every != 0) continue;
       _drawText(
         canvas,
         '$value',
-        Offset(plotLeft - 12, y),
+        Offset(plotLeft - 14, y),
         axisInk == null
-            ? tickStyle
-            : tickStyle.copyWith(color: axisInk, fontWeight: FontWeight.bold),
+            ? numberStyle
+            : numberStyle.copyWith(color: axisInk, fontWeight: FontWeight.bold),
       );
     }
     if (spec.axisNote.isNotEmpty) {

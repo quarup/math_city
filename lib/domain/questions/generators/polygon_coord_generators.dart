@@ -264,6 +264,7 @@ CoordinatePlaneSpec _transformPlane({
   required DiagramMark mark,
   List<CoordinatePlaneSegment> segments = const [],
   List<int>? image,
+  ({int minX, int maxX, int minY, int maxY})? frame,
 }) {
   const labels = ['A', 'B', 'C'];
   final points = [
@@ -278,10 +279,10 @@ CoordinatePlaneSpec _transformPlane({
       ),
   ];
   return CoordinatePlaneSpec(
-    minX: -bound,
-    maxX: bound,
-    minY: -bound,
-    maxY: bound,
+    minX: frame?.minX ?? -bound,
+    maxX: frame?.maxX ?? bound,
+    minY: frame?.minY ?? -bound,
+    maxY: frame?.maxY ?? bound,
     points: [
       ...points,
       if (image != null)
@@ -445,7 +446,7 @@ GeneratedQuestion transformationsTranslation(Random rand) {
     correctAnswer: correct,
     distractors: questionDistractors,
     explanation: [
-      'Translating: add $dx to x, add $dy to y.',
+      'Translating: add ${_signed(dx)} to x, add ${_signed(dy)} to y.',
       '${_coord(pv[0], pv[1])} → ${_coord(pv[0] + dx, pv[1] + dy)}.',
     ],
     answerFormat: AnswerFormat.string,
@@ -955,10 +956,54 @@ GeneratedQuestion transformationsDilation(Random rand) {
       CoordinatePlanePoint(x: pre[i][0], y: pre[i][1], label: labels[i]),
   ];
 
-  CoordinatePlaneSpec plane(DiagramMark mark) =>
-      _transformPlane(bound: 4, pre: pre, asked: askIdx, mark: mark);
+  // Walk-through picture: room for the triangle, the origin and the new
+  // point, and how far the asked x and y are from 0.
+  final frame = _frameAround([
+    pre,
+    [
+      const [0, 0],
+      iv,
+    ],
+  ]);
+  CoordinatePlaneSpec plane(
+    DiagramMark mark, {
+    List<CoordinatePlaneSegment> segments = const [],
+    bool showImage = false,
+  }) => _transformPlane(
+    bound: 4,
+    frame: frame,
+    pre: pre,
+    asked: askIdx,
+    mark: mark,
+    segments: segments,
+    image: showImage ? iv : null,
+  );
+  CoordinatePlaneSegment acrossTo(int x, DiagramMark mark) =>
+      CoordinatePlaneSegment(
+        x1: 0,
+        y1: 0,
+        x2: x,
+        y2: 0,
+        mark: mark,
+        label: _signed(x),
+        labelFlipped: pv[1] < 0,
+      );
+  CoordinatePlaneSegment upTo(int y, DiagramMark mark, {int at = 0}) =>
+      CoordinatePlaneSegment(
+        x1: at,
+        y1: 0,
+        x2: at,
+        y2: y,
+        mark: mark,
+        label: _signed(y),
+        labelFlipped: at == 0 ? pv[0] > 0 : iv[0] < 0,
+      );
   final questionDistractors = _distinctStrings(correct, candidates);
-  WalkthroughStep timesStep(String name, int old) => WalkthroughStep(
+  WalkthroughStep timesStep(
+    String name,
+    int old,
+    List<CoordinatePlaneSegment> segments,
+  ) => WalkthroughStep(
     prompt:
         'Factor $k means times $k. The $name of $askedLabel is '
         '${_signed(old)}. What is the new $name?',
@@ -971,7 +1016,7 @@ GeneratedQuestion transformationsDilation(Random rand) {
     ]),
     entry: StepEntry.choices,
     answerFormat: AnswerFormat.string,
-    diagram: plane(DiagramMark.worked),
+    diagram: plane(DiagramMark.worked, segments: segments),
   );
 
   return GeneratedQuestion(
@@ -1000,8 +1045,11 @@ GeneratedQuestion transformationsDilation(Random rand) {
     answerFormat: AnswerFormat.string,
     steps: [
       _whereIsVertex(askedLabel, pv, plane(DiagramMark.asking)),
-      timesStep('x', pv[0]),
-      timesStep('y', pv[1]),
+      timesStep('x', pv[0], [acrossTo(pv[0], DiagramMark.asking)]),
+      timesStep('y', pv[1], [
+        acrossTo(iv[0], DiagramMark.worked),
+        upTo(pv[1], DiagramMark.asking),
+      ]),
       WalkthroughStep(
         prompt:
             'The new x is ${_signed(iv[0])} and the new y is '
@@ -1010,9 +1058,33 @@ GeneratedQuestion transformationsDilation(Random rand) {
         distractors: questionDistractors,
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
-        diagram: plane(DiagramMark.worked),
+        diagram: plane(
+          DiagramMark.worked,
+          segments: [
+            acrossTo(iv[0], DiagramMark.worked),
+            upTo(iv[1], DiagramMark.worked, at: iv[0]),
+          ],
+          showImage: true,
+        ),
       ),
     ],
+  );
+}
+
+/// The part of the plane that holds [figures] with a square to spare on
+/// every side, for a picture that is about the figures and not about
+/// where they are: a whole four-quadrant grid made them specks.
+({int minX, int maxX, int minY, int maxY}) _frameAround(
+  List<List<List<int>>> figures,
+) {
+  final all = [for (final f in figures) ...f];
+  final xs = [for (final v in all) v[0]];
+  final ys = [for (final v in all) v[1]];
+  return (
+    minX: xs.reduce(min) - 1,
+    maxX: xs.reduce(max) + 1,
+    minY: ys.reduce(min) - 1,
+    maxY: ys.reduce(max) + 1,
   );
 }
 
@@ -1100,11 +1172,7 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
   ];
 
   // Bounds fit BOTH figures — a fixed grid clipped the transformed image.
-  final maxAbs = [
-    for (final v in pre) ...[v[0].abs(), v[1].abs()],
-    for (final v in image) ...[v[0].abs(), v[1].abs()],
-  ].reduce((a, b) => a > b ? a : b);
-  final bound = maxAbs + 1;
+  final frame = _frameAround([pre, image]);
 
   // Walk-through: measure one side of each figure, across or up,
   // whichever is fewest squares (a flat or upright side first), so a
@@ -1181,10 +1249,10 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
   CoordinatePlaneSpec plane([
     List<CoordinatePlaneSegment> segments = const [],
   ]) => CoordinatePlaneSpec(
-    minX: -bound,
-    maxX: bound,
-    minY: -bound,
-    maxY: bound,
+    minX: frame.minX,
+    maxX: frame.maxX,
+    minY: frame.minY,
+    maxY: frame.maxY,
     points: preLabelled,
     polygons: [
       CoordinatePlanePolygon(vertices: preLabelled),
@@ -1324,11 +1392,7 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
   ];
 
   // Bounds fit BOTH figures — a fixed grid can clip a scaled image.
-  final maxAbs = [
-    for (final v in pre) ...[v[0].abs(), v[1].abs()],
-    for (final v in image) ...[v[0].abs(), v[1].abs()],
-  ].reduce((a, b) => a > b ? a : b);
-  final bound = maxAbs + 1;
+  final frame = _frameAround([pre, image]);
 
   // Walk-through: take one slanted side (a triangle always has one) and
   // compare how far it goes across and up in each figure. The two legs
@@ -1427,10 +1491,10 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
   CoordinatePlaneSpec plane([
     List<CoordinatePlaneSegment> segments = const [],
   ]) => CoordinatePlaneSpec(
-    minX: -bound,
-    maxX: bound,
-    minY: -bound,
-    maxY: bound,
+    minX: frame.minX,
+    maxX: frame.maxX,
+    minY: frame.minY,
+    maxY: frame.maxY,
     points: preLabelled,
     polygons: [
       CoordinatePlanePolygon(vertices: preLabelled),

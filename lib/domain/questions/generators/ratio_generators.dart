@@ -828,7 +828,10 @@ GeneratedQuestion proportionalRelationship(Random rand) {
       diagram: stepPlot(first: DiagramMark.worked, guide: true),
     ),
     WalkthroughStep(
-      prompt: 'Is y proportional to x?',
+      prompt:
+          '$k\u00A0×\u00A03 = $expected, '
+          '${ys[2] == expected ? "and" : "but"} '
+          'the dot is at ${ys[2]}. Is y proportional to x?',
       answer: correct,
       distractors: distractors,
       entry: StepEntry.choices,
