@@ -78,7 +78,7 @@ void main() {
       // "What is the THEORETICAL/EXPERIMENTAL probability of $resultShort?"
       // Extract trials, observed, and the question shape.
       final re = RegExp(
-        r'(\d+) times and .+? (\d+) times\. '
+        r'(\d+) times and .+? (\d+) times?\. '
         r'What is the (theoretical|experimental) probability of (.+)\?$',
       );
       for (var i = 0; i < _iterations; i++) {
