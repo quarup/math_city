@@ -665,8 +665,8 @@ GeneratedQuestion statisticalQuestion(Random rand) {
     answerFormat: AnswerFormat.string,
     distractors: distractors,
     explanation: [
-      'A statistical question anticipates variability in the data.',
-      '"$stat" asks about a group whose answers naturally vary.',
+      'A statistical question is one whose answers vary.',
+      '"$stat" asks about a whole group, and each one can differ.',
     ],
     steps: _statisticalQuestionSteps(
       statIndex: idx,
@@ -842,6 +842,7 @@ List<WalkthroughStep> _samplingSteps(
 ) {
   final story = _samplingScenarios[index].$1;
   final (how, prompt, picked, slips) = _samplingWays[index];
+  final everyone = _samplingScenarios[index].$2 ? slips.first : picked;
   return [
     WalkthroughStep(
       prompt: prompt,
@@ -852,7 +853,7 @@ List<WalkthroughStep> _samplingSteps(
       diagram: WorkBoardSpec(story: story, storyHighlights: [how]),
     ),
     WalkthroughStep(
-      prompt: 'In a fair sample, anyone could get picked. Is this one fair?',
+      prompt: 'In a fair sample, $everyone could get picked. Is this fair?',
       answer: correct,
       distractors: distractors,
       entry: StepEntry.choices,

@@ -557,18 +557,15 @@ List<WalkthroughStep> _irrationalSteps(
     '−7': ('−7/1', ['−1/7', '−7/10']),
   };
 
-  WalkthroughStep verdict(String prompt, List<WorkLine> lines) =>
-      WalkthroughStep(
-        prompt: prompt,
-        answer: correct,
-        distractors: distractors,
-        entry: StepEntry.choices,
-        answerFormat: AnswerFormat.string,
-        diagram: WorkBoardSpec(lines: lines),
-      );
-  const canBeFraction = 'It can be written as a fraction. So which is it?';
-  const noFraction =
-      'It never ends or repeats, so no fraction fits. Which is it?';
+  WalkthroughStep verdict(List<WorkLine> lines) => WalkthroughStep(
+    prompt: 'Rational means it can be written as a fraction. Which is it?',
+    answer: correct,
+    distractors: distractors,
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: WorkBoardSpec(lines: lines),
+  );
+  const noFraction = WorkLine('no end, no repeat: no fraction');
 
   if (number == 'π') {
     final digits = '$number = ${decimals[number]}';
@@ -581,7 +578,7 @@ List<WalkthroughStep> _irrationalSteps(
         answerFormat: AnswerFormat.string,
         diagram: WorkBoardSpec(lines: [WorkLine(digits, mark: asking)]),
       ),
-      verdict(noFraction, [WorkLine(digits, mark: worked)]),
+      verdict([WorkLine(digits, mark: worked), noFraction]),
     ];
   }
   if (number.startsWith('√')) {
@@ -591,7 +588,7 @@ List<WalkthroughStep> _irrationalSteps(
     return [
       WalkthroughStep(
         prompt: 'Which whole number times itself makes $square?',
-        answer: whole ? '$below' : 'none',
+        answer: whole ? '$below' : 'no whole number',
         distractors: whole
             ? stepDistractors([
                 square ~/ 2,
@@ -612,14 +609,15 @@ List<WalkthroughStep> _irrationalSteps(
         ),
       ),
       if (whole)
-        verdict(canBeFraction, [
+        verdict([
           WorkLine('$number = $below', mark: worked),
           WorkLine('$below = $below/1', mark: worked),
         ])
       else
-        verdict(noFraction, [
+        verdict([
           WorkLine('$number is not whole', mark: worked),
           WorkLine('$number = ${decimals[number]}'),
+          noFraction,
         ]),
     ];
   }
@@ -635,15 +633,12 @@ List<WalkthroughStep> _irrationalSteps(
           lines: [WorkLine('$number = ?', mark: asking)],
         ),
       ),
-      verdict(canBeFraction, [
+      verdict([
         WorkLine('$number = $fraction', mark: worked),
       ]),
     ];
   }
   return [
-    verdict(
-      'Rational means it can be a fraction. Which is this?',
-      [WorkLine(number, mark: asking)],
-    ),
+    verdict([WorkLine(number, mark: asking)]),
   ];
 }

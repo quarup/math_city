@@ -83,6 +83,7 @@ List<WalkthroughStep> _attributeSteps(
       answerFormat: AnswerFormat.string,
       diagram: WorkBoardSpec(
         story: story,
+        storyHighlights: [key],
         lines: [WorkLine(tool, mark: DiagramMark.worked)],
       ),
     ),

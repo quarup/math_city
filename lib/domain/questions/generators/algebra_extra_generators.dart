@@ -466,6 +466,7 @@ List<WalkthroughStep> _expressionFromWordsSteps({
       answerFormat: AnswerFormat.string,
       diagram: WorkBoardSpec(
         story: phrase,
+        storyHighlights: [phrase],
         lines: [
           WorkLine('${ordered ? 'n' : '?'} $sign ?', mark: DiagramMark.worked),
         ],
@@ -562,6 +563,7 @@ List<WalkthroughStep> _partsOfExpressionSteps(
           lines: [
             expression,
             WorkLine('${a}x = $a times x', mark: worked),
+            const WorkLine('coefficient: ?', mark: asking),
           ],
         ),
       ),
@@ -613,7 +615,7 @@ List<WalkthroughStep> _partsOfExpressionSteps(
         distractors: distractors,
         diagram: WorkBoardSpec(
           lines: [
-            expression,
+            WorkLine('${a}x + $b', mark: asking),
             WorkLine('first term: ${a}x', mark: worked),
           ],
         ),

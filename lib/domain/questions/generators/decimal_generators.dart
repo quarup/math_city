@@ -1858,13 +1858,16 @@ List<WalkthroughStep> _terminatingSteps(
       WalkthroughStep(
         prompt: 'Can the bottom be split into smaller factors?',
         answer: 'no, it is prime',
-        distractors: const ['yes, into 2s', 'yes, into 5s'],
+        distractors: [
+          for (final p in [2, 5, 3])
+            if (p != denominator) 'yes, into ${p}s',
+        ].take(2).toList(),
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: WorkBoardSpec(
           lines: [
             given,
-            WorkLine('$denominator = ?', mark: DiagramMark.asking),
+            WorkLine('$denominator = ? × ?', mark: DiagramMark.asking),
           ],
         ),
       )
@@ -1894,7 +1897,7 @@ List<WalkthroughStep> _terminatingSteps(
       answerFormat: AnswerFormat.string,
       diagram: WorkBoardSpec(
         lines: [
-          given,
+          WorkLine(fraction, mark: DiagramMark.asking),
           WorkLine(
             isPrime
                 ? '$denominator is prime'

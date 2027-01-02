@@ -3007,7 +3007,7 @@ List<WalkthroughStep> _scalingSteps(
       answerFormat: AnswerFormat.string,
       diagram: WorkBoardSpec(
         lines: [
-          WorkLine('$n × $fraction'),
+          WorkLine('$n × $fraction', mark: DiagramMark.asking),
           WorkLine('$fraction is $size 1', mark: DiagramMark.worked),
         ],
       ),
