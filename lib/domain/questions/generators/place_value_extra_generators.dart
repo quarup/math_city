@@ -384,11 +384,29 @@ List<WalkthroughStep> _readWrite3digitSteps(
       t,
       o,
     ]),
-    digit(1, 'How many tens are after the hundreds?', 'tens', t, tensWord, [
+    digit(
+      1,
+      tensWord == null
+          ? 'The name has no tens word. How many tens is that?'
+          : 'How many tens are in $tensWord?',
+      'tens',
+      t,
+      tensWord,
+      [o, h],
+    ),
+    digit(
+      2,
+      teen != null
+          ? '${teen[0].toUpperCase()}${teen.substring(1)} is 1 ten and '
+                'how many ones?'
+          : o == 0
+          ? 'The name has no ones word. How many ones is that?'
+          : 'How many ones are left over?',
+      'ones',
       o,
-      h,
-    ]),
-    digit(2, 'How many ones are left over?', 'ones', o, onesWord, [t, h]),
+      onesWord,
+      [t, h],
+    ),
     WalkthroughStep(
       prompt: 'Put the digits side by side. Which number is it?',
       answer: '$n',
@@ -513,7 +531,7 @@ List<WalkthroughStep> _compareByPlaceSteps({
       ),
     ),
     WalkthroughStep(
-      prompt: 'Look at the $name. Which digit is $word?',
+      prompt: 'In the $name, which digit is $word?',
       answer: '$digit',
       distractors: ['${da + db - digit}'],
       entry: StepEntry.choices,
@@ -533,10 +551,8 @@ List<WalkthroughStep> _compareByPlaceSteps({
       diagram: WorkBoardSpec(
         lines: [
           ...numbers,
-          WorkLine(
-            '$name: $digit is $word than ${da + db - digit}',
-            mark: DiagramMark.worked,
-          ),
+          // Short: "hundred-thousands: 5 is greater than 1" gets shrunk.
+          WorkLine('$name: $digit is $word', mark: DiagramMark.worked),
           WorkLine('$word number: ?', mark: DiagramMark.asking),
         ],
       ),
@@ -598,7 +614,8 @@ List<WalkthroughStep> _readWriteMultidigitSteps(
 ) {
   final thousands = n ~/ 1000;
   final rest = n % 1000;
-  final before = '${numberToWords(thousands)} thousand';
+  final thousandsWords = numberToWords(thousands);
+  final before = '$thousandsWords thousand';
   final restWords = numberToWords(rest);
   // A highlight finds the first match: when the words after "thousand"
   // also stand before it, take "thousand" along.
@@ -625,15 +642,17 @@ List<WalkthroughStep> _readWriteMultidigitSteps(
     WalkthroughStep(
       prompt: 'What number do the words before “thousand” say?',
       answer: '$thousands',
+      // Not thousands × 1000: "six thousand" does say 6000.
       distractors: stepDistractors([
         thousands * 10,
-        thousands * 1000,
         if (thousands >= 10) thousands ~/ 10,
+        if (thousands >= 10) int.parse(_swapLastTwo(thousands)),
+        thousands + 1,
       ], answer: thousands),
       entry: StepEntry.choices,
       diagram: WorkBoardSpec(
         story: words,
-        storyHighlights: [before],
+        storyHighlights: [thousandsWords],
         lines: const [WorkLine('thousands: ?', mark: DiagramMark.asking)],
       ),
     ),

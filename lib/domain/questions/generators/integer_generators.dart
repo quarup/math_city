@@ -300,7 +300,7 @@ List<WalkthroughStep> _integersSubtractSteps(int a, int b) {
       [b, 0],
       [
         problem,
-        WorkLine('opposite of ${_signedNoParens(b)} = ?', mark: asking),
+        const WorkLine('opposite: ?', mark: asking),
       ],
     ),
     _pickStep(
@@ -372,7 +372,9 @@ List<WalkthroughStep> _integersTimesSteps(String op, int a, int b, int result) {
       practices: op == '×' ? 'mult_facts_within_100' : 'div_facts_within_100',
     ),
     _signedStep(
-      'Put the sign on. What is the answer?',
+      result < 0
+          ? 'Put the sign on. What is the answer?'
+          : 'A positive answer needs no sign. What is it?',
       result,
       [-result],
       [
@@ -522,7 +524,12 @@ NumberLineSpec _aroundZeroLine(
     min: -reach,
     max: reach,
     divisions: 2 * reach,
-    labelledValues: [-reach, 0, reach],
+    // Tens to count from. None right beside the number or its opposite:
+    // a "?" under 9 next to a "10" reads as "? 10".
+    labelledValues: [
+      for (var v = -reach; v <= reach; v += 10)
+        if ((v.abs() - value.abs()).abs() != 1) v,
+    ],
     markedPoints: [value],
     spans: spans,
     ticks: [
