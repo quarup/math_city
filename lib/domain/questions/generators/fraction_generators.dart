@@ -733,6 +733,13 @@ List<String> _mixedStepChoices(Fraction answer, List<String> slips) =>
       (answer + Fraction(2, 1)).toMixed(),
     ], Random(0));
 
+/// How a walk-through's last step takes a mixed-number answer. Typed, the
+/// step's answer box shows "3 and 5/12" in large type and grows with it;
+/// from six characters on it is wider than a small phone in the flow
+/// test's square-glyph font, so a long answer is picked from choices.
+StepEntry _mixedAnswerEntry(String answer) =>
+    answer.length > 5 ? StepEntry.choices : StepEntry.auto;
+
 /// Walk-through step before simplifying `top/bottom`: the number to divide
 /// both by. [lines] is what is already on the work board.
 WalkthroughStep _commonFactorStep(
@@ -776,9 +783,10 @@ List<WalkthroughStep> _lowestTermsSteps(
     answer: answer.toCanonical(),
     distractors: _mixedStepChoices(answer, [
       if (top % bottom == 0) ...[
-        // Took away, or read off one of the two numbers.
+        // Took away, read off one of the two numbers, or multiplied.
         '${top - bottom}',
         '$bottom',
+        '${top * bottom}',
         '$top',
       ] else ...[
         '${top ~/ factor}/$bottom',
@@ -846,7 +854,7 @@ GeneratedQuestion multFractionByWhole(Random rand) {
       diagram: WorkBoardSpec(
         lines: [
           problem,
-          const WorkLine('top = ?', mark: DiagramMark.asking),
+          WorkLine('top: $whole × $numerator = ?', mark: DiagramMark.asking),
         ],
       ),
       practices: 'mult_facts_within_100',
@@ -864,7 +872,10 @@ GeneratedQuestion multFractionByWhole(Random rand) {
         diagram: WorkBoardSpec(
           lines: [
             problem,
-            WorkLine('top = $top', mark: DiagramMark.worked),
+            WorkLine(
+              'top: $whole × $numerator = $top',
+              mark: DiagramMark.worked,
+            ),
             const WorkLine('= ?', mark: DiagramMark.asking),
           ],
         ),
@@ -1205,10 +1216,24 @@ GeneratedQuestion divFractionByFraction(Random rand) {
   final bottom = b * c;
   final problem = WorkLine('$a/$b ÷ $c/$d');
   final flipped = WorkLine('$a/$b × $d/$c', mark: DiagramMark.worked);
-  final flipSlips = {'$c/$d', '$b/$a', '$a/$b', '$d/$b'}..remove('$d/$c');
+  // Slips for the flip: not flipped, flipped the wrong fraction, took the
+  // first fraction. None may equal the flipped fraction in value (4/2 next
+  // to 2/1 would be a second right answer).
+  final flipSlips =
+      {
+        '$c/$d',
+        '$b/$a',
+        '$a/$b',
+        '$d/$b',
+        '$c/$b',
+        '${d + 1}/$c',
+      }.where((s) {
+        final slip = Fraction.tryParse(s)!;
+        return slip.numerator * c != slip.denominator * d;
+      });
   final steps = [
     WalkthroughStep(
-      prompt: 'Keep $a/$b, change ÷ to ×, and flip $c/$d. What is it flipped?',
+      prompt: 'Change ÷ to × and flip $c/$d. What is $c/$d flipped?',
       answer: '$d/$c',
       distractors: flipSlips.take(3).toList(),
       entry: StepEntry.choices,
@@ -1228,14 +1253,14 @@ GeneratedQuestion divFractionByFraction(Random rand) {
         lines: [
           problem,
           flipped,
-          const WorkLine('top = ?', mark: DiagramMark.asking),
+          WorkLine('top: $a × $d = ?', mark: DiagramMark.asking),
         ],
       ),
       practices: 'mult_facts_within_100',
     ),
     if (top.gcd(bottom) == 1)
       WalkthroughStep(
-        prompt: 'Multiply the bottoms too. What is the whole answer?',
+        prompt: 'Multiply the bottoms too. What is the answer?',
         answer: correct,
         distractors: _mixedStepChoices(productF, [
           '$top/${b * d}',
@@ -1314,7 +1339,7 @@ GeneratedQuestion wholeNumberAsFraction(Random rand) {
   }..remove(correct);
   final steps = [
     WalkthroughStep(
-      prompt: 'Cut 1 whole into $d equal parts. How many parts?',
+      prompt: 'The bottom is $d. How many parts make 1 whole?',
       answer: '$d',
       distractors: stepDistractors([1, d - 1, n], answer: d),
       diagram: WorkBoardSpec(
@@ -1418,7 +1443,13 @@ GeneratedQuestion addMixedLikeDenom(Random rand) {
   final totalWholes = carried ? wholes + 1 : wholes;
   final factor = left == 0 ? 1 : left.gcd(denominator);
   final wholesLine = WorkLine(
-    carried ? 'wholes: $wholes + 1' : 'wholes: $wholes',
+    // With a fraction still to simplify the wholes are summed on the board,
+    // so the last step stays one small thing.
+    !carried
+        ? 'wholes: $wholes'
+        : factor > 1
+        ? 'wholes: $wholes + 1 = $totalWholes'
+        : 'wholes: $wholes + 1',
     mark: worked,
   );
   final fractionLine = WorkLine(
@@ -1656,7 +1687,10 @@ GeneratedQuestion subMixedLikeDenom(Random rand) {
       answer: correct,
       distractors: _mixedStepChoices(diffF, [
         if (borrowed) '${w1 - w2} $rawTop/$denominator',
-        '$rawWholes ${n1 + n2}/$denominator',
+        if (rawWholes > 0)
+          '$rawWholes ${n1 + n2}/$denominator'
+        else
+          '${n1 + n2}/$denominator',
         '${rawWholes + 1} $rawTop/$denominator',
       ]),
       answerFormat: AnswerFormat.mixedNumber,
@@ -1848,6 +1882,7 @@ GeneratedQuestion addMixedUnlikeDenom(Random rand) {
         '${wholes + (carried ? 1 : 0)} ${n1 + n2}/${d1 + d2}',
         if (left > 0) '${wholes + (carried ? 2 : 1)} $left/$common',
       ]),
+      entry: _mixedAnswerEntry(correct),
       answerFormat: AnswerFormat.mixedNumber,
       diagram: WorkBoardSpec(
         lines: [
@@ -2051,6 +2086,7 @@ GeneratedQuestion subMixedUnlikeDenom(Random rand) {
         if (left > 0) '${wholesNow + w2} $left/$common',
         '${w1 - w2}',
       ]),
+      entry: _mixedAnswerEntry(correct),
       answerFormat: AnswerFormat.mixedNumber,
       diagram: WorkBoardSpec(
         lines: [
@@ -2171,7 +2207,7 @@ GeneratedQuestion multMixedNumbers(Random rand) {
         lines: [
           problem,
           improper,
-          const WorkLine('top = ?', mark: asking),
+          WorkLine('top: $improperA × $improperB = ?', mark: asking),
         ],
       ),
     ),
@@ -2211,13 +2247,14 @@ GeneratedQuestion multMixedNumbers(Random rand) {
           : reducible
           ? 'Divide $over and $bottom by ${over.gcd(bottom)}. What is the '
                 'answer?'
-          : '$wholes wholes use ${wholes * bottom} of $top parts. The answer?',
+          : 'How many parts are left over? What is the answer?',
       answer: correct,
       distractors: _mixedStepChoices(productF, [
         '${w1 * w2} ${n1 * n2}/$bottom',
         if (over != 0) '${wholes + 1} $over/$bottom',
         if (over != 0) '$wholes',
       ]),
+      entry: _mixedAnswerEntry(correct),
       answerFormat: AnswerFormat.mixedNumber,
       diagram: WorkBoardSpec(
         lines: [
@@ -2341,7 +2378,9 @@ GeneratedQuestion fractionAsDivision(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Cut just 1 into $kids equal parts. What fraction is one part?',
+      prompt: cookies > 1
+          ? 'Cut just 1 into $kids equal parts. What fraction is one part?'
+          : 'Cut it into $kids equal parts. What fraction is one part?',
       answer: '1/$kids',
       distractors: _mixedStepChoices(Fraction(1, kids), [
         '$kids',
@@ -2368,7 +2407,6 @@ GeneratedQuestion fractionAsDivision(Random rand) {
         answerFormat: AnswerFormat.fraction,
         diagram: WorkBoardSpec(
           lines: [
-            sharing,
             onePart,
             WorkLine('$cookies ÷ $kids = ?', mark: DiagramMark.asking),
           ],
