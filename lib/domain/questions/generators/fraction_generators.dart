@@ -92,6 +92,56 @@ GeneratedQuestion compareFractionsSameDenom(Random rand) {
   final right = '$n2/$denominator';
   final correct = n1 > n2 ? left : right;
   final wrong = n1 > n2 ? right : left;
+  final more = max(n1, n2);
+  final fewer = min(n1, n2);
+  final problem = WorkLine('$left or $right');
+  const samePieces = WorkLine(
+    'pieces: same size',
+    mark: DiagramMark.worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Look at the bottom numbers. How big are the pieces?',
+      answer: 'The same size',
+      distractors: ['Bigger in $left', 'Bigger in $right'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('pieces: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'The top counts the pieces. Which is more: $n1 or $n2 pieces?',
+      answer: '$more',
+      distractors: ['$fewer', if (denominator != more) '$denominator'],
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          samePieces,
+          const WorkLine('more pieces: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'So which fraction is bigger?',
+      answer: correct,
+      distractors: [wrong, 'They are equal'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          samePieces,
+          WorkLine('more pieces: $more', mark: DiagramMark.worked),
+          const WorkLine('bigger: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'compare_fractions_same_denom',
     prompt: 'Which is bigger: $left or $right?',
@@ -102,6 +152,7 @@ GeneratedQuestion compareFractionsSameDenom(Random rand) {
       // Added-the-tops misconception, written as the fraction it produces.
       '${n1 + n2}/$denominator',
     ],
+    steps: steps,
     explanation: [
       'Both fractions have $denominator on the bottom.',
       'So just compare the tops: ${n1 > n2 ? '$n1 > $n2' : '$n2 > $n1'}.',
@@ -205,6 +256,45 @@ GeneratedQuestion equivalentFractionsCompute(Random rand) {
   final multiplier = rand.nextInt(8) + 2; // 2..9
   final targetDen = baseDen * multiplier;
   final targetNum = baseNum * multiplier;
+  final problem = WorkLine('$baseNum/$baseDen = ?/$targetDen');
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Look at the bottoms. $baseDen times what makes $targetDen?',
+      answer: '$multiplier',
+      distractors: stepDistractors([
+        targetDen - baseDen,
+        multiplier + 1,
+        multiplier - 1,
+      ], answer: multiplier),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$baseDen × ? = $targetDen', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'div_facts_within_100',
+    ),
+    WalkthroughStep(
+      prompt: 'Do the same to the top. What number goes in the blank?',
+      answer: '$targetNum',
+      distractors: stepDistractors([
+        baseNum,
+        baseNum + multiplier,
+        targetNum + baseNum,
+      ], answer: targetNum),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine(
+            '$baseDen × $multiplier = $targetDen',
+            mark: DiagramMark.worked,
+          ),
+          WorkLine('$baseNum × $multiplier = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'equivalent_fractions_compute',
     prompt: '$baseNum/$baseDen = ___/$targetDen',
@@ -215,6 +305,7 @@ GeneratedQuestion equivalentFractionsCompute(Random rand) {
       // Forgot to scale the numerator along with the denominator.
       misconception: baseNum,
     ),
+    steps: steps,
     explanation: [
       'Bottoms: $baseDen × $multiplier = $targetDen.',
       'Apply the same multiplier on top: $baseNum × $multiplier = $targetNum.',
@@ -237,6 +328,41 @@ GeneratedQuestion compareFractionsSameNum(Random rand) {
   final right = '$numerator/$d2';
   final correct = d1 < d2 ? left : right; // smaller denom → bigger fraction
   final wrong = d1 < d2 ? right : left;
+  final bigPiece = '1/${min(d1, d2)}';
+  final smallPiece = '1/${max(d1, d2)}';
+  final problem = WorkLine('$left or $right');
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'Two same-size bars: $d1 parts and $d2 parts. Which part is bigger?',
+      answer: bigPiece,
+      distractors: [smallPiece, 'Equal'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('bigger part: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          'Each fraction takes $numerator of its parts. '
+          'So which fraction is bigger?',
+      answer: correct,
+      distractors: [wrong, 'They are equal'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('bigger part: $bigPiece', mark: DiagramMark.worked),
+          const WorkLine('bigger: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'compare_fractions_same_num',
     prompt: 'Which is bigger: $left or $right?',
@@ -246,6 +372,7 @@ GeneratedQuestion compareFractionsSameNum(Random rand) {
       'They are equal',
       'Cannot tell',
     ],
+    steps: steps,
     explanation: [
       'Both fractions have $numerator on top.',
       'A smaller bottom means bigger pieces, so the fraction is bigger.',
@@ -281,6 +408,81 @@ GeneratedQuestion compareFractionsUnlike(Random rand) {
   final compareSummary = cross1 > cross2
       ? '$cross1 > $cross2'
       : '$cross2 > $cross1';
+  // Same bottoms for both (the product of the two), which is where the
+  // cross products come from.
+  final product = d1 * d2;
+  final problem = WorkLine('$left or $right');
+  final leftSame = WorkLine(
+    '$left = $cross1/$product',
+    mark: DiagramMark.worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Give both the same bottom. What is $d1 × $d2?',
+      answer: '$product',
+      entry: StepEntry.choices,
+      distractors: stepDistractors([
+        d1 + d2,
+        product + d1,
+        product - d2,
+      ], answer: product),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('bottom = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    WalkthroughStep(
+      prompt: 'Change $left so its bottom is $product. What goes on top?',
+      answer: '$cross1',
+      entry: StepEntry.choices,
+      distractors: stepDistractors([
+        n1,
+        n1 * d1,
+        cross1 + 1,
+      ], answer: cross1),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$left = ?/$product', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Change $right so its bottom is $product. What goes on top?',
+      answer: '$cross2',
+      entry: StepEntry.choices,
+      distractors: stepDistractors([
+        n2,
+        n2 * d2,
+        cross2 + 1,
+      ], answer: cross2),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          leftSame,
+          WorkLine('$right = ?/$product', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Same bottoms now, so look at the tops. Which is bigger?',
+      answer: correct,
+      distractors: [wrong, 'They are equal'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          leftSame,
+          WorkLine('$right = $cross2/$product', mark: DiagramMark.worked),
+          const WorkLine('bigger: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'compare_fractions_unlike',
     prompt: 'Which is bigger: $left or $right?',
@@ -290,6 +492,7 @@ GeneratedQuestion compareFractionsUnlike(Random rand) {
       'They are equal',
       'Cannot tell',
     ],
+    steps: steps,
     explanation: [
       'Multiply each top by the other bottom and compare the products:',
       '$n1 × $d2 = $cross1 and $n2 × $d1 = $cross2.',
@@ -332,11 +535,71 @@ GeneratedQuestion simplifyFraction(Random rand) {
     ],
     rand,
   );
+  // Walk-through: the biggest shared divisor (which may be more than [gcf]),
+  // then divide top and bottom into the answer's two boxes.
+  final divisor = _gcdInt(baseN, baseD);
+  final newTop = baseN ~/ divisor;
+  final newBottom = baseD ~/ divisor;
+  final problem = WorkLine('$baseN/$baseD');
+  final found = WorkLine(
+    'divide both by $divisor',
+    mark: DiagramMark.worked,
+  );
+  final practice = divisor <= 10 ? 'div_facts_within_100' : null;
+  final steps = [
+    WalkthroughStep(
+      prompt: 'What is the biggest number that divides both $baseN and $baseD?',
+      answer: '$divisor',
+      distractors: stepDistractors([
+        for (var k = divisor - 1; k > 1; k--)
+          if (divisor % k == 0) k,
+        if (baseN != divisor) baseN,
+        divisor * 2,
+        divisor + 1,
+      ], answer: divisor),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('divide both by ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Divide the top by $divisor. What is the new top?',
+      answer: '$newTop',
+      entry: StepEntry.inPlace,
+      slot: FractionSlot.numerator,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          found,
+          WorkLine('$baseN ÷ $divisor = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: practice,
+    ),
+    WalkthroughStep(
+      prompt: 'Divide the bottom by $divisor too. What is the new bottom?',
+      answer: '$newBottom',
+      entry: StepEntry.inPlace,
+      slot: FractionSlot.denominator,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          found,
+          WorkLine('$baseN ÷ $divisor = $newTop', mark: DiagramMark.worked),
+          WorkLine('$baseD ÷ $divisor = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: practice,
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'simplify_fraction',
     prompt: 'Simplify $baseN/$baseD to lowest terms.',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Find a number that divides both $baseN and $baseD.',
       '$baseN ÷ $gcf = ${baseN ~/ gcf}; $baseD ÷ $gcf = ${baseD ~/ gcf}',
@@ -356,6 +619,83 @@ int _gcdInt(int a, int b) {
     x = t;
   }
   return x;
+}
+
+/// Walk-through for adding or subtracting over one bottom: the bottom
+/// stays, work the tops, and simplify only when there is something to
+/// simplify. Both are typed into the answer's two boxes, unless the answer
+/// is a whole number (`4/4` is `1`), which the boxes cannot take.
+List<WalkthroughStep> _likeDenomSteps({
+  required int a,
+  required int b,
+  required int denominator,
+  required String op,
+  required int result,
+  required String correct,
+}) {
+  final adding = op == '+';
+  final problem = WorkLine('$a/$denominator $op $b/$denominator');
+  final unreduced = '$result/$denominator';
+  final boxes = correct.contains('/');
+  final entry = boxes ? StepEntry.inPlace : StepEntry.auto;
+  return [
+    WalkthroughStep(
+      prompt:
+          'The pieces stay the same size. What is the bottom of the answer?',
+      answer: '$denominator',
+      distractors: stepDistractors([
+        denominator * 2,
+        a + b,
+      ], answer: denominator),
+      entry: entry,
+      slot: boxes ? FractionSlot.denominator : null,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('bottom = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: adding
+          ? 'Now count the pieces: add the tops. What goes on top?'
+          : 'Now count the pieces: take away the tops. What goes on top?',
+      answer: '$result',
+      distractors: stepDistractors([
+        if (adding) a * b else a + b,
+        result + 1,
+        result - 1,
+      ], answer: result),
+      entry: entry,
+      slot: boxes ? FractionSlot.numerator : null,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('bottom = $denominator', mark: DiagramMark.worked),
+          WorkLine('$a $op $b = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: adding ? 'add_within_10' : 'sub_within_10',
+    ),
+    if (correct != unreduced)
+      WalkthroughStep(
+        prompt: 'Now write $unreduced in its simplest form.',
+        answer: correct,
+        distractors: [
+          '${adding ? result - 1 : a + b}/$denominator',
+          '$result/${denominator * 2}',
+          '${result + 1}/$denominator',
+        ],
+        answerFormat: AnswerFormat.fraction,
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('= $unreduced', mark: DiagramMark.worked),
+            const WorkLine('= ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+  ];
 }
 
 /// Add fractions with like denominators: a/d + b/d = (a+b)/d, displayed in
@@ -378,11 +718,20 @@ GeneratedQuestion addFractionsLikeDenom(Random rand) {
     ],
     rand,
   );
+  final steps = _likeDenomSteps(
+    a: a,
+    b: b,
+    denominator: denominator,
+    op: '+',
+    result: sumNum,
+    correct: correct,
+  );
   return GeneratedQuestion(
     conceptId: 'add_fractions_like_denom',
     prompt: '$a/$denominator + $b/$denominator = ?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Same bottoms — just add the tops.',
       '$a + $b = $sumNum',
@@ -413,11 +762,20 @@ GeneratedQuestion subFractionsLikeDenom(Random rand) {
     ],
     rand,
   );
+  final steps = _likeDenomSteps(
+    a: a,
+    b: b,
+    denominator: denominator,
+    op: '−',
+    result: diffNum,
+    correct: correct,
+  );
   return GeneratedQuestion(
     conceptId: 'sub_fractions_like_denom',
     prompt: '$a/$denominator − $b/$denominator = ?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Same bottoms — just subtract the tops.',
       '$a − $b = $diffNum',
@@ -475,11 +833,89 @@ GeneratedQuestion improperToMixed(Random rand) {
     }
     pad++;
   }
+  final used = whole * denominator;
+  final problem = WorkLine('$improperNum/$denominator');
+  final wholes = WorkLine('wholes: $whole', mark: DiagramMark.worked);
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          '$denominator parts make 1 whole. How many wholes can you fill '
+          'with $improperNum parts?',
+      answer: '$whole',
+      distractors: stepDistractors([
+        whole + 1,
+        whole - 1,
+        improperNum - denominator,
+      ], answer: whole),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('wholes: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'How many parts do those wholes use up?',
+      answer: '$used',
+      distractors: stepDistractors([
+        whole + denominator,
+        used + denominator,
+        used - denominator,
+      ], answer: used),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          wholes,
+          WorkLine('$whole × $denominator = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    WalkthroughStep(
+      prompt: 'How many of the $improperNum parts are left over?',
+      answer: '$properNum',
+      distractors: stepDistractors([
+        properNum + 1,
+        properNum - 1,
+        denominator - properNum,
+      ], answer: properNum),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          wholes,
+          WorkLine('$whole × $denominator = $used', mark: DiagramMark.worked),
+          WorkLine('$improperNum − $used = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Put the wholes and the leftover parts together.',
+      answer: correct,
+      distractors: [
+        '${whole + 1} $properNum/$denominator',
+        '$whole $properNum/$improperNum',
+        if (denominator - properNum != properNum)
+          '$whole ${denominator - properNum}/$denominator'
+        else
+          '${whole + 2} $properNum/$denominator',
+      ],
+      answerFormat: AnswerFormat.mixedNumber,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          wholes,
+          WorkLine('left over: $properNum', mark: DiagramMark.worked),
+          const WorkLine('= ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'improper_to_mixed',
     prompt: 'Write $improperNum/$denominator as a mixed number.',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Divide: $improperNum ÷ $denominator = $whole remainder $properNum.',
       'The whole part is $whole; the leftover is $properNum/$denominator.',
@@ -509,11 +945,68 @@ GeneratedQuestion mixedToImproper(Random rand) {
     '${improperNum - 1}/$denominator', // off-by-one
   ];
   final distractors = fractionDistractors(correctF, candidates, rand);
+  final inWholes = whole * denominator;
+  final problem = WorkLine('$whole and $properNum/$denominator');
+  final wholeParts = WorkLine(
+    '$whole × $denominator = $inWholes',
+    mark: DiagramMark.worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          '1 whole is $denominator/$denominator. How many parts are in '
+          '$whole ${whole == 1 ? 'whole' : 'wholes'}?',
+      answer: '$inWholes',
+      distractors: stepDistractors([
+        whole + denominator,
+        inWholes + denominator,
+        whole * properNum,
+      ], answer: inWholes),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$whole × $denominator = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    WalkthroughStep(
+      prompt: 'Add the $properNum extra. How many parts go on top?',
+      answer: '$improperNum',
+      entry: StepEntry.inPlace,
+      slot: FractionSlot.numerator,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          wholeParts,
+          WorkLine('$inWholes + $properNum = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'The parts stay the same size. What goes on the bottom?',
+      answer: '$denominator',
+      entry: StepEntry.inPlace,
+      slot: FractionSlot.denominator,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          wholeParts,
+          WorkLine(
+            '$inWholes + $properNum = $improperNum',
+            mark: DiagramMark.worked,
+          ),
+          const WorkLine('bottom = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'mixed_to_improper',
     prompt: 'Write $whole and $properNum/$denominator as an improper fraction.',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       '$whole × $denominator = ${whole * denominator} (whole × bottom).',
       '${whole * denominator} + $properNum = $improperNum (then add the top).',
@@ -707,11 +1200,113 @@ GeneratedQuestion subFractionsUnlikeDenom(Random rand) {
     ],
     rand,
   );
+  // Walk-through: as for adding — common bottom, each fraction rewritten,
+  // the difference, and simplifying only when there is something to simplify.
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  final problem = WorkLine('$n1/$d1 − $n2/$d2');
+  final unreduced = '$diffNum/$common';
+  final rewritten = WorkLine(
+    '$scaled1/$common − $scaled2/$common',
+    mark: worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'The bottoms must match. What is the smallest number both '
+          '$d1 and $d2 go into?',
+      answer: '$common',
+      distractors: stepDistractors([
+        d1 + d2,
+        if (d1 * d2 != common) d1 * d2 else common * 2,
+        if (max(d1, d2) != common) max(d1, d2) else common + 1,
+      ], answer: common),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          const WorkLine('bottom = ?', mark: asking),
+        ],
+      ),
+    ),
+    // A fraction already over the common bottom needs no rewriting.
+    if (d1 != common)
+      WalkthroughStep(
+        prompt: 'Change $n1/$d1 so its bottom is $common. What goes on top?',
+        answer: '$scaled1',
+        distractors: stepDistractors([
+          n1,
+          common ~/ d1,
+          scaled1 + 1,
+        ], answer: scaled1),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            WorkLine('$n1/$d1 = ?/$common', mark: asking),
+          ],
+        ),
+      ),
+    if (d2 != common)
+      WalkthroughStep(
+        prompt: 'Change $n2/$d2 so its bottom is $common. What goes on top?',
+        answer: '$scaled2',
+        distractors: stepDistractors([
+          n2,
+          common ~/ d2,
+          scaled2 + 1,
+        ], answer: scaled2),
+        diagram: WorkBoardSpec(
+          lines: [
+            problem,
+            if (d1 != common)
+              WorkLine('$n1/$d1 = $scaled1/$common', mark: worked),
+            WorkLine('$n2/$d2 = ?/$common', mark: asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'Now take away the tops. What do you get?',
+      answer: '$diffNum',
+      distractors: stepDistractors([
+        scaled1 + scaled2,
+        diffNum + 1,
+        diffNum - 1,
+      ], answer: diffNum),
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          rewritten,
+          WorkLine('= ?/$common', mark: asking),
+        ],
+      ),
+      practices: scaled1 <= 20 ? 'sub_within_20' : null,
+    ),
+    WalkthroughStep(
+      prompt: correct == unreduced
+          ? 'So what is $n1/$d1 − $n2/$d2?'
+          : 'Simplify $unreduced to lowest terms.',
+      answer: correct,
+      distractors: [
+        '${scaled1 + scaled2}/$common',
+        '$diffNum/${common + 1}',
+        '${diffNum + 1}/$common',
+      ],
+      answerFormat: AnswerFormat.fraction,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          rewritten,
+          WorkLine('= $unreduced', mark: worked),
+          if (correct != unreduced) const WorkLine('= ?', mark: asking),
+        ],
+      ),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'sub_fractions_unlike_denom',
     prompt: '$n1/$d1 − $n2/$d2 = ?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Common bottom is $common (smallest multiple of $d1 and $d2).',
       '$n1/$d1 = $scaled1/$common; $n2/$d2 = $scaled2/$common.',
