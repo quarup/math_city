@@ -219,7 +219,9 @@ GeneratedQuestion commutativeMult(Random rand) {
       WalkthroughStep(
         prompt: 'Both lines multiply $a and $b. What is different?',
         answer: 'Only the order',
-        distractors: const ['The numbers', 'The answer', 'Nothing'],
+        // Not "The answer": the second line shows a "?" where the first
+        // shows the product, so a kid could fairly call that different.
+        distractors: const ['The numbers', 'The sign', 'Nothing'],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: WorkBoardSpec(
@@ -293,7 +295,7 @@ GeneratedQuestion associativeMult(Random rand) {
       WalkthroughStep(
         prompt: 'Both lines multiply $a, $b and $c in that order. What moved?',
         answer: 'Only the parentheses',
-        distractors: const ['The numbers', 'The answer', 'Nothing'],
+        distractors: const ['The numbers', 'The signs', 'Nothing'],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: WorkBoardSpec(

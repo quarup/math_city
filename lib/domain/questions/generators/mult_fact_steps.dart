@@ -120,7 +120,7 @@ List<WalkthroughStep> multFactSteps(int a, int b) {
     case 9:
       return [
         WalkthroughStep(
-          prompt: '10 groups of $m are easier than 9. How many is that?',
+          prompt: 'Start with 10 groups of $m. How many is that?',
           answer: '${10 * m}',
           distractors: stepDistractors([
             10 + m, // added

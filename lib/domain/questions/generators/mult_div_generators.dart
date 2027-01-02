@@ -45,8 +45,9 @@ GeneratedQuestion divFactsWithin100(Random rand) {
 /// The one step of a division fact: `? × divisor = dividend`, on an array
 /// of the dividend in groups of the divisor. The groups are rows, or
 /// columns when that keeps the array wider than tall (a tall one is shrunk
-/// to fit above the number pad). 81 ÷ 9 goes on a work board: 9 squares
-/// and a bracket are wider than a small phone.
+/// to fit above the number pad). 81 ÷ 9 goes on a work board, as one nine
+/// less than ten nines: 9 squares and a bracket are wider than a small
+/// phone.
 WalkthroughStep _groupsOfDivisorStep(int dividend, int divisor, int quotient) {
   final distractors = stepDistractors([
     divisor, // gave the size of a group
@@ -59,13 +60,17 @@ WalkthroughStep _groupsOfDivisorStep(int dividend, int divisor, int quotient) {
       '$dividend\u00A0÷\u00A0$divisor asks '
       '?\u00A0×\u00A0$divisor = $dividend.';
   if (quotient == 9 && divisor == 9) {
+    // Ten nines are known; 81 is one nine short of them.
     return WalkthroughStep(
-      prompt: 'What number times $divisor makes $dividend?',
+      prompt:
+          '10 nines make 90. $dividend is one nine less. '
+          'How many nines make $dividend?',
       answer: '$quotient',
       distractors: distractors,
       diagram: WorkBoardSpec(
         lines: [
           WorkLine('$dividend ÷ $divisor = ?'),
+          const WorkLine('10 × 9 = 90'),
           WorkLine('? × $divisor = $dividend', mark: DiagramMark.asking),
         ],
       ),
