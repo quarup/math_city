@@ -82,9 +82,7 @@ GeneratedQuestion factorsOfN(Random rand) {
   );
   final steps = [
     WalkthroughStep(
-      prompt:
-          'A factor leaves nothing over. Put $n into groups of $miss. '
-          'How many are left over?',
+      prompt: 'Put $n into groups of $miss. How many are left over?',
       answer: '$leftOver',
       distractors: stepDistractors([
         miss - leftOver,
@@ -102,7 +100,7 @@ GeneratedQuestion factorsOfN(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Now try groups of $factor. How many groups make exactly $n?',
+      prompt: 'Now groups of $factor. How many groups make $n?',
       answer: '${n ~/ factor}',
       distractors: stepDistractors([
         n - factor,
@@ -118,7 +116,7 @@ GeneratedQuestion factorsOfN(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'So which number is a factor of $n?',
+      prompt: 'A factor leaves nothing over. Which is a factor of $n?',
       answer: '$factor',
       distractors: distractors,
       entry: StepEntry.choices,
@@ -182,9 +180,7 @@ GeneratedQuestion multiplesOfN(Random rand) {
       : WorkLine('$miss ÷ $n: $leftOver left over', mark: worked);
   final steps = [
     WalkthroughStep(
-      prompt:
-          'Multiples of $n are the numbers you say counting by $n. '
-          'What comes after ${n * 2}?',
+      prompt: 'Multiples of $n: count by $n. What comes after ${n * 2}?',
       answer: '${n * 3}',
       distractors: stepDistractors([
         n * 2 + 1,
@@ -312,11 +308,15 @@ List<String> _meaningSlips(int base, int exp) {
   final right = _times(base, exp);
   // 2² is the one power where `2 × 2` and `2 + 2` are also right.
   final twoSquared = base == 2 && exp == 2;
+  // 2⁴ and 4² are both 16, so swapping the two numbers there is not wrong
+  // enough to offer as a wrong choice.
+  final swapIsEqual = (base == 2 && exp == 4) || (base == 4 && exp == 2);
   return <String>{
     if (!twoSquared) '$base × $exp',
     if (!twoSquared) List.filled(exp, '$base').join(' + '),
-    if (base <= 4 && base != exp) _times(exp, base),
+    if (base <= 4 && base != exp && !swapIsEqual) _times(exp, base),
     _times(base, exp + 1),
+    _times(base, exp + 2),
   }.where((s) => s != right).take(3).toList();
 }
 
@@ -376,9 +376,11 @@ GeneratedQuestion exponentsWholeNumber(Random rand) {
     final rest = List.filled(exp - used + 1, '$base');
     steps.add(
       WalkthroughStep(
-        prompt: used == 2
-            ? 'Start with two of them. What is $base × $base?'
-            : 'One more $base. What do you get now?',
+        prompt: used > 2
+            ? 'One more $base. What do you get now?'
+            : exp == 2
+            ? 'Multiply the two ${base}s. What do you get?'
+            : 'Multiply the first two ${base}s. What do you get?',
         answer: '$next',
         distractors: stepDistractors([
           soFar + base,
@@ -389,7 +391,9 @@ GeneratedQuestion exponentsWholeNumber(Random rand) {
           lines: [
             problem,
             writtenOut,
-            if (used > 2)
+            // On the last multiplication this row would only say the asked
+            // line twice.
+            if (used > 2 && used < exp)
               WorkLine('= ${[soFar, ...rest].join(' × ')}', mark: worked),
             WorkLine('$soFar × $base = ?', mark: asking),
           ],
@@ -466,7 +470,9 @@ GeneratedQuestion orderOfOperationsWithExp(Random rand) {
       distractors: ['$a $op $b', 'Left to right'],
       answerFormat: AnswerFormat.string,
       entry: StepEntry.choices,
-      diagram: WorkBoardSpec(lines: [problem]),
+      diagram: WorkBoardSpec(
+        lines: [WorkLine('$a $op $b²', mark: asking)],
+      ),
     ),
     WalkthroughStep(
       prompt: 'What is $b²?',
@@ -623,9 +629,7 @@ GeneratedQuestion scientificNotationRead(Random rand) {
   );
   final steps = [
     WalkthroughStep(
-      prompt:
-          'Each × 10 moves the decimal point one place right. '
-          'How many places for 10${sup(exp)}?',
+      prompt: 'How many places right does ×\u00A010${sup(exp)} move the point?',
       answer: '$exp',
       distractors: stepDistractors([exp - 1, exp + 1, 10], answer: exp),
       entry: StepEntry.keypad,
@@ -731,12 +735,12 @@ GeneratedQuestion scientificNotationWrite(Random rand) {
   final front = WorkLine('in front: $coeffStr', mark: worked);
   final steps = [
     WalkthroughStep(
-      prompt:
-          'Put a decimal point in $value so only one digit, not 0, is '
-          'before it. Which number?',
+      prompt: 'The number in front is between 1 and 10. What is it?',
       answer: coeffStr,
       distractors: ['$coeffTenths', '0.$coeffTenths'],
       answerFormat: AnswerFormat.decimal,
+      // The question is answered from choices, so its steps never get a
+      // typing block to follow.
       entry: StepEntry.choices,
       diagram: WorkBoardSpec(
         lines: [
@@ -746,12 +750,11 @@ GeneratedQuestion scientificNotationWrite(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt:
-          'In $coeffStr the point is after the first digit. How many places '
-          'right to get $value?',
+      // "After the 7" would be two places in 770000.
+      prompt: 'How many digits come after the first digit of $value?',
       answer: '$exp',
       distractors: stepDistractors([exp - 1, exp + 1], answer: exp),
-      entry: StepEntry.choices,
+      entry: StepEntry.keypad,
       diagram: WorkBoardSpec(
         lines: [
           problem,
@@ -761,7 +764,7 @@ GeneratedQuestion scientificNotationWrite(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Each place is one 10. How do you write $value?',
+      prompt: 'Each place moved is one × 10. How do you write $value?',
       answer: correct,
       distractors: distractors.take(3).toList(),
       answerFormat: AnswerFormat.string,
@@ -860,10 +863,13 @@ GeneratedQuestion integerExponentProps(Random rand) {
       WorkLine('$base${sup(n)} = ${_times(base, n)}'),
     ],
     1 => [
-      WorkLine('top: ${_times(base, m)}'),
-      WorkLine('bottom: ${_times(base, n)}'),
+      WorkLine('$base${sup(m)} = ${_times(base, m)}', mark: worked),
+      WorkLine('$base${sup(n)} = ${_times(base, n)}'),
     ],
-    _ => [WorkLine(meaning, mark: worked)],
+    _ => [
+      WorkLine(meaning, mark: worked),
+      WorkLine('each $base${sup(m)} = ${_times(base, m)}'),
+    ],
   };
   final counted = switch (shape) {
     0 => '${base}s in all: $newExp',
@@ -897,13 +903,10 @@ GeneratedQuestion integerExponentProps(Random rand) {
     ),
     WalkthroughStep(
       prompt: switch (shape) {
-        0 => 'How many ${base}s are multiplied together in all?',
         1 =>
-          'Each $base on the bottom cancels one on top. '
+          'Each $base in $base${sup(n)} cancels one in $base${sup(m)}. '
               'How many ${base}s are left?',
-        _ =>
-          'Each $base${sup(m)} uses $base as a factor $m times. '
-              'How many ${base}s is that in all?',
+        _ => 'How many ${base}s are multiplied together in all?',
       },
       answer: '$newExp',
       distractors: stepDistractors([
@@ -1004,9 +1007,7 @@ WalkthroughStep _gcfFromListsStep(
     if (g % d == 0) smaller = d;
   }
   return WalkthroughStep(
-    prompt:
-        'These are the factors of $a and of $b. What is the biggest number '
-        'in both lists?',
+    prompt: 'What is the biggest number in both lists?',
     answer: '$g',
     distractors: stepDistractors([smaller, min(a, b), 1], answer: g),
     diagram: WorkBoardSpec(
