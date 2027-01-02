@@ -172,18 +172,24 @@ class _SoundBarsState extends State<_SoundBars>
 }
 
 /// Question text that lights up the word being read aloud. [itemId] names
-/// the [SpeechItem] whose progress it follows.
+/// the [SpeechItem] whose progress it follows; the voice may still be on
+/// the last screen's text under the same name, and then nothing lights up.
 class SpokenWords extends StatelessWidget {
   const SpokenWords(
     this.text, {
     required this.itemId,
     this.style,
     this.textAlign,
+    this.equationFits,
     super.key,
   });
 
   final String text;
   final String itemId;
+
+  /// Whether a run of text fits on one line here; given, equations are kept
+  /// whole where they do ([keepEquationsTogether]).
+  final bool Function(String)? equationFits;
   final TextStyle? style;
   final TextAlign? textAlign;
 
@@ -192,11 +198,17 @@ class SpokenWords extends StatelessWidget {
     final palette = Theme.of(context).extension<AppPalette>()!;
     return _OnProgress(
       builder: (context, _, progress) {
-        final token = progress != null && progress.item.id == itemId
+        final token =
+            progress != null &&
+                progress.item.id == itemId &&
+                progress.item.text.display == text
             ? progress.token
             : null;
+        final fits = equationFits;
         return MathText(
-          keepTogether(text),
+          fits == null
+              ? keepTogether(text)
+              : keepEquationsTogether(text, fits: fits),
           style: style,
           textAlign: textAlign,
           highlight: token == null

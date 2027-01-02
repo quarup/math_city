@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
+import 'package:math_city/presentation/widgets/keep_together.dart';
 import 'package:math_city/presentation/widgets/math_text.dart';
 
 /// Renders a [WorkBoardSpec]: the story (if any) in a quiet card, then the
@@ -27,7 +28,8 @@ class WorkBoard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final story = spec.story;
+    final given = spec.story;
+    final story = given == null ? null : _held(given);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite
@@ -115,11 +117,17 @@ class WorkBoard extends StatelessWidget {
       ? MathText(text, style: style)
       : Text(text, maxLines: 1, style: style);
 
+  /// Sized for the largest story type on the narrowest phone.
+  static String _held(String text) =>
+      keepEquationsTogether(text, fits: (s) => s.length <= 18);
+
   /// The story cut at its highlighted pieces.
   List<TextSpan> _storySpans(String story) {
     final cuts = <(int, int)>[];
     for (final piece in spec.storyHighlights) {
-      final at = _wholeWordIndex(story, piece);
+      // Found in the text as given; holding equations together moves no
+      // character.
+      final at = _wholeWordIndex(spec.story!, piece);
       if (at < 0) continue;
       final end = at + piece.length;
       if (cuts.any((c) => at < c.$2 && c.$1 < end)) continue;

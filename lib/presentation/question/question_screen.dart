@@ -23,6 +23,7 @@ import 'package:math_city/presentation/result/result_screen.dart';
 import 'package:math_city/presentation/theme/app_palette.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 import 'package:math_city/presentation/widgets/coin_icon.dart';
+import 'package:math_city/presentation/widgets/keep_together.dart';
 import 'package:math_city/presentation/widgets/on_side.dart';
 import 'package:math_city/presentation/widgets/site_progress_bar.dart';
 import 'package:math_city/presentation/widgets/speech.dart';
@@ -1803,7 +1804,7 @@ class _PromptCard extends StatelessWidget {
           // the speaker can sit outside the card's corner.
           return SingleChildScrollView(
             clipBehavior: Clip.none,
-            child: _card(context, look.style, slim: look.slim),
+            child: _card(context, look.style, box, slim: look.slim),
           );
         }
       }
@@ -1814,7 +1815,13 @@ class _PromptCard extends StatelessWidget {
           // Clipped, so the story never runs over the answers; the room
           // around the card is for its speaker.
           padding: const EdgeInsets.only(top: 18, left: 12, right: 8),
-          child: _card(context, looks.last.style, slim: true),
+          child: _card(
+            context,
+            looks.last.style,
+            box,
+            slim: true,
+            scrolls: true,
+          ),
         ),
       );
     },
@@ -1826,6 +1833,8 @@ class _PromptCard extends StatelessWidget {
         horizontal: step ? 16 : 20,
       );
 
+  static const _cardMargin = 8.0;
+
   double _heightOf(
     BuildContext context,
     TextStyle style,
@@ -1833,22 +1842,55 @@ class _PromptCard extends StatelessWidget {
     BoxConstraints box,
   ) {
     final padding = _padding(slim: slim, step: step);
-    const cardMargin = 8.0;
+    final width = _textWidth(box, slim: slim);
     final painter = TextPainter(
       text: TextSpan(
-        text: prompt,
+        text: keepEquationsTogether(
+          prompt,
+          fits: _fitsLine(context, style, width),
+        ),
         style: style.copyWith(fontWeight: FontWeight.bold),
       ),
       textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
-    )..layout(maxWidth: box.maxWidth - padding.horizontal - cardMargin);
-    final height = painter.height + padding.vertical + cardMargin;
+    )..layout(maxWidth: width);
+    final height = painter.height + padding.vertical + _cardMargin;
     painter.dispose();
     return height;
   }
 
-  Widget _card(BuildContext context, TextStyle style, {required bool slim}) {
+  double _textWidth(BoxConstraints box, {required bool slim}) =>
+      box.maxWidth - _padding(slim: slim, step: step).horizontal - _cardMargin;
+
+  /// Whether a run of the prompt fits on one line of the card.
+  bool Function(String) _fitsLine(
+    BuildContext context,
+    TextStyle style,
+    double width,
+  ) => (run) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: run,
+        style: style.copyWith(fontWeight: FontWeight.bold),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    // A root's sign and an answer box are wider than their letters.
+    final extra = '√∛_'.split('').any(run.contains) ? 40 : 0;
+    final fits = painter.width + extra <= width;
+    painter.dispose();
+    return fits;
+  };
+
+  Widget _card(
+    BuildContext context,
+    TextStyle style,
+    BoxConstraints box, {
+    required bool slim,
+    bool scrolls = false,
+  }) {
     final radius = BorderRadius.circular(12);
     // The speaker sits on the card's top-left corner, half outside it, so
     // the text stays centred and the button is still a full 40 dp target.
@@ -1870,6 +1912,12 @@ class _PromptCard extends StatelessWidget {
               child: SpokenWords(
                 prompt,
                 itemId: 'prompt',
+                equationFits: _fitsLine(
+                  context,
+                  style,
+                  // The scrolling card has room for its speaker beside it.
+                  _textWidth(box, slim: slim) - (scrolls ? 20 : 0),
+                ),
                 style: style.copyWith(fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
               ),

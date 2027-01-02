@@ -516,6 +516,8 @@ class _ExplanationCard extends StatelessWidget {
                         child: SpokenWords(
                           explanation[i],
                           itemId: 'step:$i',
+                          // Small type: this much fits on any phone.
+                          equationFits: (s) => s.length <= 22,
                           style: theme.textTheme.bodyLarge?.copyWith(
                             fontWeight: FontWeight.bold,
                           ),

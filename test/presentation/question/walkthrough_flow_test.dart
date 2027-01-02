@@ -89,6 +89,17 @@ Future<void> _shot(WidgetTester tester, String name) async {
   });
 }
 
+/// A prompt on screen, wherever its lines are kept from ending.
+Finder _prompt(String prompt) {
+  String plain(String s) => s.replaceAll('\u00A0', ' ');
+  final wanted = plain(keepTogether(prompt));
+  return find.byWidgetPredicate(
+    (w) =>
+        w is Text && plain(w.data ?? w.textSpan?.toPlainText() ?? '') == wanted,
+    description: 'prompt "$prompt"',
+  );
+}
+
 void main() {
   setUp(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
   final registry = GeneratorRegistry.defaultRegistry();
@@ -261,7 +272,7 @@ void main() {
     final pad = usesPadFor(q, keypad: keypad);
     for (final (i, step) in steps.indexed) {
       expect(
-        find.text(keepTogether(step.prompt)),
+        _prompt(step.prompt),
         findsOneWidget,
         reason: 'step ${i + 1}',
       );
@@ -275,7 +286,7 @@ void main() {
         await answerStep(tester, step, keypad: pad, right: false);
         expect(find.text('Try again'), findsOneWidget);
         expect(
-          find.text(keepTogether(step.prompt)),
+          _prompt(step.prompt),
           findsOneWidget,
           reason: 'stays put',
         );
