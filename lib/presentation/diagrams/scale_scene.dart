@@ -84,8 +84,12 @@ class _ScaleScenePainter extends CustomPainter {
   /// Room beside an upright object for the wrong answer and its words.
   static const _wrongUpRoom = 124.0;
 
-  /// Free space at the right, for half of the ruler's last number.
-  static const _edge = 12.0;
+  /// Free space at the right, for half of the ruler's last number and its
+  /// unit.
+  double get _edge => spec.showRuler && !spec.tall ? 46 : 12;
+
+  /// Space between the helper and an object lying on the ground.
+  double get _lyingGap => spec.showRuler ? 20 : 12;
 
   // The helper: a grown-up, or a finger standing on its base.
   double get _helperH => spec.inMetres ? 170 : 4.5;
@@ -144,7 +148,7 @@ class _ScaleScenePainter extends CustomPainter {
           math.max(bottom, ruler ? rulerRoom : 0) -
           (wrong == null ? 0 : wrongRoom);
       scale = h / math.max(objH, _helperH);
-      final w = size.width - helperMin - 12 - _edge;
+      final w = size.width - helperMin - _lyingGap - _edge;
       scale = math.min(scale, w / math.max(objW, shownWrong));
       helperPx = math.max(helperMin, _helperW * scale);
     }
@@ -156,7 +160,7 @@ class _ScaleScenePainter extends CustomPainter {
               (ruler ? 40 : 12) +
               wPx +
               (wrong == null ? 0 : _wrongUpRoom)
-        : helperPx + 12 + math.max(wPx, shownWrong * scale);
+        : helperPx + _lyingGap + math.max(wPx, shownWrong * scale);
     final left = math.max<double>(
       0,
       (size.width - used - (spec.tall ? 0 : _edge)) / 2,
@@ -196,7 +200,14 @@ class _ScaleScenePainter extends CustomPainter {
       Offset(left + (helperPx - name.width) / 2, ground + 2),
     );
 
-    final objLeft = left + helperPx + (spec.tall && ruler ? 40 : 12);
+    final objLeft =
+        left +
+        helperPx +
+        (!spec.tall
+            ? _lyingGap
+            : ruler
+            ? 40
+            : 12);
     final object = Rect.fromLTWH(objLeft, ground - hPx, wPx, hPx);
     _stroke = (object.longestSide * 0.02).clamp(0.4, 1.6);
     _paintObject(canvas, object);
@@ -247,11 +258,15 @@ class _ScaleScenePainter extends CustomPainter {
       final labeled = i % step == 0 || i == count;
       canvas.drawLine(Offset(x, y), Offset(x, y + (labeled ? 9 : 5)), paint);
       if (!labeled) continue;
-      final t = _text(i == 0 ? '0' : '$i', color: kStepAskingDeep);
+      final t = _text('$i', color: kStepAskingDeep);
       t.paint(canvas, Offset(x - t.width / 2, y + 9));
+      if (i < count) continue;
+      // The unit goes after the last number.
+      _text(
+        short,
+        color: kStepAskingDeep,
+      ).paint(canvas, Offset(x + t.width / 2 + 5, y + 9));
     }
-    final t = _text(short, color: kStepAskingDeep);
-    t.paint(canvas, Offset(x0 - t.width - 6, y + 9));
   }
 
   void _paintRulerUp(Canvas canvas, double x, double ground, double scale) {

@@ -25,7 +25,15 @@ class Ruler extends StatelessWidget {
     final theme = Theme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final natural = spec.totalLength * minWidthPerUnit + 36;
+        final labelStyle =
+            theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11);
+        final unit = TextPainter(
+          text: TextSpan(text: spec.unitLabel, style: labelStyle),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        // Room at the right for the end of the ruler and the unit.
+        final right = _bodyEnd + _unitGap + unit.width + 4;
+        final natural = spec.totalLength * minWidthPerUnit + _padLeft + right;
         final width = constraints.maxWidth.isFinite
             ? (constraints.maxWidth < natural ? constraints.maxWidth : natural)
             : natural;
@@ -38,8 +46,8 @@ class Ruler extends StatelessWidget {
               barColor: theme.colorScheme.primary,
               edgeColor: theme.colorScheme.onSurface,
               tickColor: theme.colorScheme.onSurface,
-              labelStyle:
-                  theme.textTheme.labelSmall ?? const TextStyle(fontSize: 11),
+              labelStyle: labelStyle,
+              padRight: right,
             ),
           ),
         );
@@ -48,6 +56,15 @@ class Ruler extends StatelessWidget {
   }
 }
 
+/// How far the ruler's body goes on past its first and last tick, so their
+/// numbers stand centered under them.
+const double _bodyEnd = 10;
+
+/// Space between the end of the ruler and its unit.
+const double _unitGap = 5;
+
+const double _padLeft = _bodyEnd + 4;
+
 class _RulerPainter extends CustomPainter {
   _RulerPainter({
     required this.spec,
@@ -55,6 +72,7 @@ class _RulerPainter extends CustomPainter {
     required this.edgeColor,
     required this.tickColor,
     required this.labelStyle,
+    required this.padRight,
   });
 
   final RulerSpec spec;
@@ -62,17 +80,17 @@ class _RulerPainter extends CustomPainter {
   final Color edgeColor;
   final Color tickColor;
   final TextStyle labelStyle;
+  final double padRight;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const padX = 18.0;
     const barTop = 10.0;
     const barHeight = 18.0;
     const rulerTop = 38.0;
     const rulerHeight = 32.0;
 
-    final usableW = size.width - 2 * padX;
-    double xFor(num v) => padX + (v / spec.totalLength) * usableW;
+    final usableW = size.width - _padLeft - padRight;
+    double xFor(num v) => _padLeft + (v / spec.totalLength) * usableW;
 
     // Coloured bar above the ruler representing the measured object.
     final markedDisplay = spec.markedLength / spec.subdivisions;
@@ -121,9 +139,9 @@ class _RulerPainter extends CustomPainter {
 
     // Ruler body.
     final rulerRect = Rect.fromLTRB(
-      xFor(0),
+      xFor(0) - _bodyEnd,
       rulerTop,
-      xFor(spec.totalLength),
+      xFor(spec.totalLength) + _bodyEnd,
       rulerTop + rulerHeight,
     );
     canvas.drawRect(
@@ -150,18 +168,11 @@ class _RulerPainter extends CustomPainter {
         tickPaint,
       );
       if (isWhole) {
-        // Nudge the end labels inward — centred on the edge ticks they
-        // straddled the ruler's frame line and rendered as broken glyphs.
-        final nudge = i == 0
-            ? 6.0
-            : i == totalSubdivs
-            ? -6.0
-            : 0.0;
         // Walk-through: a tick the kid has read off keeps a green number.
         final found = spec.marks.any(
           (m) => m.position == i && m.mark == DiagramMark.worked,
         );
-        final at = Offset(x + nudge, rulerTop + tickH + 8);
+        final at = Offset(x, rulerTop + tickH + 8);
         if (found) {
           canvas.drawCircle(at, 8.5, Paint()..color = kStepWorkedSoft);
         }
@@ -199,11 +210,14 @@ class _RulerPainter extends CustomPainter {
         }
       }
     }
-    // Unit label after the last tick.
+    // Unit label after the end of the ruler.
     _drawLabel(
       canvas,
       spec.unitLabel,
-      Offset(xFor(spec.totalLength) + 12, rulerTop + 4),
+      Offset(
+        xFor(spec.totalLength) + _bodyEnd + _unitGap,
+        rulerTop + rulerHeight / 2,
+      ),
       alignLeft: true,
     );
   }

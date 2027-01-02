@@ -137,7 +137,8 @@ void main() {
   group('exterior_angle_triangle', () {
     test('exterior = a + b (remote interior sum)', () {
       final re = RegExp(
-        r'two interior angles measuring (\d+)° and (\d+)°',
+        r'^Two angles of a triangle are (\d+)° and (\d+)°\. '
+        r'How big is the exterior angle at C\?$',
       );
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'exterior_angle_triangle', i);
@@ -147,7 +148,7 @@ void main() {
         final b = int.parse(m.group(2)!);
         expect(a, inInclusiveRange(20, 100));
         expect(b, inInclusiveRange(20, 100));
-        expect(a + b, inInclusiveRange(30, 170));
+        expect(a + b, inInclusiveRange(40, 160));
         expect(int.parse(q.correctAnswer), a + b);
         _expectThreeDistinctDistractors(q);
       }
@@ -167,6 +168,8 @@ void main() {
         expect(opts, contains(q.correctAnswer));
         seen.add(q.correctAnswer);
         _expectThreeDistinctDistractors(q);
+        // No empty parts: "y = 3", not "y = 0 + 3".
+        expect(q.prompt, isNot(contains(RegExp(r'= 0 [+−]| $|• y = $'))));
       }
       expect(seen.length, 3);
     });

@@ -179,14 +179,22 @@ class _TreeDiagramPainter extends CustomPainter {
               onPath ? 5 : 4,
               onPath ? (Paint()..color = pathColor) : nodePaint,
             );
-          // Edge label: outcome name at the midpoint, just to the side
-          // so it doesn't overlap the line.
+          // Edge label: outcome name at the midpoint, on the outer side
+          // of the line so it doesn't overlap it.
+          final leftward = cx < px - 1;
+          // A branch straight down between two others has room for its
+          // name only lower down, where they have spread.
+          final straight = (cx - px).abs() <= 1;
           _drawText(
             canvas,
             outs[c],
-            Offset((px + cx) / 2 + 8, (py + cy) / 2 - 6),
+            Offset(
+              (px + cx) / 2 + (leftward ? -8 : (straight ? 5 : 8)),
+              straight ? py + (cy - py) * 0.72 : (py + cy) / 2 - 6,
+            ),
             labelStyle,
-            alignLeft: true,
+            alignLeft: !leftward,
+            alignRight: leftward,
           );
         }
       }
@@ -285,6 +293,7 @@ class _TreeDiagramPainter extends CustomPainter {
     Offset anchor,
     TextStyle style, {
     bool alignLeft = false,
+    bool alignRight = false,
     double? maxWidth,
   }) {
     final tp = TextPainter(
@@ -294,7 +303,9 @@ class _TreeDiagramPainter extends CustomPainter {
       maxLines: 1,
       ellipsis: '…',
     )..layout(maxWidth: maxWidth ?? math.max(leafSlot * 2, 64));
-    final dx = alignLeft ? anchor.dx : anchor.dx - tp.width / 2;
+    final dx = alignLeft
+        ? anchor.dx
+        : anchor.dx - (alignRight ? tp.width : tp.width / 2);
     final dy = anchor.dy - tp.height / 2;
     tp.paint(canvas, Offset(dx, dy));
   }

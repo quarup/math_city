@@ -39,6 +39,14 @@ List<String> _wholeDistractors(
   return out.take(3).toList();
 }
 
+/// [n] different whole numbers in 1..50 that lie within 20 of each other,
+/// so that each can be read off the axis of a phone-wide dot plot.
+List<int> _readableValues(int n, Random rand) {
+  final start = rand.nextInt(31) + 1; // 1..31
+  final pool = List.generate(20, (i) => start + i)..shuffle(rand);
+  return pool.take(n).toList();
+}
+
 String _formatList(List<int> xs) => xs.join(', ');
 
 /// A walk-through picture of [plot]: every data value written above its
@@ -360,8 +368,7 @@ GeneratedQuestion modeGenerator(Random rand) {
 /// Q3 are always integers; IQR = Q3 − Q1.
 GeneratedQuestion iqrGenerator(Random rand) {
   const n = 7;
-  final pool = List.generate(50, (i) => i + 1)..shuffle(rand);
-  final values = pool.take(n).toList();
+  final values = _readableValues(n, rand);
   final sorted = [...values]..sort();
   final q1 = sorted[1]; // median of lower half {sorted[0..2]}
   final q3 = sorted[5]; // median of upper half {sorted[4..6]}
@@ -656,8 +663,7 @@ GeneratedQuestion madGenerator(Random rand) {
 /// "Find the range: 4, 7, 1, 9, 3" → 8. Range = max − min.
 GeneratedQuestion rangeDataGenerator(Random rand) {
   final n = rand.nextInt(3) + 5; // 5..7
-  final pool = List.generate(50, (i) => i + 1)..shuffle(rand);
-  final values = pool.take(n).toList();
+  final values = _readableValues(n, rand);
   final maxV = values.reduce((a, b) => a > b ? a : b);
   final minV = values.reduce((a, b) => a < b ? a : b);
   final range = maxV - minV;

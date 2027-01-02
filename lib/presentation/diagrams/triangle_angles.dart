@@ -9,17 +9,32 @@ import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 /// using the law of sines so the visible triangle reflects the spec's
 /// shape (e.g. a 90-45-45 right triangle looks visibly right-angled).
 class TriangleAngles extends StatelessWidget {
-  const TriangleAngles({required this.spec, this.size = 220, super.key});
+  const TriangleAngles({required this.spec, this.width = 280, super.key});
 
   final TriangleAnglesSpec spec;
-  final double size;
+  final double width;
+
+  /// Room around the triangle for the corner letters.
+  static const _margin = 36.0;
+
+  /// The tallest a triangle is drawn.
+  static const _maxFigure = 150.0;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // A flat triangle takes the whole width and only the height it needs.
+    final (_, span) = _shapeOf(spec);
+    final scale = math.min(
+      (width - 2 * _margin) / span.width,
+      _maxFigure / span.height,
+    );
     return SizedBox(
-      width: size,
-      height: size,
+      width: width,
+      height:
+          span.height * scale +
+          2 * _margin +
+          (spec.caption == null ? 0 : _TrianglePainter._captionBand),
       child: CustomPaint(
         painter: _TrianglePainter(
           spec: spec,
@@ -31,6 +46,22 @@ class TriangleAngles extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The corners A, B, C with side AB from 0 to 1 along the x-axis (y up),
+/// and the size of the box around them.
+///
+/// For a triangle with angles A, B, C opposite sides a, b, c, c = AB. We
+/// pick AB = 1, then AC = sin(B) / sin(C) (law of sines), and C sits at
+/// angle A above AB.
+(List<Offset>, Size) _shapeOf(TriangleAnglesSpec spec) {
+  final aRad = spec.angleDegA * math.pi / 180;
+  final bRad = spec.angleDegB * math.pi / 180;
+  final cRad = spec.angleDegC * math.pi / 180;
+  final ac = math.sin(bRad) / math.sin(cRad);
+  final c = Offset(ac * math.cos(aRad), ac * math.sin(aRad));
+  final width = math.max<double>(1, c.dx) - math.min<double>(0, c.dx);
+  return ([Offset.zero, const Offset(1, 0), c], Size(width, c.dy));
 }
 
 class _TrianglePainter extends CustomPainter {
@@ -48,53 +79,24 @@ class _TrianglePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Construct the triangle in math-space: place side AB along the
-    // x-axis with A at origin. Side AB has length 1; use the angles at
-    // A and B to locate C via the law of sines.
-    //
-    // For a triangle with angles A, B, C opposite sides a, b, c (with the
-    // standard CCSS convention), c = AB. We pick AB = 1, then
-    //   AC = sin(B) / sin(C)   (law of sines: AC/sin(B) = AB/sin(C))
-    // and C sits at angle A above AB.
-    final aRad = spec.angleDegA * math.pi / 180;
-    final bRad = spec.angleDegB * math.pi / 180;
-    final cRad = spec.angleDegC * math.pi / 180;
-    final acLen = math.sin(bRad) / math.sin(cRad);
-
-    // Math-space vertices (y up).
-    const aMath = (x: 0.0, y: 0.0);
-    const bMath = (x: 1.0, y: 0.0);
-    final cMath = (x: acLen * math.cos(aRad), y: acLen * math.sin(aRad));
-
-    // Fit into the canvas with a margin.
-    const margin = 36.0;
-    final minX = [aMath.x, bMath.x, cMath.x].reduce(math.min);
-    final maxX = [aMath.x, bMath.x, cMath.x].reduce(math.max);
-    final minY = [aMath.y, bMath.y, cMath.y].reduce(math.min);
-    final maxY = [aMath.y, bMath.y, cMath.y].reduce(math.max);
-    final spanX = maxX - minX;
-    final spanY = maxY - minY;
-    // A walk-through caption takes a band along the bottom; without one
-    // the triangle has the whole canvas, as before.
+    final (corners, span) = _shapeOf(spec);
+    const margin = TriangleAngles._margin;
+    // A walk-through caption takes a band along the bottom.
     final caption = spec.caption;
     final figureH = size.height - (caption == null ? 0 : _captionBand);
     final scale = math.min(
-      (size.width - 2 * margin) / spanX,
-      (figureH - 2 * margin) / spanY,
+      (size.width - 2 * margin) / span.width,
+      (figureH - 2 * margin) / span.height,
     );
-
-    // Convert math-space to canvas-space (y flipped, centered).
-    final usedW = spanX * scale;
-    final usedH = spanY * scale;
-    final offsetX = (size.width - usedW) / 2 - minX * scale;
-    final offsetY = (figureH - usedH) / 2 + maxY * scale;
-
-    Offset canvasOf(({double x, double y}) p) =>
-        Offset(p.x * scale + offsetX, offsetY - p.y * scale);
-
-    final aPt = canvasOf(aMath);
-    final bPt = canvasOf(bMath);
-    final cPt = canvasOf(cMath);
+    final left =
+        (size.width - span.width * scale) / 2 -
+        math.min<double>(0, corners[2].dx) * scale;
+    final bottom = (figureH + span.height * scale) / 2;
+    Offset canvasOf(Offset p) =>
+        Offset(left + p.dx * scale, bottom - p.dy * scale);
+    final aPt = canvasOf(corners[0]);
+    final bPt = canvasOf(corners[1]);
+    final cPt = canvasOf(corners[2]);
 
     final edgePaint = Paint()
       ..color = edgeColor
@@ -118,43 +120,85 @@ class _TrianglePainter extends CustomPainter {
     // the extension) if a label is set. The unknown lives out here, not on
     // the interior angle — a '?' drawn inside the triangle reads as asking
     // for the interior measure.
+    final sides = [(aPt, bPt), (bPt, cPt), (cPt, aPt)];
+    final taken = <Rect>[];
     if (spec.showExteriorAtC) {
       final dir = (cPt - bPt) / (cPt - bPt).distance;
-      const extLen = 48.0;
+      const extLen = 42.0;
       final extEnd = cPt + dir * extLen;
       _drawDashed(canvas, cPt, extEnd, dashColor);
+      sides.add((cPt, extEnd));
       _drawCornerArc(canvas, cPt, extEnd, aPt, spec.exteriorMarkC);
       final label = spec.exteriorLabelC;
       if (label != null) {
         final toA = (aPt - cPt) / (aPt - cPt).distance;
         final bisector = dir + toA;
         final bisDir = bisector / bisector.distance;
+        final at = cPt + bisDir * 28;
+        taken.add(_labelRect(label, spec.exteriorMarkC, at));
         _drawLabel(
           canvas,
           label,
-          cPt + bisDir * 26,
+          at,
           mark: spec.exteriorMarkC,
           bounds: size,
         );
       }
     }
 
-    // Vertex labels (corner letters).
-    _drawLabel(canvas, 'A', _offsetLabel(aPt, bPt, cPt, away: aPt, dist: 14));
-    _drawLabel(canvas, 'B', _offsetLabel(aPt, bPt, cPt, away: bPt, dist: 14));
-    _drawLabel(canvas, 'C', _offsetLabel(aPt, bPt, cPt, away: cPt, dist: 14));
+    // Vertex labels (corner letters). With the side drawn on past C, its
+    // letter goes to the free side of it.
+    final on = (cPt - bPt) / (cPt - bPt).distance;
+    final letters = [
+      _offsetLabel(aPt, bPt, cPt, away: aPt, dist: 14),
+      _offsetLabel(aPt, bPt, cPt, away: bPt, dist: 14),
+      if (spec.showExteriorAtC)
+        cPt + Offset(-on.dy, on.dx) * 13
+      else
+        _offsetLabel(aPt, bPt, cPt, away: cPt, dist: 14),
+    ];
+    for (final (i, at) in letters.indexed) {
+      _drawLabel(canvas, 'ABC'[i], at);
+      taken.add(_labelRect('ABC'[i], DiagramMark.none, at));
+    }
 
-    // Interior angle labels: place inside each vertex, along the
-    // bisector of the two incident edges.
-    _drawInteriorLabel(canvas, aPt, bPt, cPt, spec.labelA, spec.markA);
-    _drawInteriorLabel(canvas, bPt, aPt, cPt, spec.labelB, spec.markB);
-    _drawInteriorLabel(canvas, cPt, aPt, bPt, spec.labelC, spec.markC);
+    // Interior angle labels: inside each corner, as far in as they need
+    // to be clear of the sides; beside the corner's letter when the corner
+    // is too thin. The widest corner first: its label has one best place.
+    final points = [aPt, bPt, cPt];
+    final labels = [
+      (spec.angleDegA, spec.labelA, spec.markA),
+      (spec.angleDegB, spec.labelB, spec.markB),
+      (spec.angleDegC, spec.labelC, spec.markC),
+    ];
+    final order = [0, 1, 2]
+      ..sort((i, j) => labels[j].$1.compareTo(labels[i].$1));
+    for (final i in order) {
+      final (_, label, mark) = labels[i];
+      if (label.isEmpty) continue;
+      final others = [
+        for (final (j, p) in points.indexed)
+          if (j != i) p,
+      ];
+      bool free(Offset at) {
+        final rect = _labelRect(label, mark, at).inflate(2);
+        return !taken.any(rect.overlaps) &&
+            !sides.any((s) => _crosses(s.$1, s.$2, rect)) &&
+            _clearOfArc(points[i], mark, rect);
+      }
+
+      final at =
+          _insideCorner(points[i], others, free) ??
+          _besideLetter(points[i], letters[i], size, free);
+      taken.add(_labelRect(label, mark, at));
+      _drawLabel(canvas, label, at, mark: mark);
+    }
 
     if (caption != null) {
       _drawLabel(
         canvas,
         caption,
-        Offset(size.width / 2, size.height - _captionBand / 2 - 2),
+        Offset(size.width / 2, size.height - 14),
         mark: spec.captionMark,
         bounds: size,
         big: true,
@@ -163,7 +207,7 @@ class _TrianglePainter extends CustomPainter {
   }
 
   /// Height kept free under the triangle for [TriangleAnglesSpec.caption].
-  static const _captionBand = 30.0;
+  static const _captionBand = 38.0;
 
   /// The arc of the angle at [v] between the directions to [p] and [q],
   /// in the color of [mark]; nothing for [DiagramMark.none].
@@ -220,20 +264,82 @@ class _TrianglePainter extends CustomPainter {
     }
   }
 
-  /// Place [label] inside the vertex [v], biased toward the centroid.
-  void _drawInteriorLabel(
-    Canvas canvas,
+  /// The place on the bisector of the corner [v], nearest the corner, that
+  /// is [free] and still plainly belongs to this corner and not to one of
+  /// the [others]; null when there is none.
+  Offset? _insideCorner(
     Offset v,
-    Offset p,
-    Offset q,
-    String label,
-    DiagramMark mark,
+    List<Offset> others,
+    bool Function(Offset at) free,
   ) {
-    final centroid = Offset((v.dx + p.dx + q.dx) / 3, (v.dy + p.dy + q.dy) / 3);
-    final toCentroid = centroid - v;
-    final dir = toCentroid / toCentroid.distance;
-    final pos = v + dir * 28;
-    _drawLabel(canvas, label, pos, mark: mark);
+    final [p, q] = others;
+    final sum = (p - v) / (p - v).distance + (q - v) / (q - v).distance;
+    final dir = sum / sum.distance;
+    for (var d = 24.0; d < 90; d += 2) {
+      final at = v + dir * d;
+      if (others.any((o) => (o - at).distance < d)) return null;
+      if (free(at)) return at;
+    }
+    return null;
+  }
+
+  /// The [free] place around the corner [v] nearest its [letter].
+  Offset _besideLetter(
+    Offset v,
+    Offset letter,
+    Size size,
+    bool Function(Offset at) free,
+  ) {
+    Offset? best;
+    for (var r = 20.0; r <= 40; r += 4) {
+      for (var i = 0; i < 24; i++) {
+        final at = v + Offset.fromDirection(i * math.pi / 12, r);
+        if (at.dx < 18 || at.dx > size.width - 18) continue;
+        if (!free(at)) continue;
+        if (best == null ||
+            (at - letter).distance < (best - letter).distance - 0.5) {
+          best = at;
+        }
+      }
+    }
+    return best ?? v + const Offset(0, 24);
+  }
+
+  /// Whether [rect] leaves the marked corner's arc in view.
+  static bool _clearOfArc(Offset v, DiagramMark mark, Rect rect) {
+    if (mark == DiagramMark.none) return true;
+    final nearest = Offset(
+      v.dx.clamp(rect.left, rect.right),
+      v.dy.clamp(rect.top, rect.bottom),
+    );
+    return (nearest - v).distance >= 17;
+  }
+
+  static bool _crosses(Offset a, Offset b, Rect rect) {
+    final steps = ((b - a).distance / 2).ceil();
+    for (var i = 0; i <= steps; i++) {
+      if (rect.contains(Offset.lerp(a, b, i / steps)!)) return true;
+    }
+    return false;
+  }
+
+  Rect _labelRect(String text, DiagramMark mark, Offset center) {
+    final marked = mark != DiagramMark.none;
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: marked
+            ? textStyle.copyWith(fontWeight: FontWeight.bold)
+            : textStyle,
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    return Rect.fromCenter(
+      center: center,
+      width: tp.width + (marked ? 10 : 0),
+      // Digits fill only the middle of their line.
+      height: marked ? tp.height + 2 : tp.height * 0.7,
+    );
   }
 
   Offset _offsetLabel(

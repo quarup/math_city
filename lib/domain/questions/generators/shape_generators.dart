@@ -800,7 +800,10 @@ GeneratedQuestion pythagoreanApply3d(Random rand) {
           else
             WorkLine('${edges[i]}²', mark: edgeMark(i)),
         ],
-        if (done == 3 && now == null) const WorkLine(' = ?', mark: asking),
+        if (done == 3 && now == null)
+          const WorkLine(' = ?', mark: asking)
+        else
+          const WorkLine(' = diagonal²'),
       ],
     );
   }

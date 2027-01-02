@@ -181,7 +181,7 @@ void main() {
   group('vertical_angles', () {
     test('vertical = a; adjacent = 180 − a; both modes covered', () {
       final re = RegExp(
-        r'^Two lines cross\. One angle measures (\d+)°\. '
+        r'^One angle is (\d+)°\. '
         r'What is the angle (vertical to|adjacent to) it\?$',
       );
       final modesSeen = <String>{};
@@ -213,9 +213,10 @@ void main() {
         final a = int.parse(m!.group(1)!);
         final b = int.parse(m.group(2)!);
         final c = 180 - a - b;
-        expect(c, greaterThan(0), reason: 'third angle must be positive');
-        expect(a, greaterThan(0));
-        expect(b, greaterThan(0));
+        // Thinner corners have no room for their number.
+        expect(c, greaterThanOrEqualTo(20));
+        expect(a, greaterThanOrEqualTo(20));
+        expect(b, greaterThanOrEqualTo(20));
         expect(q.correctAnswer, '$c');
         _expectThreeDistinctDistractors(q);
       }
@@ -223,6 +224,18 @@ void main() {
   });
 
   group('parallel_lines_transversal', () {
+    test('the step picture draws both angles at their true size', () {
+      for (var i = 0; i < _iterations; i++) {
+        final q = _gen(registry, 'parallel_lines_transversal', i);
+        for (final step in q.steps!) {
+          final [known, asked] = (step.diagram! as SketchSpec).angles;
+          expect('${known.sweepDeg}°', known.label);
+          expect('${asked.sweepDeg}', q.correctAnswer);
+          expect(asked.label, '?');
+        }
+      }
+    });
+
     test(
       'equal-angle relations return a; co-interior returns 180 − a',
       () {

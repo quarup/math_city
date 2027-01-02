@@ -370,9 +370,8 @@ GeneratedQuestion adjacentAngles(Random rand) {
 // exterior_angle_triangle (G8)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "A triangle has interior angles measuring $a° and $b°. What is the
-/// measure of the exterior angle adjacent to the third interior angle?"
-/// → a + b (exterior angle theorem). Misconception: third interior
+/// "Two angles of a triangle are $a° and $b°. How big is the exterior
+/// angle at C?" → a + b (exterior angle theorem). Misconception: third interior
 /// angle (180 − a − b).
 GeneratedQuestion exteriorAngleTriangle(Random rand) {
   late int a;
@@ -380,7 +379,8 @@ GeneratedQuestion exteriorAngleTriangle(Random rand) {
   do {
     a = rand.nextInt(81) + 20; // 20..100
     b = rand.nextInt(81) + 20;
-  } while (a + b < 30 || a + b > 170);
+    // A third angle under 20° is too thin to write in.
+  } while (a + b > 160);
   final correct = a + b;
   final third = 180 - a - b;
   TriangleAnglesSpec triangle({
@@ -408,9 +408,8 @@ GeneratedQuestion exteriorAngleTriangle(Random rand) {
   return GeneratedQuestion(
     conceptId: 'exterior_angle_triangle',
     prompt:
-        'A triangle has two interior angles measuring $a° and $b°. '
-        'What is the measure of the exterior angle adjacent to the '
-        'third interior angle, in degrees?',
+        'Two angles of a triangle are $a° and $b°. '
+        'How big is the exterior angle at C?',
     diagram: TriangleAnglesSpec(
       angleDegA: a,
       angleDegB: b,
@@ -534,20 +533,22 @@ GeneratedQuestion inspectSystemNoSolution(Random rand) {
     'Exactly one solution',
     'No solution',
     'Infinitely many solutions',
-    'Cannot tell from these equations',
+    'Cannot tell',
   ]..removeWhere((s) => s == correct);
   return GeneratedQuestion(
     conceptId: 'inspect_system_no_solution',
     prompt:
         'How many solutions does this system have?\n'
-        '• y = ${_fmtMx(m1)} ${_fmtB(b1)}\n'
-        '• y = ${_fmtMx(m2)} ${_fmtB(b2)}',
+        '• ${_fmtLine(m1, b1)}\n'
+        '• ${_fmtLine(m2, b2)}',
     correctAnswer: correct,
     answerFormat: AnswerFormat.string,
     distractors: distractors,
     steps: _inspectSystemSteps(
-      first: 'y = ${_fmtMx(m1)} ${_fmtB(b1)}'.trim(),
-      second: 'y = ${_fmtMx(m2)} ${_fmtB(b2)}'.trim(),
+      first: _fmtLine(m1, b1),
+      second: _fmtLine(m2, b2),
+      flatLine: m1 == 0 || m2 == 0,
+      throughOrigin: b1 == 0 || b2 == 0,
       sameSlope: m1 == m2,
       sameIntercept: b1 == b2,
       correct: correct,
@@ -572,6 +573,8 @@ GeneratedQuestion inspectSystemNoSolution(Random rand) {
 List<WalkthroughStep> _inspectSystemSteps({
   required String first,
   required String second,
+  required bool flatLine, // one line has no x part
+  required bool throughOrigin, // one line has nothing after the x part
   required bool sameSlope,
   required bool sameIntercept,
   required String correct,
@@ -579,8 +582,7 @@ List<WalkthroughStep> _inspectSystemSteps({
 }) {
   const worked = DiagramMark.worked;
   final equations = [WorkLine(first), WorkLine(second)];
-  // The three real outcomes only: with the question's fourth choice, a
-  // two-line one, the last step does not fit a small phone.
+  // The three real outcomes only.
   final outcomes = [
     for (final d in distractors)
       if (!d.startsWith('Cannot')) d,
@@ -599,7 +601,10 @@ List<WalkthroughStep> _inspectSystemSteps({
     diagram: WorkBoardSpec(lines: [...equations, ...found]),
   );
   final slopes = choose(
-    'The x part gives the slope. Is it the same in both lines?',
+    flatLine
+        ? 'The x part gives the slope. No x means slope 0. '
+              'Is it the same in both lines?'
+        : 'The x part gives the slope. Is it the same in both lines?',
     sameSlope ? 'Same slope' : 'Different slopes',
     [if (sameSlope) 'Different slopes' else 'Same slope'],
     const [],
@@ -618,7 +623,10 @@ List<WalkthroughStep> _inspectSystemSteps({
   return [
     slopes,
     choose(
-      'The part after x is the y-intercept. Is it the same in both?',
+      throughOrigin
+          ? 'The part after x is the y-intercept. Nothing there means 0. '
+                'Is it the same in both?'
+          : 'The part after x is the y-intercept. Is it the same in both?',
       sameIntercept ? 'Same y-intercept' : 'Different y-intercepts',
       [if (sameIntercept) 'Different y-intercepts' else 'Same y-intercept'],
       const [WorkLine('same slope', mark: worked)],
@@ -641,8 +649,14 @@ List<WalkthroughStep> _inspectSystemSteps({
   ];
 }
 
+/// `y = 2x − 3`, `y = 2x`, `y = −3`: a part that is 0 is left out, except
+/// in `y = 0`.
+String _fmtLine(int m, int b) {
+  if (m == 0) return b < 0 ? 'y = −${-b}' : 'y = $b';
+  return 'y = ${_fmtMx(m)} ${_fmtB(b)}'.trim();
+}
+
 String _fmtMx(int m) {
-  if (m == 0) return '0';
   if (m == 1) return 'x';
   if (m == -1) return '−x';
   return m < 0 ? '−${-m}x' : '${m}x';

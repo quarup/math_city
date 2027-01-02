@@ -15,8 +15,7 @@ import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 /// Walk-through highlights ([DotPlotSpec.columnMarks], [DotPlotSpec.notes])
 /// color single columns orange (asked about) or green (worked out), write
 /// a count or value above a stack and a value under its tick, and keep
-/// worked-out lines under the plot. The plot grows taller to hold them;
-/// without them it is drawn exactly as before.
+/// worked-out lines under the plot. The plot grows taller to hold them.
 class DotPlot extends StatelessWidget {
   const DotPlot({
     required this.spec,
@@ -77,7 +76,7 @@ class DotPlot extends StatelessWidget {
           style: labelStyle,
           defaultInk: theme.colorScheme.onSurface,
           xFor: (v) => leftGutter + (v - spec.minX) * ts,
-          stackTop: (count) => count == 0 ? 0 : count * dotGap + 2,
+          stackTop: (count) => count == 0 ? 0 : count * dotGap + _dotLift,
           dotRadius: r,
           width: width,
         );
@@ -93,7 +92,7 @@ class DotPlot extends StatelessWidget {
         );
 
         final plotHeight = math.max(
-          math.max(tallestStack * dotGap, dotGap),
+          math.max(tallestStack, 1) * dotGap + _dotLift,
           labelsTop,
         );
         return SizedBox(
@@ -138,6 +137,10 @@ class DotPlot extends StatelessWidget {
     );
   }
 }
+
+/// How far the lowest dot of a stack floats above the axis: clear of the
+/// ticks, which reach 5 up.
+const double _dotLift = 7;
 
 /// Height of one line of walk-through notes under the plot.
 const double _noteLineHeight = 20;
@@ -403,6 +406,27 @@ class _DotPlotPainter extends CustomPainter {
       }
     }
 
+    // Walk-through: a hop over each part of the first unit.
+    final hopColor = markStroke(spec.firstUnit);
+    if (hopColor != null) {
+      final hop = Paint()
+        ..color = hopColor
+        ..strokeWidth = 3
+        ..strokeCap = StrokeCap.round
+        ..style = PaintingStyle.stroke;
+      for (var i = 0; i < spec.denominator; i++) {
+        final from = xFor(spec.minX + i);
+        final to = xFor(spec.minX + i + 1);
+        canvas.drawArc(
+          Rect.fromLTRB(from + 1.5, axisY - 20, to - 1.5, axisY + 8),
+          math.pi,
+          math.pi,
+          false,
+          hop,
+        );
+      }
+    }
+
     // Axis label below the tick numbers.
     _drawText(
       canvas,
@@ -439,7 +463,7 @@ class _DotPlotPainter extends CustomPainter {
           ? math.max<double>(dotRadius, 4)
           : dotRadius;
       for (var i = 0; i < count; i++) {
-        final cy = axisY - radius - i * dotGap - 2;
+        final cy = axisY - radius - i * dotGap - _dotLift;
         canvas.drawCircle(Offset(x, cy), radius, paint);
       }
     });

@@ -27,6 +27,7 @@ import 'package:math_city/presentation/diagrams/ruler.dart';
 import 'package:math_city/presentation/diagrams/scale_scene.dart';
 import 'package:math_city/presentation/diagrams/scatter_plot.dart';
 import 'package:math_city/presentation/diagrams/shape.dart';
+import 'package:math_city/presentation/diagrams/sketch.dart';
 import 'package:math_city/presentation/diagrams/spinner.dart';
 import 'package:math_city/presentation/diagrams/tape_diagram.dart';
 import 'package:math_city/presentation/diagrams/tree_diagram.dart';
@@ -111,6 +112,7 @@ class DiagramRenderer extends StatelessWidget {
     final PositionalSceneSpec s => PositionalScene(spec: s),
     final Box3DSpec s => Box3D(spec: s),
     final Net3DSpec s => Net3D(spec: s),
+    final SketchSpec s => Sketch(spec: s),
     final CircleSpec s => Circle(spec: s),
     final SpinnerSpec s => Spinner(spec: s),
   };

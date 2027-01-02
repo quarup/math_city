@@ -15,9 +15,9 @@ import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 ///        │ Bm│
 ///        └───┘
 ///
-/// In a walk-through step ([Net3DSpec.faceMarks] set) each face takes its
-/// mark's color and label, and the edge length is written beside the left
-/// face instead of inside the front one.
+/// The edge length is written beside and under the left face: inside a face
+/// it would read as that face's area. In a walk-through step
+/// ([Net3DSpec.faceMarks] set) each face takes its mark's color and label.
 class Net3D extends StatelessWidget {
   const Net3D({required this.spec, this.cellPixels = 38, super.key});
 
@@ -28,8 +28,8 @@ class Net3D extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return SizedBox(
-      // A walk-through writes the edge length left of the net.
-      width: cellPixels * 4 + (spec.faceMarks.isEmpty ? 16 : 48),
+      // The edge length is written left of the net.
+      width: cellPixels * 4 + 48,
       height: cellPixels * 3 + 16,
       child: CustomPaint(
         painter: _Net3DPainter(
@@ -68,7 +68,7 @@ class _Net3DPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     final fillPaint = Paint()..color = fill;
 
-    final padX = spec.faceMarks.isEmpty ? 8.0 : 24.0;
+    const padX = 24.0;
     const padY = 8.0;
     final c = cellPixels;
 
@@ -92,21 +92,11 @@ class _Net3DPainter extends CustomPainter {
         ..drawRect(r, stroke);
     }
 
-    if (spec.faceMarks.isEmpty) {
-      // Label one face with the edge length so the kid sees the scale.
-      _drawText(
-        canvas,
-        '${spec.edgeLength}',
-        Offset(padX + c + c / 2, padY + c + c / 2),
-      );
-      return;
-    }
-
     // Walk-through: marked faces over the plain net (asking last, so its
     // outline is not cut by a neighbor's), then the labels.
     for (final pass in [DiagramMark.worked, DiagramMark.asking]) {
       for (final (i, r) in faces.indexed) {
-        if (spec.faceMarks[i] != pass) continue;
+        if (spec.faceMarks.isEmpty || spec.faceMarks[i] != pass) continue;
         canvas
           ..drawRect(
             r,
@@ -129,7 +119,7 @@ class _Net3DPainter extends CustomPainter {
         final label = spec.faceLabels[i];
         if (label.isEmpty) continue;
         final mark = spec.labelMarks.isEmpty
-            ? spec.faceMarks[i]
+            ? (spec.faceMarks.isEmpty ? DiagramMark.none : spec.faceMarks[i])
             : spec.labelMarks[i];
         _drawText(canvas, label, r.center, color: markInk(mark));
       }

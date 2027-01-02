@@ -467,10 +467,10 @@ GeneratedQuestion lineplotFractional(Random rand) {
     // on, then how many dots are in it.
     steps: [
       WalkthroughStep(
-        prompt: 'How many equal parts from 0 to 1 on the axis?',
+        prompt: 'Count the orange hops from 0 to 1. How many equal parts?',
         answer: '${d.denom}',
         entry: StepEntry.keypad,
-        diagram: plot,
+        diagram: plot.marked(firstUnit: DiagramMark.asking),
       ),
       WalkthroughStep(
         prompt: 'What number are the orange dots above?',

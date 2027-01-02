@@ -72,6 +72,8 @@ void main() {
         expect(xs.length, 7);
         expect(xs.toSet(), hasLength(7));
         final sorted = [...xs]..sort();
+        // Readable off the axis on a phone.
+        expect(sorted.last - sorted.first, lessThan(20));
         final q1 = sorted[1];
         final q3 = sorted[5];
         expect(q.correctAnswer, '${q3 - q1}');
@@ -107,6 +109,8 @@ void main() {
         final maxV = xs.reduce((a, b) => a > b ? a : b);
         final minV = xs.reduce((a, b) => a < b ? a : b);
         expect(q.correctAnswer, '${maxV - minV}');
+        // Readable off the axis on a phone.
+        expect(maxV - minV, lessThan(20));
         _expectThreeDistinctDistractors(q);
       }
     });

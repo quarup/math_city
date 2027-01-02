@@ -238,7 +238,7 @@ GeneratedQuestion probabilitySimpleEvent(Random rand) {
       : null;
 
   // Walk-through: the two boxes of the fraction, the total on the bottom
-  // and the favourable ones on top; then simplify when there is
+  // and the favorable ones on top; then simplify when there is
   // something to simplify. The bag has no picture, so its story goes on
   // a work board.
   final sectors = [
@@ -246,6 +246,7 @@ GeneratedQuestion probabilitySimpleEvent(Random rand) {
     for (var i = 0; i < b; i++) colors.$2,
   ];
   final sumLine = '$a + $b';
+  final things = useSpinner ? 'sectors' : 'marbles';
   final steps = <WalkthroughStep>[
     WalkthroughStep(
       prompt: useSpinner
@@ -323,8 +324,8 @@ GeneratedQuestion probabilitySimpleEvent(Random rand) {
     correctAnswer: correct,
     distractors: out.take(3).toList(),
     explanation: [
-      'P = favourable ÷ total.',
-      'Favourable: $a ${colors.$1}; total: $a + $b = $total.',
+      'P = ${colors.$1} $things ÷ all $things.',
+      '${_capitalized(colors.$1)}: $a; all: $a + $b = $total.',
       // No "reduced =" no-op when the raw fraction is already reduced.
       if ('$a/$total' == correct)
         'P = $correct.'
@@ -898,3 +899,6 @@ List<WalkthroughStep> _sampleSpaceSteps({
     work([done1, done2]),
   ];
 }
+
+String _capitalized(String word) =>
+    '${word[0].toUpperCase()}${word.substring(1)}';

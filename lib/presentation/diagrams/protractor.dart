@@ -95,7 +95,21 @@ class _ProtractorPainter extends CustomPainter {
     // the straight edge: on it, the flat ray struck the 0 through.
     Offset numberAt(int deg) {
       final at = pointAt(deg, radius - 22);
-      return deg == 0 || deg == 180 ? at.translate(0, -9) : at;
+      if (deg == 0 || deg == 180) return at.translate(0, -9);
+      // A ray passing beside the number would cut through it: the number
+      // steps aside by just as much as it needs.
+      final off = deg - spec.angleDeg;
+      if (off == 0 || off.abs() > 5) return at;
+      final text = _painter('$deg', labelStyle);
+      final th = spec.angleDeg * math.pi / 180;
+      final needed =
+          text.width / 2 * math.sin(th).abs() +
+          text.height / 2 * math.cos(th).abs() +
+          3;
+      final clear = (radius - 22) * math.sin(off.abs() * math.pi / 180);
+      if (clear >= needed) return at;
+      final aside = (needed - clear) * off.sign;
+      return at.translate(-math.sin(th) * aside, -math.cos(th) * aside);
     }
 
     // Minor ticks every 5° (angles are generated in 5° steps, so the ray
@@ -192,11 +206,13 @@ class _ProtractorPainter extends CustomPainter {
     }
   }
 
+  TextPainter _painter(String text, TextStyle style) => TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+  )..layout();
+
   void _drawLabel(Canvas canvas, String text, Offset center, TextStyle style) {
-    final tp = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    final tp = _painter(text, style);
     tp.paint(
       canvas,
       Offset(center.dx - tp.width / 2, center.dy - tp.height / 2),

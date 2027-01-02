@@ -103,6 +103,8 @@ class TwoWayTable extends StatelessWidget {
         ),
         Table(
           defaultColumnWidth: const IntrinsicColumnWidth(),
+          // Every cell as tall as its row, so the shading fills it.
+          defaultVerticalAlignment: TableCellVerticalAlignment.intrinsicHeight,
           border: TableBorder.all(color: borderColor),
           children: [
             TableRow(

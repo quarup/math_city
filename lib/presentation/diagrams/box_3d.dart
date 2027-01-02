@@ -7,7 +7,8 @@ import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 /// [Box3DSpec.showUnitGrid] true, each face is divided into a grid of
 /// unit cells so the kid sees unit cubes. With
 /// [Box3DSpec.showDimensionLabels] true, three edges are labelled
-/// with their integer values.
+/// with their integer values, all outside the box: the length under it,
+/// the width beside the bottom edge going back, the height at its left.
 ///
 /// In a walk-through step the spec's marks color an edge and its number,
 /// the top layer of cubes or the diagonal through the box (orange while
@@ -40,6 +41,12 @@ class Box3D extends StatelessWidget {
   }
 }
 
+/// Room around the box for its numbers.
+const double _padLeft = 34;
+const double _padRight = 22;
+const double _padTop = 8;
+const double _padBottom = 26;
+
 /// Room under the box for [Box3DSpec.caption].
 const double _captionHeight = 40;
 
@@ -64,28 +71,26 @@ class _Box3DPainter extends CustomPainter {
     final size = spec.caption.isEmpty
         ? fullSize
         : Size(fullSize.width, fullSize.height - _captionHeight);
-    // Scale unit-cell size so the box fits in the canvas with a small
-    // margin. The visible footprint (after isometric projection) is
+    // Scale unit-cell size so the box fits in the canvas with room around
+    // it for the numbers. The visible footprint (after isometric projection) is
     // (length + depthOffsetX) wide and (height + depthOffsetY) tall.
     const isoDepth = 0.45;
     final maxW = spec.length + spec.width * isoDepth;
     final maxH = spec.height + spec.width * isoDepth;
-    final cell =
-        (0.85 *
-                (size.width / maxW < size.height / maxH
-                    ? size.width / maxW
-                    : size.height / maxH))
-            .clamp(8.0, 64.0);
+    final roomW = size.width - _padLeft - _padRight;
+    final roomH = size.height - _padTop - _padBottom;
+    final cell = (roomW / maxW < roomH / maxH ? roomW / maxW : roomH / maxH)
+        .clamp(8.0, 64.0);
     final boxW = cell * spec.length;
     final boxH = cell * spec.height;
     final depthDx = cell * spec.width * isoDepth;
     final depthDy = -cell * spec.width * isoDepth;
-    final originX = (size.width - (boxW + depthDx)) / 2;
+    final originX = _padLeft + (roomW - (boxW + depthDx)) / 2;
     // The box's visual height is boxH + |depthDy| and its TOP is the back
     // face, |depthDy| above the front-top edge — so the front-bottom
     // origin sits a full |depthDy| below the centred slot's top + boxH.
     // (Without the -depthDy term the back-top corner pokes off-canvas.)
-    final originY = (size.height - (boxH - depthDy)) / 2 + boxH - depthDy;
+    final originY = _padTop + (roomH - (boxH - depthDy)) / 2 + boxH - depthDy;
 
     // Front-face corners (anchored at origin, going up and right).
     final fbl = Offset(originX, originY);
@@ -259,8 +264,8 @@ class _Box3DPainter extends CustomPainter {
     }
 
     markEdge(spec.lengthMark, fbl, fbr);
-    markEdge(spec.heightMark, fbr, ftr);
-    markEdge(spec.widthMark, ftr, btr);
+    markEdge(spec.heightMark, fbl, ftl);
+    markEdge(spec.widthMark, fbr, bbr);
 
     // Walk-through: the diagonal through the inside of the box, dashed
     // because it is hidden behind the faces.
@@ -285,60 +290,49 @@ class _Box3DPainter extends CustomPainter {
         ..drawCircle(btr, 4, dot);
       final label = spec.diagonalLabel;
       if (label != null) {
-        // On a narrow box the middle of the diagonal is where the height
-        // is written; the label then moves down the line, clear of it.
-        final middle = fbl + span * 0.5;
-        final nearHeight =
-            spec.showDimensionLabels && (middle.dx - (fbr.dx + 18)).abs() < 26;
-        _drawPill(
-          canvas,
-          label,
-          nearHeight ? fbl + span * 0.3 : middle,
-          spec.diagonalMark,
-        );
+        _drawPill(canvas, label, fbl + span * 0.5, spec.diagonalMark);
       }
     }
 
     if (spec.showDimensionLabels) {
       // A marked number sits a little further out, on a patch of its
       // mark's color, clear of the thick edge and the gridlines.
-      // Bottom-front edge label = length. (+8 keeps the glyph inside the
-      // canvas now that the box bottom sits at the slot's lower edge.)
-      final lengthAt = Offset((fbl.dx + fbr.dx) / 2, fbl.dy + 8);
+      // Bottom-front edge label = length.
+      final lengthAt = Offset((fbl.dx + fbr.dx) / 2, fbl.dy + 10);
       if (spec.lengthMark == DiagramMark.none) {
         _drawText(canvas, '${spec.length}', lengthAt);
       } else {
         _drawPill(
           canvas,
           '${spec.length}',
-          lengthAt + const Offset(0, 6),
+          lengthAt + const Offset(0, 4),
           spec.lengthMark,
         );
       }
-      // Front-right vertical edge = height.
-      final heightAt = Offset(fbr.dx + 10, (fbr.dy + ftr.dy) / 2);
+      // Front-left vertical edge = height.
+      final heightAt = Offset(fbl.dx - 11, (fbl.dy + ftl.dy) / 2);
       if (spec.heightMark == DiagramMark.none) {
-        _drawText(canvas, '${spec.height}', heightAt, alignLeft: true);
+        _drawText(canvas, '${spec.height}', heightAt);
       } else {
         _drawPill(
           canvas,
           '${spec.height}',
-          heightAt + const Offset(8, 0),
+          heightAt + const Offset(-7, 0),
           spec.heightMark,
         );
       }
-      // Top-back depth label = width.
+      // Bottom-right edge going back = width, in the free corner below it.
       final widthAt = Offset(
-        (ftr.dx + btr.dx) / 2 + 6,
-        (ftr.dy + btr.dy) / 2 - 4,
+        (fbr.dx + bbr.dx) / 2 + 9,
+        (fbr.dy + bbr.dy) / 2 + 9,
       );
       if (spec.widthMark == DiagramMark.none) {
-        _drawText(canvas, '${spec.width}', widthAt, alignLeft: true);
+        _drawText(canvas, '${spec.width}', widthAt);
       } else {
         _drawPill(
           canvas,
           '${spec.width}',
-          widthAt + const Offset(10, 8),
+          widthAt + const Offset(8, 5),
           spec.widthMark,
         );
       }
@@ -373,18 +367,12 @@ class _Box3DPainter extends CustomPainter {
     }
   }
 
-  void _drawText(
-    Canvas canvas,
-    String text,
-    Offset pos, {
-    bool alignLeft = false,
-  }) {
+  void _drawText(Canvas canvas, String text, Offset pos) {
     final tp = TextPainter(
       text: TextSpan(text: text, style: labelStyle),
       textDirection: TextDirection.ltr,
     )..layout();
-    final dx = alignLeft ? pos.dx : pos.dx - tp.width / 2;
-    tp.paint(canvas, Offset(dx, pos.dy - tp.height / 2));
+    tp.paint(canvas, pos - Offset(tp.width / 2, tp.height / 2));
   }
 
   /// A walk-through value written over the drawing, on a soft patch of

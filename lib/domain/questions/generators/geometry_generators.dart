@@ -300,17 +300,16 @@ GeneratedQuestion areaParallelogram(Random rand) {
   final story =
       'A parallelogram has base $base and height $height. '
       'What is its area?';
-  final slid = '$base wide, $height tall';
   final steps = [
     WalkthroughStep(
       prompt:
-          'Cut the slanted end off one side and slide it to the other. '
+          'Cut off the orange piece and slide it to the other side. '
           'What shape do you get?',
       answer: 'a rectangle',
       distractors: const ['a triangle', 'a circle'],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: _geometryBoard(story, lit: ['parallelogram']),
+      diagram: _parallelogramSketch(base, height, slid: false),
     ),
     WalkthroughStep(
       prompt: 'Nothing was added or lost. What is the area of that rectangle?',
@@ -320,10 +319,13 @@ GeneratedQuestion areaParallelogram(Random rand) {
         base + height,
         2 * (base + height),
       ], answer: area),
-      diagram: _geometryBoard(
-        story,
-        done: ['rectangle: $slid'],
-        ask: '$base × $height = ?',
+      diagram: _parallelogramSketch(
+        base,
+        height,
+        slid: true,
+        caption: [
+          WorkLine('$base × $height = ?', mark: DiagramMark.asking),
+        ],
       ),
       practices: 'area_rectangle_formula',
     ),
@@ -375,21 +377,18 @@ GeneratedQuestion areaTrapezoid(Random rand) {
       'height $h. What is its area?';
   final long = b1 + b2;
   final both = long * h;
-  final longLine = 'long side: $b1 + $b2 = $long';
   final steps = [
     WalkthroughStep(
-      prompt: 'Flip a copy and join it on. How long is the new long side?',
+      prompt:
+          'Flip a copy and join it on. '
+          'How long is the orange side, $b1 + $b2?',
       answer: '$long',
       distractors: stepDistractors([
         b1 * b2,
         max(b1, b2),
         long + 1,
       ], answer: long),
-      diagram: _geometryBoard(
-        story,
-        lit: ['length $b1 and $b2'],
-        ask: 'long side: $b1 + $b2 = ?',
-      ),
+      diagram: _trapezoidSketch(b1, b2, h, side: DiagramMark.asking),
       practices: 'add_within_20',
     ),
     WalkthroughStep(
@@ -400,11 +399,15 @@ GeneratedQuestion areaTrapezoid(Random rand) {
         area,
         both + h,
       ], answer: both),
-      diagram: _geometryBoard(
-        story,
-        lit: ['height $h'],
-        done: [longLine],
-        ask: 'both: $long × $h = ?',
+      diagram: _trapezoidSketch(
+        b1,
+        b2,
+        h,
+        side: DiagramMark.worked,
+        both: DiagramMark.asking,
+        caption: [
+          WorkLine('both: $long × $h = ?', mark: DiagramMark.asking),
+        ],
       ),
       practices: 'area_parallelogram',
     ),
@@ -412,10 +415,16 @@ GeneratedQuestion areaTrapezoid(Random rand) {
       prompt: 'That is two trapezoids. What is the area of just one?',
       answer: correct,
       distractors: stepDistractors([both, b1 * h, area + 1], answer: area),
-      diagram: _geometryBoard(
-        story,
-        done: [longLine, 'both: $long × $h = $both'],
-        ask: 'half of $both = ?',
+      diagram: _trapezoidSketch(
+        b1,
+        b2,
+        h,
+        side: DiagramMark.worked,
+        one: DiagramMark.asking,
+        caption: [
+          WorkLine('both: $long × $h = $both', mark: DiagramMark.worked),
+          WorkLine('half of $both = ?', mark: DiagramMark.asking),
+        ],
       ),
     ),
   ];
@@ -534,7 +543,7 @@ GeneratedQuestion areaTriangle(Random rand) {
   final steps = [
     WalkthroughStep(
       prompt:
-          'Draw a rectangle that just fits around the triangle. '
+          'This rectangle just fits around the triangle. '
           'What is its area?',
       answer: '$box',
       distractors: stepDistractors([
@@ -542,10 +551,16 @@ GeneratedQuestion areaTriangle(Random rand) {
         2 * (base + height),
         area,
       ], answer: box),
-      diagram: _geometryBoard(
-        story,
-        lit: ['base $base', 'height $height'],
-        ask: 'rectangle: $base × $height = ?',
+      diagram: _triangleSketch(
+        base,
+        height,
+        box: DiagramMark.asking,
+        caption: [
+          WorkLine(
+            'rectangle: $base × $height = ?',
+            mark: DiagramMark.asking,
+          ),
+        ],
       ),
       practices: 'area_rectangle_formula',
     ),
@@ -555,7 +570,13 @@ GeneratedQuestion areaTriangle(Random rand) {
       distractors: const ['all of it', 'twice as much'],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: _geometryBoard(story, done: [boxLine]),
+      diagram: _triangleSketch(
+        base,
+        height,
+        box: DiagramMark.worked,
+        triangle: DiagramMark.asking,
+        caption: [WorkLine(boxLine, mark: DiagramMark.worked)],
+      ),
     ),
     WalkthroughStep(
       prompt: 'So what is the area of the triangle?',
@@ -565,7 +586,16 @@ GeneratedQuestion areaTriangle(Random rand) {
         base + height,
         area + 1,
       ], answer: area),
-      diagram: _geometryBoard(story, done: [boxLine], ask: 'half of $box = ?'),
+      diagram: _triangleSketch(
+        base,
+        height,
+        box: DiagramMark.worked,
+        triangle: DiagramMark.asking,
+        caption: [
+          WorkLine(boxLine, mark: DiagramMark.worked),
+          WorkLine('half of $box = ?', mark: DiagramMark.asking),
+        ],
+      ),
     ),
   ];
 
@@ -799,7 +829,7 @@ List<WalkthroughStep> _verticalAngleSteps({
     ...first,
     WalkthroughStep(
       prompt:
-          '$next° and the ? angle make a straight line too. '
+          '$next° + ? = 180° too, so vertical (opposite) angles are equal. '
           'How big is the ? angle?',
       answer: '$a',
       distractors: _wholeDistractors(a, [
@@ -859,7 +889,7 @@ GeneratedQuestion verticalAngles(Random rand) {
   return GeneratedQuestion(
     conceptId: 'vertical_angles',
     prompt:
-        'Two lines cross. One angle measures $a°. What is the angle '
+        'One angle is $a°. What is the angle '
         '$relation it?',
     diagram: AngleSpec(
       // Two crossing lines = 4 rays. The east-going ray at 0° and the
@@ -891,13 +921,13 @@ GeneratedQuestion verticalAngles(Random rand) {
 
 /// "A triangle has angles 35° and 75°. What is the third angle?" → 70°.
 GeneratedQuestion triangleAngleSum(Random rand) {
-  // Need a + b in [10, 170] so the third angle is in [10, 170].
   int a;
   int b;
   do {
     a = rand.nextInt(151) + 10; // 10..160
     b = rand.nextInt(151) + 10;
-  } while (a + b < 20 || a + b > 170 || a + b == 90);
+    // Under 20° a corner is too thin to write its angle in.
+  } while (a < 20 || b < 20 || a + b > 160 || a + b == 90);
   final c = 180 - a - b;
   final correct = '$c';
 
@@ -1049,7 +1079,7 @@ GeneratedQuestion parallelLinesTransversal(Random rand) {
       ],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: _geometryBoard(story, lit: ['$relation angle']),
+      diagram: _transversalSketch(a, relation),
     ),
     WalkthroughStep(
       prompt: 'So how many degrees is the other angle?',
@@ -1059,11 +1089,10 @@ GeneratedQuestion parallelLinesTransversal(Random rand) {
         if (a < 90) 90 - a,
         answer + 10,
       ], answer: answer),
-      diagram: _geometryBoard(
-        story,
-        lit: ['$a°'],
-        done: ['the two angles $rule'],
-        ask: isSupplementary ? '$a° + ?° = 180°' : '$a° = ?°',
+      diagram: _transversalSketch(
+        a,
+        relation,
+        caption: [WorkLine('the two angles $rule', mark: DiagramMark.worked)],
       ),
     ),
   ];
@@ -1600,5 +1629,249 @@ GeneratedQuestion volumeSphere(Random rand) {
       '⁴⁄₃ × 3.14 × $r × $r × $r = ${correct.toCanonical()}.',
     ],
     answerFormat: AnswerFormat.decimal,
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Walk-through sketches for the questions that have no picture
+// ─────────────────────────────────────────────────────────────────────────
+
+/// How wide to draw something [width] long that is drawn 1 tall, so that
+/// the long and the flat ones stay readable. The labels carry the numbers.
+double _drawnWidth(
+  int width,
+  int height, {
+  required double min,
+  double max = 2.2,
+}) => (width / height).clamp(min, max);
+
+/// The triangle inside the rectangle that just fits around it, with the
+/// height dropped from its top: each side of that line is a rectangle cut
+/// in half.
+SketchSpec _triangleSketch(
+  int base,
+  int height, {
+  required DiagramMark box,
+  required List<WorkLine> caption,
+  DiagramMark triangle = DiagramMark.none,
+}) {
+  final w = _drawnWidth(base, height, min: 0.65);
+  final top = SketchPoint(w * 0.35, 1);
+  return SketchSpec(
+    shapes: [
+      SketchShape(
+        [
+          const SketchPoint(0, 0),
+          SketchPoint(w, 0),
+          SketchPoint(w, 1),
+          const SketchPoint(0, 1),
+        ],
+        mark: box,
+        filled: false,
+      ),
+      SketchShape(
+        [const SketchPoint(0, 0), SketchPoint(w, 0), top],
+        mark: triangle,
+      ),
+    ],
+    lines: [
+      if (triangle != DiagramMark.none)
+        SketchLine(top, SketchPoint(top.x, 0), dashed: true),
+    ],
+    labels: [
+      SketchLabel('$base', SketchPoint(w / 2, 0), side: SketchSide.below),
+      SketchLabel('$height', SketchPoint(w, 0.5), side: SketchSide.right),
+    ],
+    caption: caption,
+  );
+}
+
+/// The parallelogram with its slanted end cut off and the place where that
+/// piece goes ([slid] false), then the rectangle it makes ([slid] true).
+SketchSpec _parallelogramSketch(
+  int base,
+  int height, {
+  required bool slid,
+  List<WorkLine> caption = const [],
+}) {
+  final w = _drawnWidth(base, height, min: 0.85);
+  const s = 0.5; // how far the top leans over
+  final movedPiece = [
+    SketchPoint(w, 0),
+    SketchPoint(w + s, 0),
+    SketchPoint(w + s, 1),
+  ];
+  const leftCorner = SketchPoint(0, 0);
+  const cutFoot = SketchPoint(s, 0);
+  const cutTop = SketchPoint(s, 1);
+  final right = SketchPoint(w + s, 1);
+  return SketchSpec(
+    shapes: slid
+        ? [
+            SketchShape(
+              [cutFoot, SketchPoint(w + s, 0), right, cutTop],
+              mark: DiagramMark.worked,
+            ),
+          ]
+        : [
+            SketchShape([leftCorner, SketchPoint(w, 0), right, cutTop]),
+            const SketchShape(
+              [leftCorner, cutFoot, cutTop],
+              mark: DiagramMark.asking,
+            ),
+            SketchShape(
+              movedPiece,
+              mark: DiagramMark.asking,
+              filled: false,
+              dashed: true,
+            ),
+          ],
+    lines: slid
+        ? [
+            // Where the piece was joined on.
+            SketchLine(SketchPoint(w, 0), right, dashed: true),
+          ]
+        : [
+            SketchLine(
+              const SketchPoint(s * 0.7, 0.3),
+              SketchPoint(w + s * 0.7, 0.3),
+              mark: DiagramMark.asking,
+              arrow: true,
+            ),
+          ],
+    labels: [
+      SketchLabel(
+        '$base',
+        SketchPoint(slid ? s + w / 2 : w / 2, 0),
+        side: SketchSide.below,
+      ),
+      SketchLabel(
+        '$height',
+        slid ? const SketchPoint(s, 0.5) : const SketchPoint(s, 0.65),
+        side: slid ? SketchSide.left : SketchSide.right,
+      ),
+    ],
+    caption: caption,
+  );
+}
+
+/// The trapezoid with its copy, turned upside down and joined on to the
+/// right, so that the two make a parallelogram.
+SketchSpec _trapezoidSketch(
+  int b1,
+  int b2,
+  int height, {
+  required DiagramMark side,
+  DiagramMark both = DiagramMark.none,
+  DiagramMark one = DiagramMark.none,
+  List<WorkLine> caption = const [],
+}) {
+  final long = max(b1, b2);
+  final short = min(b1, b2);
+  // Both shapes together are this wide (each of the sides is its share).
+  final w = _drawnWidth(b1 + b2, height, min: 1.8, max: 2.6);
+  final l = w * long / (long + short);
+  final lean = (l - (w - l)) * 0.35;
+  final topRight = SketchPoint(lean + w - l, 1);
+  final foot = SketchPoint(l, 0);
+  final found = side == DiagramMark.worked;
+  return SketchSpec(
+    shapes: [
+      SketchShape(
+        [foot, SketchPoint(w, 0), SketchPoint(w + lean, 1), topRight],
+        mark: both,
+        dashed: both == DiagramMark.none,
+      ),
+      SketchShape(
+        [const SketchPoint(0, 0), foot, topRight, SketchPoint(lean, 1)],
+        mark: one == DiagramMark.none ? both : one,
+      ),
+    ],
+    lines: [
+      SketchLine(const SketchPoint(0, 0), SketchPoint(w, 0), mark: side),
+      // The height, dropped from the top left corner.
+      SketchLine(SketchPoint(lean, 1), SketchPoint(lean, 0), dashed: true),
+    ],
+    labels: [
+      if (found)
+        SketchLabel(
+          '${b1 + b2}',
+          SketchPoint(w / 2, 0),
+          side: SketchSide.below,
+          mark: DiagramMark.worked,
+        )
+      else ...[
+        SketchLabel('$long', SketchPoint(l / 2, 0), side: SketchSide.below),
+        SketchLabel(
+          '$short',
+          SketchPoint((l + w) / 2, 0),
+          side: SketchSide.below,
+        ),
+        SketchLabel(
+          '$short',
+          SketchPoint(lean + (w - l) / 2, 1),
+          side: SketchSide.above,
+        ),
+        SketchLabel(
+          '$long',
+          SketchPoint(lean + w - l / 2, 1),
+          side: SketchSide.above,
+        ),
+      ],
+      SketchLabel('$height', SketchPoint(lean, 0.5), side: SketchSide.right),
+    ],
+    caption: caption,
+  );
+}
+
+/// Two parallel lines and the line across them, with the angle of [a]°
+/// and the [relation] angle the question asks for.
+SketchSpec _transversalSketch(
+  int a,
+  String relation, {
+  List<WorkLine> caption = const [],
+}) {
+  // Going up by 1 from the lower line to the upper one moves this far.
+  final across = 1 / tan(a * pi / 180);
+  final upper = SketchPoint(across / 2, 1);
+  final lower = SketchPoint(-across / 2, 0);
+  const past = 0.5; // how far the crossing line goes on
+  final dx = cos(a * pi / 180) * past;
+  final dy = sin(a * pi / 180) * past;
+  final end = across.abs() / 2 + 1.2;
+  // The four angles at a crossing, counterclockwise from the right.
+  SketchAngle angle(
+    SketchPoint at,
+    int spot,
+    String label, [
+    DiagramMark mark = DiagramMark.none,
+  ]) => SketchAngle(
+    at: at,
+    startDeg: const [0, 0, 180, 180][spot] + (spot.isOdd ? a : 0),
+    sweepDeg: spot.isEven ? a : 180 - a,
+    label: label,
+    mark: mark,
+  );
+  // Above right, above left, below left, below right.
+  final (known, asked) = switch (relation) {
+    'corresponding' => (0, 0),
+    'alternate interior' => (2, 0),
+    'alternate exterior' => (0, 2),
+    _ => (2, 1),
+  };
+  return SketchSpec(
+    lines: [
+      SketchLine(SketchPoint(-end, 1), SketchPoint(end, 1)),
+      SketchLine(SketchPoint(-end, 0), SketchPoint(end, 0)),
+      SketchLine(
+        SketchPoint(lower.x - dx, -dy),
+        SketchPoint(upper.x + dx, 1 + dy),
+      ),
+    ],
+    angles: [
+      angle(upper, known, '$a°'),
+      angle(lower, asked, '?', DiagramMark.asking),
+    ],
+    caption: caption,
   );
 }

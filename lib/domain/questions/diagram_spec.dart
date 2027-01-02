@@ -782,6 +782,7 @@ class DotPlotSpec extends DiagramSpec {
     this.denominator = 1,
     this.columnMarks = const [],
     this.notes = const [],
+    this.firstUnit = DiagramMark.none,
   }) : assert(maxX > minX, 'maxX must be > minX'),
        assert(values.length > 0, 'need at least one value'),
        assert(denominator > 0, 'denominator must be > 0'),
@@ -828,10 +829,15 @@ class DotPlotSpec extends DiagramSpec {
   /// its mark. Short ones share a line.
   final List<DotPlotNote> notes;
 
+  /// Walk-through state of the stretch from [minX] to the next whole
+  /// number: a hop over each of its equal parts, to be counted.
+  final DiagramMark firstUnit;
+
   /// This plot with other walk-through highlights.
   DotPlotSpec marked({
     List<DotPlotColumnMark> columns = const [],
     List<DotPlotNote> notes = const [],
+    DiagramMark firstUnit = DiagramMark.none,
   }) => DotPlotSpec(
     title: title,
     axisLabel: axisLabel,
@@ -842,6 +848,7 @@ class DotPlotSpec extends DiagramSpec {
     denominator: denominator,
     columnMarks: columns,
     notes: notes,
+    firstUnit: firstUnit,
   );
 }
 
@@ -1297,6 +1304,110 @@ class TriangleAnglesSpec extends DiagramSpec {
   final DiagramMark captionMark;
 }
 
+/// A place on a [SketchSpec]. Units are free (the widget fits the whole
+/// figure to its space); y grows upward.
+class SketchPoint {
+  const SketchPoint(this.x, this.y);
+
+  final double x;
+  final double y;
+}
+
+/// A closed shape of three or more corners on a [SketchSpec], in its
+/// [mark]'s color.
+class SketchShape {
+  const SketchShape(
+    this.points, {
+    this.mark = DiagramMark.none,
+    this.filled = true,
+    this.dashed = false,
+  });
+
+  final List<SketchPoint> points;
+  final DiagramMark mark;
+  final bool filled;
+
+  /// Outline drawn dashed: a copy, or the place a piece will go.
+  final bool dashed;
+}
+
+/// A straight line on a [SketchSpec], on top of the shapes.
+class SketchLine {
+  const SketchLine(
+    this.from,
+    this.to, {
+    this.mark = DiagramMark.none,
+    this.dashed = false,
+    this.arrow = false,
+  });
+
+  final SketchPoint from;
+  final SketchPoint to;
+  final DiagramMark mark;
+  final bool dashed;
+
+  /// An arrowhead at [to] (a piece being moved).
+  final bool arrow;
+}
+
+/// An angle on a [SketchSpec]: an arc around [at] from [startDeg]
+/// (0 = right, counterclockwise) over [sweepDeg], with its [label].
+class SketchAngle {
+  const SketchAngle({
+    required this.at,
+    required this.startDeg,
+    required this.sweepDeg,
+    required this.label,
+    this.mark = DiagramMark.none,
+  });
+
+  final SketchPoint at;
+  final int startDeg;
+  final int sweepDeg;
+  final String label;
+  final DiagramMark mark;
+}
+
+/// Which side of its place a [SketchLabel] is written on.
+enum SketchSide { above, below, left, right }
+
+/// A number written beside a place on a [SketchSpec].
+class SketchLabel {
+  const SketchLabel(
+    this.text,
+    this.at, {
+    required this.side,
+    this.mark = DiagramMark.none,
+  });
+
+  final String text;
+  final SketchPoint at;
+  final SketchSide side;
+  final DiagramMark mark;
+}
+
+/// A plain geometry drawing put together from shapes, lines, angles and
+/// labels, with lines of working under it: the walk-through picture of
+/// questions that are asked in words only (`area_triangle`,
+/// `area_parallelogram`, `area_trapezoid`, `parallel_lines_transversal`).
+class SketchSpec extends DiagramSpec {
+  const SketchSpec({
+    this.shapes = const [],
+    this.lines = const [],
+    this.angles = const [],
+    this.labels = const [],
+    this.caption = const [],
+  });
+
+  final List<SketchShape> shapes;
+  final List<SketchLine> lines;
+  final List<SketchAngle> angles;
+  final List<SketchLabel> labels;
+
+  /// Lines of working under the drawing, as on a [WorkBoardSpec].
+  final List<WorkLine> caption;
+}
+
 /// A 2-D coordinate plane spanning `[minX, maxX] × [minY, maxY]` (inclusive
 /// integer ranges), with a grid at every integer step, labelled axes, and
 /// zero or more marked points or lines. Covers both first-quadrant
@@ -1596,13 +1707,11 @@ class Net3DSpec extends DiagramSpec {
        );
 
   /// Edge length of the cube. Each of the 6 net squares is this size
-  /// (label is shown on one of them so the kid sees the scale).
+  /// (written beside two edges of the left face so the kid sees the scale).
   final int edgeLength;
 
   /// Walk-through state of each face, in the order top, left, front,
-  /// right, back, bottom. Empty outside a walk-through. When set, the edge
-  /// length moves from the middle of the front face to beside an edge, so
-  /// the faces are free for [faceLabels].
+  /// right, back, bottom. Empty outside a walk-through.
   final List<DiagramMark> faceMarks;
 
   /// Walk-through only: what is written in the middle of each face (`?`,

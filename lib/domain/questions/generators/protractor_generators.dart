@@ -139,8 +139,8 @@ GeneratedQuestion drawAngleProtractor(Random rand) {
     a = (rand.nextInt(31) + 3) * 5; // 15..165, step 5
   } while (a == 90);
   final scaleWarning =
-      'Use the scale whose 0 is on the first ray — the other scale '
-      'wrongly gives ${180 - a}°.';
+      'Start from the 0 on the first ray. Counting from the 180 end '
+      'would wrongly give ${180 - a}°.';
   return GeneratedQuestion(
     conceptId: 'draw_angle_protractor',
     // No label inside the wedge — printing the answer there reduced the
