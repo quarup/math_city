@@ -163,6 +163,32 @@ GeneratedQuestion scatterPlotConstruct(Random rand) {
 // scatter_plot_describe (Grade 8)
 // ─────────────────────────────────────────────────────────────────────────
 
+/// Whether [points] could be taken for a straight trend or for a V (or an
+/// upside-down V) around x = 6.
+bool _showsTrend(List<ScatterPlotPoint> points) {
+  double correlation(num Function(int x) f) {
+    final n = points.length;
+    final us = [for (final p in points) f(p.x)];
+    final meanU = us.reduce((a, b) => a + b) / n;
+    final meanY = points.map((p) => p.y).reduce((a, b) => a + b) / n;
+    var uy = 0.0;
+    var uu = 0.0;
+    var yy = 0.0;
+    for (var i = 0; i < n; i++) {
+      final du = us[i] - meanU;
+      final dy = points[i].y - meanY;
+      uy += du * dy;
+      uu += du * du;
+      yy += dy * dy;
+    }
+    // A flat row of dots has no spread at all: count it as a pattern.
+    return yy == 0 ? 1 : uy / sqrt(uu * yy);
+  }
+
+  return correlation((x) => x).abs() > 0.3 ||
+      correlation((x) => (x - 6).abs()).abs() > 0.5;
+}
+
 /// "What pattern does this scatter plot show?" 4-choice MC over Positive
 /// association / Negative association / No association / Nonlinear. The
 /// generator picks a pattern uniformly, then synthesises 8 points that
@@ -197,6 +223,13 @@ GeneratedQuestion scatterPlotDescribe(Random rand) {
         throw StateError('unknown pattern $pattern');
     }
     points.add(ScatterPlotPoint(x: x, y: y));
+  }
+  // Random dots sometimes line up by chance: re-roll those, or the plot
+  // shows a trend while the answer says there is none.
+  while (pattern == 'No association' && _showsTrend(points)) {
+    for (var i = 0; i < points.length; i++) {
+      points[i] = ScatterPlotPoint(x: points[i].x, y: rand.nextInt(11) + 1);
+    }
   }
 
   // Walk-through: which way the dots go from left to right, then the name

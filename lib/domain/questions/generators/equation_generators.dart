@@ -1822,7 +1822,7 @@ GeneratedQuestion solveLinearEqNoOrInf(Random rand) {
     case 0:
       do {
         a = rand.nextInt(7) + 2; // 2..8
-        c = rand.nextInt(5) + 1; // 1..5
+        c = rand.nextInt(4) + 2; // 2..5 (never "1x")
       } while (a == c);
       b = rand.nextInt(9) + 1; // 1..9
       d = rand.nextInt(9) + 1; // 1..9
@@ -1869,8 +1869,8 @@ GeneratedQuestion solveLinearEqNoOrInf(Random rand) {
     left = '$b = $d';
     leftWrong = ['${xTerm(a + c)} + $b = $d', 'x + $b = $d', '$b = x + $d'];
     lastPrompt = b == d
-        ? 'No x is left, and this is always true. How many solutions?'
-        : 'No x is left, and this is never true. How many solutions?';
+        ? 'No x is left. $b = $d is true whatever x is. How many solutions?'
+        : 'No x is left. $b = $d is false whatever x is. How many solutions?';
   } else {
     left = a > c ? '${xTerm(a - c)} + $b = $d' : '$b = ${xTerm(c - a)} + $d';
     leftWrong = [

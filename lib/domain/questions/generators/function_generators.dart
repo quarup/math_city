@@ -576,7 +576,7 @@ GeneratedQuestion functionDefinitionCheck(Random rand) {
     WalkthroughStep(
       prompt:
           'x is the first number in each pair. '
-          'Which x is there twice?',
+          'Which x shows up twice?',
       answer: repeatedX == null ? 'None' : _signed(repeatedX),
       distractors: [
         if (repeatedX != null) 'None',
@@ -589,7 +589,7 @@ GeneratedQuestion functionDefinitionCheck(Random rand) {
     ),
     WalkthroughStep(
       prompt: repeatedX == null
-          ? 'Every x is there once, so each has one y. Is this a function?'
+          ? 'Every x shows up once, so each has one y. Is this a function?'
           : 'x = ${_signed(repeatedX)} goes to ${repeatedYs.join(' and to ')}: '
                 'two outputs. Is this a function?',
       answer: correct,

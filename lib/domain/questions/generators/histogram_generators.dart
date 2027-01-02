@@ -291,7 +291,7 @@ GeneratedQuestion describeDistribution(Random rand) {
           for (var i = 0; i < binCount; i++)
             if (peak == -1)
               rest ? DiagramMark.worked : DiagramMark.asking
-            else if (i == peak || counts[i] == maxC)
+            else if (i == peak)
               peakMark
             else
               rest ? DiagramMark.asking : DiagramMark.none,
@@ -301,13 +301,11 @@ GeneratedQuestion describeDistribution(Random rand) {
     'Symmetric': 'In the middle',
     'Skewed right': 'On the left',
     'Skewed left': 'On the right',
-    'Uniform': 'All the same height',
+    'Uniform': 'All are the same height',
   };
   final steps = <WalkthroughStep>[
     WalkthroughStep(
-      prompt: counts.where((c) => c == maxC).length == 1
-          ? 'Where is the tallest bar?'
-          : 'Where are the tallest bars?',
+      prompt: 'Where is the tallest bar?',
       answer: where[correctShape]!,
       distractors: [
         for (final w in where.values)
@@ -376,7 +374,16 @@ List<int> _buildShapedCounts(String shape, int binCount, Random rand) {
       // For binCount = 5: [c-4, c-2, c, c-2, c-4] with small jitter.
       final centre = rand.nextInt(4) + 7; // 7..10
       final base = [centre - 4, centre - 2, centre, centre - 2, centre - 4];
-      return _jitter(base, 1, rand);
+      // Re-roll until the middle bar is the tallest and the two sides match
+      // to within 1, so the mound never leans like a skewed one.
+      List<int> counts;
+      do {
+        counts = _jitter(base, 1, rand);
+      } while (counts[1] >= counts[2] ||
+          counts[3] >= counts[2] ||
+          (counts[0] - counts[4]).abs() > 1 ||
+          (counts[1] - counts[3]).abs() > 1);
+      return counts;
     case 'Skewed right':
       // Tail extends right: tall on left, dropping rightward.
       // [10, 7, 4, 2, 1] with jitter.

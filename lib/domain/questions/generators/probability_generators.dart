@@ -48,7 +48,7 @@ GeneratedQuestion probabilityZeroToOne(Random rand) {
     (
       'A probability of 1.5 is:',
       'not possible',
-      ['certain', 'very likely', 'impossible'],
+      ['certain', 'very likely', 'unlikely'],
     ),
   ];
   final index = rand.nextInt(scenarios.length);
@@ -91,7 +91,7 @@ GeneratedQuestion probabilityZeroToOne(Random rand) {
   final steps = switch (index) {
     0 => [
       words(
-        'How often does an impossible event happen?',
+        'An event is impossible. How often does it happen?',
         'Never',
         endsBut('Never'),
       ),
@@ -101,7 +101,7 @@ GeneratedQuestion probabilityZeroToOne(Random rand) {
     ],
     1 => [
       words(
-        'How often does a certain event happen?',
+        'An event is certain. How often does it happen?',
         'Always',
         endsBut('Always'),
       ),
@@ -114,14 +114,11 @@ GeneratedQuestion probabilityZeroToOne(Random rand) {
         '0 is never and 1 is always. Where on the line is 0.5?',
         'In the middle',
         const ['At the low end', 'At the high end'],
-        const [never, always],
       ),
       last(
-        'Halfway from never to always: it happens as often as not. '
-        'That is:',
+        'Halfway from never to always: it may happen or not, '
+        'with equal chances. That is:',
         const [
-          never,
-          always,
           NumberLineTick(value: 0.5, mark: ask, label: '0.5'),
         ],
       ),
@@ -148,17 +145,14 @@ GeneratedQuestion probabilityZeroToOne(Random rand) {
     ],
     _ => [
       words(
-        'Always is the top of the line. What is the biggest probability?',
+        'Always is the high end of the line. What is the biggest probability?',
         '1',
         const ['1.5', '10', '100'],
-        const [never],
+        const [NumberLineTick(value: 1, mark: ask, label: '1')],
       ),
       last(
         '1.5 is past the end of the line. So a probability of 1.5 is:',
-        const [
-          never,
-          always,
-        ],
+        const [always],
       ),
     ],
   };
