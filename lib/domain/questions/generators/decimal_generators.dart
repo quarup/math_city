@@ -1268,7 +1268,13 @@ GeneratedQuestion roundDecimals(Random rand) {
       '${value.toCanonical()} → $correct.',
     ],
     answerFormat: AnswerFormat.decimal,
-    steps: _roundSteps(value, place, correct, distractors),
+    steps: roundDecimalSteps(
+      value,
+      scale: place.scale,
+      placeName: place.name,
+      correct: correct,
+      distractors: distractors,
+    ),
   );
 }
 
@@ -1279,16 +1285,19 @@ class _RoundPlace {
 }
 
 /// Find the digit being rounded, look one to the right, decide, write it.
-List<WalkthroughStep> _roundSteps(
-  Decimal value,
-  _RoundPlace place,
-  String correct,
-  List<String> distractors,
-) {
+/// [value] must have more than [scale] digits after the point (at most 3
+/// are kept).
+List<WalkthroughStep> roundDecimalSteps(
+  Decimal value, {
+  required int scale,
+  required String placeName,
+  required String correct,
+  required List<String> distractors,
+}) {
   final text = value.toCanonical();
-  final digit = (value.scaled ~/ _intPow10(3 - place.scale)) % 10;
-  final next = (value.scaled ~/ _intPow10(2 - place.scale)) % 10;
-  final column = const ['ones', 'tenths', 'hundredths'][place.scale];
+  final digit = (value.scaled ~/ _intPow10(value.scale - scale)) % 10;
+  final next = (value.scaled ~/ _intPow10(value.scale - scale - 1)) % 10;
+  final column = const ['ones', 'tenths', 'hundredths', 'thousandths'][scale];
   final up = next >= 5;
   final stays = 'No, the $digit stays';
   final goesUp = digit == 9
@@ -1338,7 +1347,7 @@ List<WalkthroughStep> _roundSteps(
       ),
     ),
     WalkthroughStep(
-      prompt: 'So what is $text to the nearest ${place.name}?',
+      prompt: 'So what is $text to the nearest $placeName?',
       answer: correct,
       distractors: distractors,
       answerFormat: AnswerFormat.decimal,

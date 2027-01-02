@@ -821,7 +821,7 @@ GeneratedQuestion subWithBorrow(Random rand) {
     prompt: '$a $_minus $b = ?',
     correctAnswer: correct.toString(),
     distractors: distractors,
-    steps: _borrowSteps(a, b),
+    steps: borrowSteps(a, b),
     explanation: [
       'Borrow 1 from the tens of $a (so ones become ${aOnes + 10}).',
       'Ones: ${aOnes + 10} $_minus $bOnes = ${aOnes + 10 - bOnes}',
@@ -836,9 +836,9 @@ GeneratedQuestion subWithBorrow(Random rand) {
   );
 }
 
-/// Walk-through: borrow a ten, take away the ones, then the tens, then put
-/// the two digits together.
-List<WalkthroughStep> _borrowSteps(int a, int b) {
+/// Walk-through of `a − b` with a borrow: borrow a ten, take away the ones,
+/// then the tens, then put the two digits together.
+List<WalkthroughStep> borrowSteps(int a, int b) {
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final aOnes = a % 10;

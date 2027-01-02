@@ -15,7 +15,7 @@ import 'package:math_city/domain/questions/generated_question.dart';
 // ─────────────────────────────────────────────────────────────────────────
 
 /// Place names indexed by position (0 = ones, 1 = tens, …, 6 = millions).
-const _placeNames = [
+const placeNames = [
   'ones',
   'tens',
   'hundreds',
@@ -119,12 +119,20 @@ List<String> _stepDigitDistractors(int n, int place) {
 
 /// Walk-through for "which digit is in the … place?": walk the places from
 /// the right (or from the commas, in a big number) up to the one asked for.
-List<WalkthroughStep> _placeValueSteps(int n, String formatted, int place) {
+/// [sayUnits]: the question calls the ones digit the units digit.
+List<WalkthroughStep> placeValueSteps(
+  int n,
+  String formatted,
+  int place, {
+  bool sayUnits = false,
+}) {
   final number = WorkLine(formatted);
   if (place == 0) {
     return [
       WalkthroughStep(
-        prompt: 'Which end of a number is the ones place?',
+        prompt: sayUnits
+            ? 'Units means ones. Which end of a number is the ones place?'
+            : 'Which end of a number is the ones place?',
         answer: 'the right end',
         distractors: const ['the left end', 'the middle'],
         entry: StepEntry.choices,
@@ -194,10 +202,10 @@ List<WalkthroughStep> _placeValueSteps(int n, String formatted, int place) {
             number,
             for (final (done, _) in visits.take(i))
               WorkLine(
-                '${_placeNames[done]}: ${_digitAt(n, done)}',
+                '${placeNames[done]}: ${_digitAt(n, done)}',
                 mark: DiagramMark.worked,
               ),
-            WorkLine('${_placeNames[at]}: ?', mark: DiagramMark.asking),
+            WorkLine('${placeNames[at]}: ?', mark: DiagramMark.asking),
           ],
         ),
       ),
@@ -212,7 +220,7 @@ GeneratedQuestion _placeValueGen({
 }) {
   final place = rand.nextInt(maxPlace + 1); // 0..maxPlace
   final correct = _digitAt(n, place);
-  final placeName = _placeNames[place];
+  final placeName = placeNames[place];
   final formatted = maxPlace >= 3 ? formatWithCommas(n) : n.toString();
 
   return GeneratedQuestion(
@@ -228,7 +236,7 @@ GeneratedQuestion _placeValueGen({
     explanation: [
       'In $formatted, the $placeName place has $correct.',
     ],
-    steps: _placeValueSteps(n, formatted, place),
+    steps: placeValueSteps(n, formatted, place),
   );
 }
 
@@ -284,27 +292,45 @@ int _roundToPlace(int n, int place) {
 
 /// Walk-through for rounding: read the deciding digit, say which way it
 /// sends the number, then name the multiple on that side.
-List<WalkthroughStep> _roundingSteps({
+///
+/// A question that writes its numbers without commas passes
+/// [plainAnswer], and in [numberText] how the board shows [n].
+List<WalkthroughStep> roundingSteps({
   required int n,
   required int place,
   required String placeLabel,
   required int correct,
+  String? numberText,
+  bool plainAnswer = false,
 }) {
-  String show(int v) => v >= 1000 ? formatWithCommas(v) : '$v';
+  String show(int v) => v >= 1000 && !plainAnswer ? formatWithCommas(v) : '$v';
+  final shownNumber = numberText ?? show(n);
   final factor = _pow10(place);
   final below = n - n % factor; // what rounding down would give
   final up = correct > n;
   final digit = _digitAt(n, place - 1);
-  final digitName = _placeNames[place - 1];
-  final number = WorkLine(show(n));
+  final digitName = placeNames[place - 1];
+  // 5 has no tens digit to read, only no tens.
+  final readDigit = n < _pow10(place - 1)
+      ? 'How many $digitName are in $n?'
+      : 'What is it?';
+  final number = WorkLine(shownNumber);
   final found = WorkLine('$digitName digit: $digit', mark: DiagramMark.worked);
-  // A comma can't be typed on the pad, so those are picked from choices.
-  final big = correct >= 1000;
+  // A comma can't be typed on the pad and it takes 8 digits at most, so
+  // those are picked from choices.
+  final big = plainAnswer ? '$correct'.length > 8 : correct >= 1000;
+  final wrong = [
+    // The neighbor on the other side first, then one step too far.
+    if (up) below else correct + factor,
+    if (up) correct + factor else correct - factor,
+    correct + factor * 2,
+    correct + factor * 3,
+  ].where((v) => v >= 0).take(3);
   return [
     WalkthroughStep(
       prompt:
           'To round to the nearest $placeLabel, check the $digitName digit. '
-          'What is it?',
+          '$readDigit',
       answer: '$digit',
       distractors: _stepDigitDistractors(n, place - 1),
       diagram: WorkBoardSpec(
@@ -338,14 +364,9 @@ List<WalkthroughStep> _roundingSteps({
     WalkthroughStep(
       prompt:
           'Count by ${placeLabel}s. Which number comes just '
-          '${up ? 'after' : 'before'} ${show(n)}?',
-      answer: big ? show(correct) : '$correct',
-      distractors: [
-        // The neighbor on the other side first, then one step too far.
-        show(up ? below : correct + factor),
-        show(up ? correct + factor : correct - factor),
-        show(correct + factor * 2),
-      ],
+          '${up ? 'after' : 'before'} $shownNumber?',
+      answer: show(correct),
+      distractors: [for (final v in wrong) show(v)],
       entry: big ? StepEntry.choices : StepEntry.auto,
       diagram: WorkBoardSpec(
         lines: [
@@ -401,7 +422,7 @@ GeneratedQuestion _roundingGen({
       digitRule,
       '$formatted is closer to $correctStr than to $misconceptionStr.',
     ],
-    steps: _roundingSteps(
+    steps: roundingSteps(
       n: n,
       place: place,
       placeLabel: placeLabel,

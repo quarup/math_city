@@ -122,17 +122,19 @@ GeneratedQuestion mult1digitByMultipleOf10(Random rand) {
       '$a × $tens = ${a * tens}',
       '$a × $b = ${a * tens} × 10 = $correct',
     ],
-    steps: _multByMultipleOf10Steps(a, tens),
+    steps: multByMultipleOf10Steps(a, tens),
   );
 }
 
-/// Walk-through for [mult1digitByMultipleOf10]: count in tens.
-List<WalkthroughStep> _multByMultipleOf10Steps(int a, int tens) {
+/// Walk-through for [mult1digitByMultipleOf10]: count in tens. [fact] is the
+/// product as the question writes it, if not `a × tens0`.
+List<WalkthroughStep> multByMultipleOf10Steps(int a, int tens, {String? fact}) {
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final b = tens * 10;
   final product = a * tens;
-  final problem = WorkLine('$a × $b');
+  final asked = fact ?? '$a × $b';
+  final problem = WorkLine(asked);
   final asTens = WorkLine('$b = $tens tens', mark: worked);
   return [
     WalkthroughStep(
@@ -176,7 +178,7 @@ List<WalkthroughStep> _multByMultipleOf10Steps(int a, int tens) {
           problem,
           asTens,
           WorkLine('$a × $tens tens = $product tens', mark: worked),
-          WorkLine('$a × $b = ?', mark: asking),
+          WorkLine('$asked = ?', mark: asking),
         ],
       ),
     ),
