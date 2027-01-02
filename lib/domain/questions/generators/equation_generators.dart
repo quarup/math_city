@@ -278,24 +278,20 @@ GeneratedQuestion nestedGrouping(Random rand) {
   // What is left once the parentheses are one number.
   final shown = value < 0 ? '($_minus${-value})' : '$value';
   var rest = parenOnLeft ? '${_signed(value)} $outer $c' : '$a $outer $shown';
-  var restFirst = parenOnLeft ? value : a;
+  final restFirst = parenOnLeft ? value : a;
   var restOp = outer;
   var restSecond = parenOnLeft ? c : value;
   WalkthroughStep? signStep;
-  // Only + and − can meet a negative here: the result is never negative.
-  if (value < 0 && (outer == '+' || (outer == '−' && !parenOnLeft))) {
-    restFirst = parenOnLeft ? c : a;
-    restOp = !parenOnLeft && outer == '−' ? '+' : '−';
+  // A negative inside only survives as `a − (−v)`: every other place
+  // either makes the result negative or makes the parentheses not matter.
+  if (value < 0) {
+    restOp = '+';
     restSecond = -value;
-    final same = '$restFirst $restOp $restSecond';
+    final same = '$a + ${-value}';
     signStep = WalkthroughStep(
       prompt: 'Which one means the same?',
       answer: same,
-      distractors: [
-        '$restFirst ${restOp == '+' ? _minus : '+'} $restSecond',
-        if (parenOnLeft && restFirst != restSecond)
-          '$restSecond $_minus $restFirst',
-      ],
+      distractors: ['$a $_minus ${-value}'],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
       diagram: WorkBoardSpec(
@@ -777,7 +773,8 @@ List<WalkthroughStep> _eqDistributeSteps(
     WalkthroughStep(
       prompt: 'Now the number inside. What do you get?',
       answer: '$product',
-      // Choices: a question answered with an expression has no pad.
+      // Choices: the question is answered with an expression, so it is
+      // never in keypad mode and `auto` could not mean a pad here.
       entry: StepEntry.choices,
       distractors: _eqStepWrong(product, [a + b, a * (b - 1), a * (b + 1)]),
       diagram: WorkBoardSpec(
@@ -890,16 +887,20 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
   // Misconception distractors. The "didn't apply sign to constant"
   // distractor is the same as correct when isPlus, so use it only in
   // the subtraction branch.
+  // A negative constant is written "2x − 3", never "2x + -3": that
+  // reads as the right answer in another spelling.
+  String linear(int a, int b) =>
+      b >= 0 ? '${_signed(a)}x + $b' : '${_signed(a)}x $_minus ${-b}';
   final candidatePool = <String>[
-    if (!isPlus) '${actualA}x + ${b1 + b2}',
+    if (!isPlus) linear(actualA, b1 + b2),
     // Combined x coefficients only (forgot to apply sign to a2).
-    if (!isPlus) '${a1 + a2}x + $actualB',
-    // Did the op on x and constant separately but used the wrong sign.
-    '${a1 - (isPlus ? -a2 : a2)}x + $actualB',
+    if (!isPlus) linear(a1 + a2, actualB),
+    // Gave the constant the wrong sign.
+    linear(actualA, -actualB),
     // Added everything as a single constant.
-    '${a1 + b1 + (isPlus ? a2 + b2 : -(a2 + b2))}',
+    _signed(a1 + b1 + (isPlus ? a2 + b2 : -(a2 + b2))),
     // Swapped x coefficient with constant.
-    '${actualB}x + $actualA',
+    linear(actualB, actualA),
   ];
   final distractors = <String>[];
   final seen = <String>{correct};
@@ -958,7 +959,8 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
     WalkthroughStep(
       prompt: 'Put the x terms together. How many x do you have?',
       answer: '$actualA',
-      // Choices: a question answered with an expression has no pad.
+      // Choices: the question is answered with an expression, so it is
+      // never in keypad mode and `auto` could not mean a pad here.
       entry: StepEntry.choices,
       distractors: _eqStepWrong(actualA, [
         if (isPlus) (a1 - a2).abs() else a1 + a2,
@@ -974,6 +976,8 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
     WalkthroughStep(
       prompt: 'Now the plain numbers. What do they make?',
       answer: _signed(actualB),
+      // Choices: the question is answered with an expression, so it is
+      // never in keypad mode and `auto` could not mean a pad here.
       entry: StepEntry.choices,
       distractors: _eqStepWrong(actualB, [
         if (actualB < 0) -actualB,
