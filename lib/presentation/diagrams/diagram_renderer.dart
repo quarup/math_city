@@ -24,6 +24,7 @@ import 'package:math_city/presentation/diagrams/polygon.dart';
 import 'package:math_city/presentation/diagrams/positional_scene.dart';
 import 'package:math_city/presentation/diagrams/protractor.dart';
 import 'package:math_city/presentation/diagrams/ruler.dart';
+import 'package:math_city/presentation/diagrams/scale_scene.dart';
 import 'package:math_city/presentation/diagrams/scatter_plot.dart';
 import 'package:math_city/presentation/diagrams/shape.dart';
 import 'package:math_city/presentation/diagrams/spinner.dart';
@@ -55,8 +56,8 @@ class DiagramRenderer extends StatelessWidget {
 
   final DiagramSpec spec;
 
-  /// During an in-place walk-through step: what has been typed into the
-  /// diagram's entry boxes. Only diagrams with entry boxes read it.
+  /// During a walk-through step: what has been typed into the diagram's
+  /// entry boxes, and the wrong answers given. Most diagrams ignore it.
   final DiagramStepInput? stepInput;
 
   @override
@@ -88,6 +89,10 @@ class DiagramRenderer extends StatelessWidget {
     final BaseTenBlocksSpec s => BaseTenBlocks(spec: s),
     final TapeDiagramSpec s => TapeDiagram(spec: s),
     final WorkBoardSpec s => WorkBoard(spec: s),
+    final ScaleSceneSpec s => ScaleScene(
+      spec: s,
+      missed: stepInput?.missed ?? const [],
+    ),
     final DoubleNumberLineSpec s => DoubleNumberLine(spec: s),
     final LineFigureSpec s => LineFigure(spec: s),
     final LengthBarsSpec s => LengthBars(spec: s),

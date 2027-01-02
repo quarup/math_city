@@ -47,10 +47,14 @@ Color? markInk(DiagramMark mark) => switch (mark) {
   DiagramMark.worked => kStepWorkedDeep,
 };
 
-/// What the player has typed into a diagram's entry boxes during an
-/// in-place step, handed to the diagram widget by the question screen.
+/// What the player has entered during a walk-through that a diagram may
+/// draw, handed to the diagram widget by the question screen.
 class DiagramStepInput {
-  const DiagramStepInput({this.typed = '', this.ghost = ''});
+  const DiagramStepInput({
+    this.typed = '',
+    this.ghost = '',
+    this.missed = const [],
+  });
 
   /// Characters typed so far, one per entry cell in order.
   final String typed;
@@ -58,4 +62,8 @@ class DiagramStepInput {
   /// The answer to show faintly in the still-empty cells after a miss;
   /// empty when there is nothing to show.
   final String ghost;
+
+  /// Wrong answers given to this question so far, oldest first. Only the
+  /// pictures that can show one ([ScaleSceneSpec]) read it.
+  final List<String> missed;
 }

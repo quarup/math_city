@@ -172,6 +172,10 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   /// On the second try: the choice already tried, now struck out.
   String? _struck;
 
+  /// Wrong answers to this question so far, for a walk-through picture
+  /// that can draw one.
+  final List<String> _missed = [];
+
   /// Cached in `initState` for `dispose` (see [_tts]).
   late final ProficiencyNotifier _proficiency;
 
@@ -369,6 +373,8 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
       widget.block?.repeatLater(question);
     }
 
+    _missed.add(answer);
+
     // A miss. Debug mode without a track keeps the single-question flow the
     // harness expects (straight to the red screen).
     final debug = widget.debugMode;
@@ -555,6 +561,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
         unawaited(_proficiency.recordStepMiss(practices));
       }
       setState(() {
+        _missed.add(input);
         _ghost = true;
         _typed = '';
       });
@@ -1410,13 +1417,14 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
                     children: [
                       DiagramRenderer(
                         spec: diagram,
-                        stepInput:
-                            step != null && step.entry == StepEntry.inPlace
+                        stepInput: step == null
+                            ? null
+                            : step.entry == StepEntry.inPlace
                             ? DiagramStepInput(
                                 typed: _typed,
                                 ghost: _ghost ? step.answer : '',
                               )
-                            : null,
+                            : DiagramStepInput(missed: _missed),
                       ),
                       if (showDottedHint)
                         const Padding(

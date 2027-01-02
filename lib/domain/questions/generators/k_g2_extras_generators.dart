@@ -149,75 +149,89 @@ GeneratedQuestion partitionCircleRectHalves(Random rand) {
 /// unit or shift the number by a factor of ten. CCSS 2.MD.A.3.
 /// Each object names the dimension asked about: a doorway has a height, a
 /// width and a depth, so "how long" alone leaves the kid guessing.
-const List<(String, String, String, List<String>)> _estimateScenarios = [
-  // (object, dimension, correct answer, MC pool — must include the correct)
+const List<(SceneObject, String, String, String, List<String>)>
+_estimateScenarios = [
+  // (drawing, object, dimension, correct answer, MC pool — must include
+  // the correct)
   (
+    SceneObject.bed,
     'a bed',
     'long',
     '2 metres',
     ['2 metres', '2 centimetres', '20 metres', '20 centimetres'],
   ),
   (
+    SceneObject.fork,
     'a fork',
     'long',
     '20 centimetres',
     ['20 centimetres', '20 metres', '2 centimetres', '2 metres'],
   ),
   (
+    SceneObject.crayon,
     'a crayon',
     'long',
     '9 centimetres',
     ['9 centimetres', '9 metres', '90 centimetres', '1 centimetre'],
   ),
   (
+    SceneObject.swimmingPool,
     'a swimming pool',
     'long',
     '25 metres',
     ['25 metres', '25 centimetres', '2 metres', '250 metres'],
   ),
   (
+    SceneObject.pictureBook,
     'a picture book',
     'tall',
     '25 centimetres',
     ['25 centimetres', '25 metres', '2 centimetres', '2 metres'],
   ),
   (
+    SceneObject.car,
     'a car',
     'long',
     '4 metres',
     ['4 metres', '4 centimetres', '40 metres', '40 centimetres'],
   ),
   (
+    SceneObject.pencil,
     'a new pencil',
     'long',
     '18 centimetres',
     ['18 centimetres', '2 centimetres', '2 metres', '18 metres'],
   ),
   (
+    SceneObject.doorway,
     'a doorway',
     'tall',
     '2 metres',
     ['2 metres', '2 centimetres', '20 metres', '50 centimetres'],
   ),
   (
+    SceneObject.paperClip,
     'a paper clip',
     'long',
     '3 centimetres',
     ['3 centimetres', '3 metres', '30 centimetres', '1 metre'],
   ),
   (
+    SceneObject.schoolBus,
     'a school bus',
     'long',
     '12 metres',
     ['12 metres', '12 centimetres', '1 metre', '120 metres'],
   ),
   (
+    SceneObject.notebookPaper,
     'a sheet of notebook paper',
     'long',
     '30 centimetres',
     ['30 centimetres', '30 metres', '3 centimetres', '3 metres'],
   ),
   (
+    SceneObject.marker,
     'a marker',
     'long',
     '13 centimetres',
@@ -225,17 +239,63 @@ const List<(String, String, String, List<String>)> _estimateScenarios = [
   ),
 ];
 
+/// "20 metres" as centimetres, for drawing it to scale.
+int _centimetresIn(String length) {
+  final [number, unit] = length.split(' ');
+  return int.parse(number) * (unit.startsWith('metre') ? 100 : 1);
+}
+
 GeneratedQuestion estimateLength(Random rand) {
   final s = _estimateScenarios[rand.nextInt(_estimateScenarios.length)];
-  final (object, dimension, answer, pool) = s;
+  final (drawing, object, dimension, answer, pool) = s;
+  final distractors = stringDistractorsFromPool(answer, pool, rand);
+
+  // Walk-through: nothing to work out, only a feel for size to build. So
+  // the object is drawn to scale beside something the kid knows, first to
+  // settle the unit, then with a ruler along it. A wrong answer already
+  // given is drawn at the same scale.
+  final lengthCm = _centimetresIn(answer);
+  final inMetres = lengthCm >= 100;
+  ScaleSceneSpec scene({required bool showRuler}) => ScaleSceneSpec(
+    object: drawing,
+    lengthCm: lengthCm,
+    tall: dimension == 'tall',
+    candidates: {for (final c in pool) c: _centimetresIn(c)},
+    showRuler: showRuler,
+  );
+  final thing = object.replaceFirst(RegExp('^an? '), 'the ');
+  final steps = [
+    WalkthroughStep(
+      prompt: inMetres
+          ? 'A metre is one big step. '
+                'Is $thing metres or centimetres $dimension?'
+          : 'A finger is 1 centimetre wide. '
+                'Is $thing metres or centimetres $dimension?',
+      answer: inMetres ? 'metres' : 'centimetres',
+      distractors: [if (inMetres) 'centimetres' else 'metres'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: scene(showRuler: false),
+    ),
+    WalkthroughStep(
+      prompt: 'Look at the ruler. About how $dimension is $thing?',
+      answer: answer,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: scene(showRuler: true),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'estimate_length',
     prompt: 'About how $dimension is $object?',
     correctAnswer: answer,
-    distractors: stringDistractorsFromPool(answer, pool, rand),
+    distractors: distractors,
     answerFormat: AnswerFormat.string,
     // "Typically, a paper clip…", not the old "A typical a paper clip…"
     // (the object strings carry their own article).
     explanation: ['Typically, $object is about $answer $dimension.'],
+    steps: steps,
   );
 }

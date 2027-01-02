@@ -808,7 +808,7 @@ So steps fit well for roughly 215 concepts (the first three families), are unpro
 - [x] Inventory of all concepts by walk-through family (above)
 - [ ] Roll out by family in the *Suggested order*
 - [ ] Separate designs for the *recall* and *names and rules* families
-- [ ] **Explain estimation misses with a to-scale drawing (`estimate_length`; user, 2027-01-02).** "Typically, a doorway is about 2 metres tall" teaches nothing to a kid with no feel for a metre, and there are no steps to work out. Show the object next to things of known size on one scale: a doorway beside a grown-up and a metre stick, a paper clip beside a finger and a centimetre ruler. Also draw the kid's wrong answer at that scale, so they see why a 20 metre doorway is silly. Two scales probably cover the 12 objects in `_estimateScenarios` (hand-sized in cm, room/street-sized in m). Needs a new diagram widget; original or CC0 art only
+- [x] **Explain estimation misses with a to-scale drawing (`estimate_length`; user, 2027-01-02).** Built as a two-step walk-through on a new widget, [scale_scene.dart](lib/presentation/diagrams/scale_scene.dart): the object drawn to scale beside a grown-up (things in metres) or a 1 cm finger (things in centimetres), first to settle the unit, then with a ruler along it. The kid's own wrong answer is drawn at the same scale: a 20 metre doorway towers over the grown-up, a 2 centimetre one is a sliver. In the ruler step an oversized answer runs off the edge instead, since zooming out would make the ruler unreadable. All 12 objects are original drawings in code
 - [ ] **Exit criteria:** the three pilot concepts walk a kid through in the app on a real device, and a kid who misses one solves the next without help more often than with the red screen
 
 ---

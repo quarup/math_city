@@ -2204,3 +2204,52 @@ class WorkBoardSpec extends DiagramSpec {
   /// first whole-word occurrence.
   final List<String> storyHighlights;
 }
+
+/// The everyday things [ScaleSceneSpec] can draw, side view or top view.
+enum SceneObject {
+  bed,
+  fork,
+  crayon,
+  swimmingPool,
+  pictureBook,
+  car,
+  pencil,
+  doorway,
+  paperClip,
+  schoolBus,
+  notebookPaper,
+  marker,
+}
+
+/// An everyday object drawn to scale beside something whose size a kid
+/// knows: a grown-up for things measured in metres, a finger (1 cm wide)
+/// for things measured in centimetres. It is the walk-through picture of
+/// `estimate_length`, where there is nothing to work out, only a feel for
+/// size to build.
+///
+/// [candidates] gives the size of each answer the question offers. When
+/// the player has just picked a wrong one, the widget draws that size too,
+/// at the same scale, so they see a 20 metre doorway for what it is.
+class ScaleSceneSpec extends DiagramSpec {
+  const ScaleSceneSpec({
+    required this.object,
+    required this.lengthCm,
+    required this.candidates,
+    this.tall = false,
+    this.showRuler = false,
+  });
+
+  final SceneObject object;
+  final int lengthCm;
+
+  /// Answer text to its size in centimetres.
+  final Map<String, int> candidates;
+
+  /// Measured upright (a doorway) rather than along the ground.
+  final bool tall;
+
+  /// Whether a ruler runs along the object, in metres or centimetres.
+  final bool showRuler;
+
+  bool get inMetres => lengthCm >= 100;
+}
