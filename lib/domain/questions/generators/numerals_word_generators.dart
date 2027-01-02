@@ -171,8 +171,10 @@ List<WalkthroughStep> _remainderSteps({
     '$quotient × $divisor = $used',
     mark: DiagramMark.worked,
   );
-  final left = WorkLine(
-    '$dividend − $used = $remainder left over',
+  // One line for the last step: a third would shrink the board under the
+  // keypad.
+  final divided = WorkLine(
+    '$dividend ÷ $divisor = $quotient with $remainder left over',
     mark: DiagramMark.worked,
   );
   WorkBoardSpec board(List<WorkLine> lines, [List<String> lit = const []]) =>
@@ -241,8 +243,7 @@ List<WalkthroughStep> _remainderSteps({
         ], answer: flavor == 0 ? quotient : quotient + 1),
         diagram: board(
           [
-            times,
-            left,
+            divided,
             WorkLine('$groups = ?', mark: DiagramMark.asking),
           ],
           [ask],
@@ -454,9 +455,13 @@ GeneratedQuestion multistepRatioWord(Random rand) {
         ], answer: correct),
         diagram: WorkBoardSpec(
           story: story,
+          // Both parts on one line: a third line would shrink the board
+          // under the keypad.
           lines: [
-            done1,
-            WorkLine('$rate2 × $time2 = $leg2', mark: DiagramMark.worked),
+            WorkLine(
+              '$rate1 × $time1 = $leg1 and $rate2 × $time2 = $leg2',
+              mark: DiagramMark.worked,
+            ),
             WorkLine('$leg1 + $leg2 = ?', mark: DiagramMark.asking),
           ],
         ),
@@ -782,7 +787,7 @@ GeneratedQuestion wordProblemTwoStepEq(Random rand) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'Take away the delivery fee. How many coins paid for apples?',
+      prompt: 'Without the fee, how many coins paid for apples?',
       answer: '${r - q}',
       distractors: stepDistractors([r + q, r - p, r], answer: r - q),
       practices: 'sub_within_100',
@@ -804,8 +809,12 @@ GeneratedQuestion wordProblemTwoStepEq(Random rand) {
         story: story,
         storyHighlights: ['$p coins each'],
         lines: [
-          equation,
-          WorkLine('${p}x = ${r - q}', mark: DiagramMark.worked),
+          // One worked line: a third line would shrink the board under
+          // the keypad.
+          WorkLine(
+            '${p}x + $q = $r, so ${p}x = ${r - q}',
+            mark: DiagramMark.worked,
+          ),
           WorkLine('x = ${r - q} ÷ $p = ?', mark: DiagramMark.asking),
         ],
       ),
@@ -893,7 +902,6 @@ GeneratedQuestion systemWordProblem(Random rand) {
       diagram: WorkBoardSpec(
         story: story,
         lines: [
-          start,
           WorkLine('$which + $which = $joined', mark: DiagramMark.worked),
           WorkLine('$which = ?', mark: DiagramMark.asking),
         ],
