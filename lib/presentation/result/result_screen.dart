@@ -102,7 +102,9 @@ class _ResultScreenState extends ConsumerState<ResultScreen> {
 
   @override
   void dispose() {
-    unawaited(_tts.stop(owner: this));
+    // After this frame: stopping tells the speaker buttons, and they can't
+    // rebuild while this screen is being taken down.
+    unawaited(Future.microtask(() => _tts.stop(owner: this)));
     super.dispose();
   }
 

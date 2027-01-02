@@ -13,12 +13,15 @@ import 'package:math_city/data/database.dart';
 import 'package:math_city/domain/proficiency/proficiency_band.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/generator_registry.dart';
+import 'package:math_city/domain/questions/question_source.dart';
 import 'package:math_city/presentation/question/fraction_boxes.dart';
 import 'package:math_city/presentation/question/number_pad_widget.dart';
 import 'package:math_city/presentation/question/question_screen.dart';
 import 'package:math_city/presentation/result/result_screen.dart';
 import 'package:math_city/presentation/theme/app_theme.dart';
 import 'package:math_city/state/player_provider.dart';
+
+import '../../support/bundled_questions.dart';
 
 /// The guided walk-through on the real question screen (plan.md Phase 15),
 /// played by tapping, for every concept that has steps, in both input modes
@@ -47,9 +50,10 @@ const _again = 'Not quite. Have another look.';
 ///
 /// Writes `<id>__question.png`, `__stepN.png`, `__ghost.png` and
 /// `__redo.png` at iPhone size (`WALK_SHOTS_SEED` picks the question,
-/// `WALK_SHOTS_KEYPAD=1` a typing block). The pictures use Roboto, not the
-/// device's font, so they show layout and content; the simulator sweep
-/// stays the check of record.
+/// `WALK_SHOTS_KEYPAD=1` a typing block, `WALK_SHOTS_DATASET=1` the bundled
+/// questions, where the seed is the item's place in its file). The pictures
+/// use Roboto, not the device's font, so they show layout and content; the
+/// simulator sweep stays the check of record.
 final String? _shotsOut = Platform.environment['WALK_SHOTS_OUT'];
 final GlobalKey _shotKey = GlobalKey();
 
@@ -85,6 +89,7 @@ Future<void> _shot(WidgetTester tester, String name) async {
 void main() {
   setUp(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
   final registry = GeneratorRegistry.defaultRegistry();
+  final bundled = loadBundledQuestions();
 
   /// Concepts whose generator gives steps, found by looking.
   final concepts = [
@@ -292,8 +297,11 @@ void main() {
     final wanted = env['WALK_SHOTS_CONCEPTS']?.split(',') ?? concepts;
     final seed = int.parse(env['WALK_SHOTS_SEED'] ?? '3');
     final keypad = env['WALK_SHOTS_KEYPAD'] == '1';
+    final fromDataset = env['WALK_SHOTS_DATASET'] == '1';
     for (final id in wanted) {
-      final q = registry.generate(id, random: Random(seed));
+      final q = fromDataset
+          ? QuestionSource.fromDataset(bundled[id]![seed % bundled[id]!.length])
+          : registry.generate(id, random: Random(seed));
       if (q.steps == null) {
         fail('$id has no steps for seed $seed');
       }
@@ -336,8 +344,17 @@ void main() {
         // Every concept is played before the test fails, so one run lists
         // all that is broken.
         final broken = <String>[];
-        for (final id in concepts) {
-          final q = registry.generate(id, random: Random(seed));
+        final questions = [
+          for (final id in concepts)
+            registry.generate(id, random: Random(seed)),
+          // Three bundled questions of each concept that has them.
+          for (final pool in bundled.values)
+            for (var k = 0; k < 3; k++)
+              QuestionSource.fromDataset(
+                pool[(seed * 7 + k * 31) % pool.length],
+              ),
+        ];
+        for (final q in questions) {
           if (q.steps == null) continue;
           try {
             await pump(
@@ -355,7 +372,7 @@ void main() {
             expect(tester.takeException(), isNull);
           } on Object catch (e) {
             tester.takeException();
-            broken.add('$id (seed $seed): $e');
+            broken.add('${q.conceptId} (seed $seed) "${q.prompt}": $e');
           }
         }
         expect(broken, isEmpty, reason: broken.join('\n'));

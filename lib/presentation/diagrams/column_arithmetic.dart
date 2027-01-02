@@ -218,7 +218,7 @@ class ColumnArithmetic extends StatelessWidget {
         // Keep the figure from jumping when the carry appears mid-walk.
         walking;
 
-    return Padding(
+    final figure = Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -286,6 +286,9 @@ class ColumnArithmetic extends StatelessWidget {
         ],
       ),
     );
+    // A product of eight or nine digits is wider than a small phone once
+    // the columns open up for the boxes: the whole figure shrinks to fit.
+    return FittedBox(fit: BoxFit.scaleDown, child: figure);
   }
 
   /// An entry box for cell [index] of the step, showing what was typed,

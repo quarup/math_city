@@ -316,7 +316,9 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   @override
   void dispose() {
     // Silence anything still in flight when the player leaves the screen.
-    unawaited(_tts.stop(owner: this));
+    // After this frame: stopping tells the speaker buttons, and they can't
+    // rebuild while this screen is being taken down.
+    unawaited(Future.microtask(() => _tts.stop(owner: this)));
     if (_missOpen && !widget.debugMode) {
       unawaited(
         _proficiency.recordAnswer(

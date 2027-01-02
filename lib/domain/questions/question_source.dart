@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/column_form.dart';
+import 'package:math_city/domain/questions/dataset_fact_steps.dart';
 import 'package:math_city/domain/questions/dataset_question.dart';
+import 'package:math_city/domain/questions/dataset_story_steps.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/generator_registry.dart';
 
@@ -72,13 +74,13 @@ class QuestionSource {
       return registry.generate(conceptId, random: rand);
     }
     if (!hasGen) {
-      return _datasetItemToGenerated(_pick(pool, rand));
+      return fromDataset(_pick(pool, rand));
     }
 
     final pDataset =
         0.5 * min(1.0, pool.length / poolSaturationSize.toDouble());
     if (rand.nextDouble() < pDataset) {
-      return _datasetItemToGenerated(_pick(pool, rand));
+      return fromDataset(_pick(pool, rand));
     }
     return registry.generate(conceptId, random: rand);
   }
@@ -96,7 +98,8 @@ class QuestionSource {
     'kth_value_in_list',
   };
 
-  GeneratedQuestion _datasetItemToGenerated(DatasetQuestion q) {
+  /// A bundled item as the question the app shows, walk-through included.
+  static GeneratedQuestion fromDataset(DatasetQuestion q) {
     final generated = GeneratedQuestion(
       conceptId: q.conceptId,
       prompt: q.prompt,
@@ -107,6 +110,7 @@ class QuestionSource {
           : q.explanation,
       answerFormat: q.answerFormat,
       multipleChoiceOnly: _multipleChoiceOnlyConcepts.contains(q.conceptId),
+      steps: datasetFactSteps(q) ?? datasetStorySteps(q),
     );
     // Dataset items are plain text; their generator siblings lay the same
     // concept out in stacked columns. Convert here so a kid drilling

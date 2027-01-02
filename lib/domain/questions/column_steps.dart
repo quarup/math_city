@@ -372,7 +372,7 @@ List<WalkthroughStep>? _multiplyByRows(int a, int b) {
     final unshifted = rows.fold<int>(0, (s, j) => s + a * _digitAt(b, j));
     steps.add(
       WalkthroughStep(
-        prompt: rows.length == 2 ? 'Add the two rows.' : 'Add the three rows.',
+        prompt: rows.length == 2 ? 'Add the two rows.' : 'Add all the rows.',
         answer: '$total',
         distractors: stepDistractors([
           unshifted,
