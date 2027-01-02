@@ -199,6 +199,75 @@ GeneratedQuestion scatterPlotDescribe(Random rand) {
     points.add(ScatterPlotPoint(x: x, y: y));
   }
 
+  // Walk-through: which way the dots go from left to right, then the name
+  // of that pattern. A straight trend gets its line drawn in; the V gets
+  // its lowest dot picked out.
+  const ways = <String, String>{
+    'Positive association': 'Up',
+    'Negative association': 'Down',
+    'No association': 'No clear way',
+    'Nonlinear': 'Down, then up',
+  };
+  final lowest = points.reduce((a, b) => b.y < a.y ? b : a);
+  final found = ScatterPlotSpec(
+    minX: 0,
+    maxX: 12,
+    minY: 0,
+    maxY: 12,
+    points: [
+      for (final p in points)
+        if (pattern == 'Nonlinear' && identical(p, lowest))
+          ScatterPlotPoint(x: p.x, y: p.y, mark: DiagramMark.worked)
+        else
+          p,
+    ],
+    lineOfFit: switch (pattern) {
+      'Positive association' => const ScatterPlotLineOfFit(
+        x1: 1,
+        y1: 1,
+        x2: 11,
+        y2: 11,
+        mark: DiagramMark.worked,
+      ),
+      'Negative association' => const ScatterPlotLineOfFit(
+        x1: 1,
+        y1: 11,
+        x2: 11,
+        y2: 1,
+        mark: DiagramMark.worked,
+      ),
+      _ => null,
+    },
+  );
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: 'Go from left to right. Which way do the dots go?',
+      answer: ways[pattern]!,
+      distractors: [
+        for (final w in ways.values)
+          if (w != ways[pattern]) w,
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+    ),
+    WalkthroughStep(
+      prompt: switch (pattern) {
+        'Positive association' =>
+          'As x gets bigger, so does y. What is that called?',
+        'Negative association' =>
+          'As x gets bigger, y gets smaller. What is that called?',
+        'No association' =>
+          'Knowing x tells you nothing about y. What is that called?',
+        _ => 'The dots make a bend, not a line. What is that called?',
+      },
+      answer: pattern,
+      distractors: patterns.where((p) => p != pattern).toList(),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: found,
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'scatter_plot_describe',
     prompt: 'What pattern does this scatter plot show?',
@@ -213,6 +282,7 @@ GeneratedQuestion scatterPlotDescribe(Random rand) {
     distractors: patterns.where((p) => p != pattern).toList(),
     explanation: [_explanationFor(pattern)],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

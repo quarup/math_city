@@ -172,14 +172,14 @@ const _scenarios = <_Scenario>[
         'the hours worked.',
   ),
   _Scenario(
-    dependent: 'distance travelled',
+    dependent: 'distance traveled',
     independent: 'time',
     context:
-        'A car drives at a steady speed. The distance travelled '
+        'A car drives at a steady speed. The distance traveled '
         'depends on the time elapsed.',
   ),
   _Scenario(
-    dependent: 'plant height',
+    dependent: 'height',
     independent: 'days since planting',
     context:
         'A bean plant grows a bit each day. Its height depends '
@@ -187,7 +187,7 @@ const _scenarios = <_Scenario>[
   ),
   _Scenario(
     dependent: 'water in the tank',
-    independent: 'minutes filling',
+    independent: 'minutes',
     context:
         'A tank is being filled at a constant rate. The amount '
         'of water depends on the minutes spent filling.',
@@ -210,6 +210,51 @@ GeneratedQuestion dependentIndependentVars(Random rand) {
   final correct = askIndependent ? s.independent : s.dependent;
   final wrong = askIndependent ? s.dependent : s.independent;
 
+  // Walk-through: the story stays on the board with "depends on" lit up.
+  // The one that depends is the dependent variable; the other is the
+  // input. Asked for the dependent one, that single look is the answer.
+  final steps = <WalkthroughStep>[
+    if (askIndependent) ...[
+      WalkthroughStep(
+        prompt: 'Which one depends on the other?',
+        answer: s.dependent,
+        distractors: [s.independent],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          story: s.context,
+          storyHighlights: const ['depends'],
+        ),
+      ),
+      WalkthroughStep(
+        prompt:
+            'The other one is the input: it changes first. '
+            'Which is the independent variable?',
+        answer: correct,
+        distractors: [wrong, 'Both vary together', 'Neither is a variable'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          story: s.context,
+          lines: [
+            WorkLine('dependent: ${s.dependent}', mark: DiagramMark.worked),
+          ],
+        ),
+      ),
+    ] else
+      WalkthroughStep(
+        prompt: 'Dependent means it depends on the other. Which one?',
+        answer: correct,
+        distractors: [wrong, 'Both vary together', 'Neither is a variable'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          story: s.context,
+          storyHighlights: const ['depends'],
+        ),
+      ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'dependent_independent_vars',
     prompt:
@@ -228,6 +273,7 @@ GeneratedQuestion dependentIndependentVars(Random rand) {
         'The dependent variable RESPONDS to the other: ${s.dependent}.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

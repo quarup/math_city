@@ -1856,6 +1856,59 @@ GeneratedQuestion solveLinearEqNoOrInf(Random rand) {
     'Two solutions',
   ]..remove(correct);
 
+  // Walk-through: take the smaller x term off both sides, then look at
+  // what is left: an x (one solution), a false sum (none) or a true one
+  // (every x).
+  final equation = '${a}x + $b = ${c}x + $d';
+  final take = min(a, c);
+  String xTerm(int k) => k == 1 ? 'x' : '${k}x';
+  final String left;
+  final List<String> leftWrong;
+  final String lastPrompt;
+  if (a == c) {
+    left = '$b = $d';
+    leftWrong = ['${xTerm(a + c)} + $b = $d', 'x + $b = $d', '$b = x + $d'];
+    lastPrompt = b == d
+        ? 'No x is left, and this is always true. How many solutions?'
+        : 'No x is left, and this is never true. How many solutions?';
+  } else {
+    left = a > c ? '${xTerm(a - c)} + $b = $d' : '$b = ${xTerm(c - a)} + $d';
+    leftWrong = [
+      '$b = $d',
+      '${xTerm(a + c)} + $b = $d',
+      if (a > c) '$b = ${xTerm(a - c)} + $d' else '${xTerm(c - a)} + $b = $d',
+    ];
+    lastPrompt = 'An x is still there. How many values of x make this true?';
+  }
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: 'Take ${xTerm(take)} away from both sides. What is left?',
+      answer: left,
+      distractors: leftWrong,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(equation),
+          const WorkLine('?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: lastPrompt,
+      answer: correct,
+      distractors: pool,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(equation),
+          WorkLine(left, mark: DiagramMark.worked),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'solve_linear_eq_no_or_inf',
     prompt: prompt,
@@ -1871,6 +1924,7 @@ GeneratedQuestion solveLinearEqNoOrInf(Random rand) {
         'Both sides are identical — every value of x works.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

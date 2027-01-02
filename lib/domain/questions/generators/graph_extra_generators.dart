@@ -273,6 +273,81 @@ GeneratedQuestion qualitativeGraphFeatures(Random rand) {
       slope = 0;
       correct = 'Constant';
   }
+  final distractors = [
+    if (correct != 'Increasing') 'Increasing',
+    if (correct != 'Decreasing') 'Decreasing',
+    if (correct != 'Constant') 'Constant',
+    'Nonlinear',
+  ].take(3).toList();
+
+  // Walk-through: two points of the line, A on the left and B on the
+  // right. Which way the line goes from A to B decides the name.
+  final reach = switch (slope.abs()) {
+    0 => 3,
+    1 => 2,
+    _ => 1,
+  };
+  CoordinatePlaneSpec walk(DiagramMark mark) => CoordinatePlaneSpec(
+    minX: -5,
+    maxX: 5,
+    minY: -5,
+    maxY: 5,
+    lines: [
+      CoordinatePlaneLine(
+        x1: -3,
+        y1: -3 * slope + intercept,
+        x2: 3,
+        y2: 3 * slope + intercept,
+      ),
+    ],
+    points: [
+      CoordinatePlanePoint(
+        x: -reach,
+        y: -reach * slope + intercept,
+        label: 'A',
+        mark: mark,
+        guides: false,
+      ),
+      CoordinatePlanePoint(
+        x: reach,
+        y: reach * slope + intercept,
+        label: 'B',
+        mark: mark,
+        guides: false,
+      ),
+    ],
+  );
+  final way = switch (kind) {
+    0 => 'Up',
+    1 => 'Down',
+    _ => 'Stays level',
+  };
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: 'Go left to right, from A to B. Which way does the line go?',
+      answer: way,
+      distractors: [
+        for (final w in const ['Up', 'Down', 'Stays level'])
+          if (w != way) w,
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: walk(DiagramMark.asking),
+    ),
+    WalkthroughStep(
+      prompt: switch (kind) {
+        0 => 'As x gets bigger, y goes up. Is the function:',
+        1 => 'As x gets bigger, y goes down. Is the function:',
+        _ => 'As x gets bigger, y stays the same. Is the function:',
+      },
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: walk(DiagramMark.worked),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'qualitative_graph_features',
     prompt: 'Looking at the graph, is this function:',
@@ -291,17 +366,13 @@ GeneratedQuestion qualitativeGraphFeatures(Random rand) {
       ],
     ),
     correctAnswer: correct,
-    distractors: [
-      if (correct != 'Increasing') 'Increasing',
-      if (correct != 'Decreasing') 'Decreasing',
-      if (correct != 'Constant') 'Constant',
-      'Nonlinear',
-    ].take(3).toList(),
+    distractors: distractors,
     explanation: [
       _qualSlopeExplanation(),
       'Here the slope is $slope, so the function is $correct.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

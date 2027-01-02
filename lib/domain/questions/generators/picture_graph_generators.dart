@@ -86,15 +86,16 @@ GeneratedQuestion classifyCountCategories(Random rand) {
   final values = [a, b];
   final askIdx = rand.nextInt(2);
   final correct = values[askIdx];
+  final graph = PictureGraphSpec(
+    title: ctx.title,
+    rowLabels: labels,
+    values: values,
+    icons: icons,
+  );
   return GeneratedQuestion(
     conceptId: 'classify_count_categories',
     prompt: 'How many ${plurals[askIdx]} are there?',
-    diagram: PictureGraphSpec(
-      title: ctx.title,
-      rowLabels: labels,
-      values: values,
-      icons: icons,
-    ),
+    diagram: graph,
     correctAnswer: '$correct',
     distractors: integerDistractorsWith(
       correct,
@@ -102,6 +103,14 @@ GeneratedQuestion classifyCountCategories(Random rand) {
       misconception: values[1 - askIdx], // read the wrong row
     ),
     explanation: ['Count the icons in the ${labels[askIdx]} row → $correct.'],
+    // Find the row, then count it: the same two steps as the bigger graphs.
+    steps: _oneRowSteps(
+      graph,
+      askIdx: askIdx,
+      plural: plurals[askIdx],
+      places: const ['Top row', 'Bottom row'],
+      placePrompt: 'Which row shows the ${plurals[askIdx]}?',
+    ),
   );
 }
 

@@ -270,6 +270,76 @@ GeneratedQuestion describeDistribution(Random rand) {
   final scale = maxC <= 6 ? 1 : 2;
   final maxY = _roundUpTo(maxC + 1, scale);
 
+  // Walk-through: where the tallest bar stands, then what the other bars
+  // do around it (fall away on both sides, trail off one way, or nothing).
+  final peak = switch (correctShape) {
+    'Symmetric' => binCount ~/ 2,
+    'Skewed right' => 0,
+    'Skewed left' => binCount - 1,
+    _ => -1, // every bar
+  };
+  HistogramSpec walk({required DiagramMark peakMark, bool rest = false}) =>
+      HistogramSpec(
+        title: theme.title,
+        axisLabel: theme.axisLabel,
+        counts: counts,
+        binStart: theme.binStart,
+        binWidth: theme.binWidth,
+        scale: scale,
+        maxY: maxY,
+        binMarks: [
+          for (var i = 0; i < binCount; i++)
+            if (peak == -1)
+              rest ? DiagramMark.worked : DiagramMark.asking
+            else if (i == peak || counts[i] == maxC)
+              peakMark
+            else
+              rest ? DiagramMark.asking : DiagramMark.none,
+        ],
+      );
+  const where = <String, String>{
+    'Symmetric': 'In the middle',
+    'Skewed right': 'On the left',
+    'Skewed left': 'On the right',
+    'Uniform': 'All the same height',
+  };
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: counts.where((c) => c == maxC).length == 1
+          ? 'Where is the tallest bar?'
+          : 'Where are the tallest bars?',
+      answer: where[correctShape]!,
+      distractors: [
+        for (final w in where.values)
+          if (w != where[correctShape]) w,
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: walk(peakMark: DiagramMark.asking),
+    ),
+    WalkthroughStep(
+      prompt: switch (correctShape) {
+        'Symmetric' =>
+          'The bars get shorter in much the same way on both sides. '
+              'Which shape?',
+        'Skewed right' =>
+          'The short bars make a tail on the right. '
+              'The tail names the skew. Which shape?',
+        'Skewed left' =>
+          'The short bars make a tail on the left. '
+              'The tail names the skew. Which shape?',
+        _ => 'No peak and no tail: every bar is the same. Which shape?',
+      },
+      answer: correctShape,
+      distractors: correctShape == 'Uniform'
+          ? const ['Skewed left', 'Skewed right']
+          : shapes.where((s) => s != correctShape).toList(),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: walk(peakMark: DiagramMark.worked, rest: true),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'describe_distribution',
     prompt: 'Which best describes the shape of this distribution?',
@@ -293,6 +363,7 @@ GeneratedQuestion describeDistribution(Random rand) {
       _explanationFor(correctShape),
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

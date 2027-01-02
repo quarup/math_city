@@ -68,6 +68,78 @@ GeneratedQuestion identifyLinearVsNonlinear(Random rand) {
     for (var i = 0; i < 4; i++) '(${xs[i]}, ${ys[i]})',
   ].join('; ');
 
+  // Walk-through: x goes up by 1 each time, so look at how y changes. Two
+  // of the three changes are asked for (for a nonlinear table, two that
+  // differ); the third is written in for the verdict.
+  final changes = [for (var i = 0; i < 3; i++) ys[i + 1] - ys[i]];
+  String change(int d) => d > 0 ? '+$d' : _signed(d);
+  final second = isLinear ? 2 : changes.indexWhere((d) => d != changes[0]);
+  String jump(int i) => '${_signed(ys[i])} to ${_signed(ys[i + 1])}';
+  List<String> changeWrong(int d) => [
+    for (final w in {
+      if (d != 0) change(-d),
+      change(d + 1),
+      change(d - 1),
+      change(d + 2),
+    })
+      if (w != change(d)) w,
+  ].take(3).toList();
+  final xLine = WorkLine('x: ${xs.map(_signed).join(', ')}');
+  final yLine = WorkLine('y: ${ys.map(_signed).join(', ')}');
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt: 'x goes up by 1 each time. How does y change from ${jump(0)}?',
+      answer: change(changes[0]),
+      distractors: changeWrong(changes[0]),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          xLine,
+          yLine,
+          WorkLine('${jump(0)}: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'And how does y change from ${jump(second)}?',
+      answer: change(changes[second]),
+      distractors: changeWrong(changes[second]),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          xLine,
+          yLine,
+          WorkLine(
+            '${jump(0)}: ${change(changes[0])}',
+            mark: DiagramMark.worked,
+          ),
+          WorkLine('${jump(second)}: ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          'Linear means y changes by the same amount every step. '
+          'Which is this?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          xLine,
+          yLine,
+          WorkLine(
+            'changes in y: ${changes.map(change).join(', ')}',
+            mark: DiagramMark.worked,
+          ),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'identify_linear_vs_nonlinear',
     // "These (x, y) pairs" — the prompt used to say "Table:" and then
@@ -87,6 +159,7 @@ GeneratedQuestion identifyLinearVsNonlinear(Random rand) {
             'A changing rate of change means the relationship is nonlinear.',
           ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

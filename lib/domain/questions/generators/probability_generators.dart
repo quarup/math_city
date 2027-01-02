@@ -51,7 +51,117 @@ GeneratedQuestion probabilityZeroToOne(Random rand) {
       ['certain', 'very likely', 'impossible'],
     ),
   ];
-  final pick = scenarios[rand.nextInt(scenarios.length)];
+  final index = rand.nextInt(scenarios.length);
+  final pick = scenarios[index];
+
+  // Walk-through: the probability line from 0 (never) to 1 (always). The
+  // first step finds the place on it in everyday words, the last gives
+  // the number or the name.
+  NumberLineSpec line(List<NumberLineTick> ticks) => NumberLineSpec(
+    min: 0,
+    max: 1,
+    divisions: 10,
+    labelledValues: const [0, 0.5, 1],
+    ticks: ticks,
+  );
+  WalkthroughStep words(
+    String prompt,
+    String answer,
+    List<String> wrong, [
+    List<NumberLineTick> ticks = const [],
+  ]) => WalkthroughStep(
+    prompt: prompt,
+    answer: answer,
+    distractors: wrong,
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: line(ticks),
+  );
+  WalkthroughStep last(String prompt, List<NumberLineTick> ticks) =>
+      words(prompt, pick.$2, pick.$3, ticks);
+  const ask = DiagramMark.asking;
+  const done = DiagramMark.worked;
+  const never = NumberLineTick(value: 0, mark: done, label: '0');
+  const always = NumberLineTick(value: 1, mark: done, label: '1');
+  const ends = ['Never', 'Half the time', 'Always'];
+  List<String> endsBut(String answer) => [
+    for (final e in ends)
+      if (e != answer) e,
+  ];
+  final steps = switch (index) {
+    0 => [
+      words(
+        'How often does an impossible event happen?',
+        'Never',
+        endsBut('Never'),
+      ),
+      last('Never is the low end of the line. Which number is there?', const [
+        NumberLineTick(value: 0, mark: ask, label: '?'),
+      ]),
+    ],
+    1 => [
+      words(
+        'How often does a certain event happen?',
+        'Always',
+        endsBut('Always'),
+      ),
+      last('Always is the high end of the line. Which number is there?', const [
+        NumberLineTick(value: 1, mark: ask, label: '?'),
+      ]),
+    ],
+    2 => [
+      words(
+        '0 is never and 1 is always. Where on the line is 0.5?',
+        'In the middle',
+        const ['At the low end', 'At the high end'],
+        const [never, always],
+      ),
+      last(
+        'Halfway from never to always: it happens as often as not. '
+        'That is:',
+        const [
+          never,
+          always,
+          NumberLineTick(value: 0.5, mark: ask, label: '0.5'),
+        ],
+      ),
+    ],
+    3 => [
+      words(
+        'Very unlikely means it almost never happens. Which end is never?',
+        '0',
+        const ['1', '0.5'],
+      ),
+      last('0 is never. Which of these numbers is closest to 0?', const [
+        never,
+      ]),
+    ],
+    4 => [
+      words(
+        'Very likely means it almost always happens. Which end is always?',
+        '1',
+        const ['0', '0.5'],
+      ),
+      last('1 is always. Which of these numbers is closest to 1?', const [
+        always,
+      ]),
+    ],
+    _ => [
+      words(
+        'Always is the top of the line. What is the biggest probability?',
+        '1',
+        const ['1.5', '10', '100'],
+        const [never],
+      ),
+      last(
+        '1.5 is past the end of the line. So a probability of 1.5 is:',
+        const [
+          never,
+          always,
+        ],
+      ),
+    ],
+  };
 
   return GeneratedQuestion(
     conceptId: 'probability_zero_to_one',
@@ -63,6 +173,7 @@ GeneratedQuestion probabilityZeroToOne(Random rand) {
       '0 means impossible; 1 means certain; 0.5 means equally likely.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 

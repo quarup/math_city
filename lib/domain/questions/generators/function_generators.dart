@@ -553,6 +553,53 @@ GeneratedQuestion functionDefinitionCheck(Random rand) {
     if (isFunction) 'No' else 'Yes',
   ];
 
+  // Walk-through: one pair per line, so the inputs stack up. Look for an
+  // x that shows up twice; the two pairs that share it turn green.
+  final seenX = <int>{};
+  final repeated = [
+    for (final p in pairs)
+      if (!seenX.add(p[0])) p[0],
+  ];
+  final repeatedX = repeated.isEmpty ? null : repeated.first;
+  final repeatedYs = [
+    for (final p in pairs)
+      if (p[0] == repeatedX) _signed(p[1]),
+  ];
+  List<WorkLine> pairLines(DiagramMark mark) => [
+    for (final p in pairs)
+      WorkLine(
+        _coord(p[0], p[1]),
+        mark: p[0] == repeatedX ? mark : DiagramMark.none,
+      ),
+  ];
+  final steps = <WalkthroughStep>[
+    WalkthroughStep(
+      prompt:
+          'x is the first number in each pair. '
+          'Which x is there twice?',
+      answer: repeatedX == null ? 'None' : _signed(repeatedX),
+      distractors: [
+        if (repeatedX != null) 'None',
+        for (final x in seenX)
+          if (x != repeatedX) _signed(x),
+      ].take(3).toList(),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: pairLines(DiagramMark.none)),
+    ),
+    WalkthroughStep(
+      prompt: repeatedX == null
+          ? 'Every x is there once, so each has one y. Is this a function?'
+          : 'x = ${_signed(repeatedX)} goes to ${repeatedYs.join(' and to ')}: '
+                'two outputs. Is this a function?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(lines: pairLines(DiagramMark.worked)),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'function_definition_check',
     prompt: 'Is this a function? $setText',
@@ -566,6 +613,7 @@ GeneratedQuestion functionDefinitionCheck(Random rand) {
         'The same x appears with two different y values — not a function.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: steps,
   );
 }
 
