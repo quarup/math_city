@@ -357,7 +357,7 @@ GeneratedQuestion identifyPolygons(Random rand) {
       WalkthroughStep(
         prompt:
             'It has $sides sides, and ${_sidesPrefix[sides]}. '
-            'What kind of polygon is it?',
+            'What is its name?',
         answer: answer,
         distractors: distractors,
         entry: StepEntry.choices,
@@ -426,7 +426,9 @@ GeneratedQuestion classifyQuadrilaterals(Random rand) {
   );
   // Walk-through: the two checks that tell the names apart (right angles?
   // all sides equal?), then the name. A trapezoid is told by its parallel
-  // sides instead: one pair is, the other is not.
+  // sides instead: one pair is, the other is not. A parallelogram fails both
+  // checks just as a trapezoid would, so its last step names the parallel
+  // sides too.
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   const none = DiagramMark.none;
@@ -495,8 +497,8 @@ GeneratedQuestion classifyQuadrilaterals(Random rand) {
                 '4 equal sides, but no right angles. What is the most specific '
                     'name?',
               _ =>
-                'No right angles, and the sides are not all equal. What is '
-                    'the most specific name?',
+                'Opposite sides are parallel, but not all equal. No right '
+                    'angles. Most specific name?',
             },
             _quadChecked(kind, corners: worked, sides: worked, lengths: true),
           ),
@@ -669,7 +671,8 @@ GeneratedQuestion classify2dHierarchy(Random rand) {
   final answer = isTrue ? 'True' : 'False';
   // Walk-through: what the bigger family needs, checked on the shape that
   // is drawn, then the verdict. For "is a square" the check is the one
-  // the shape fails.
+  // the shape fails. Parallel sides are checked a pair at a time: one pair
+  // is given, the other is the one that tells a trapezoid apart.
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final check = switch (parent) {
@@ -686,16 +689,33 @@ GeneratedQuestion classify2dHierarchy(Random rand) {
   ShapeSpec checked(DiagramMark mark) => switch (check) {
     0 => _quadChecked(kind, corners: mark),
     1 => _quadChecked(kind, sides: mark, lengths: true),
-    _ => _quadChecked(kind, sides: mark),
+    _ => ShapeSpec(
+      kind: kind,
+      sideMarks: [
+        for (var i = 0; i < 4; i++)
+          i.isEven
+              ? worked
+              // What was found stays green; sides that turned out not to be
+              // parallel go back to plain.
+              : mark == worked && !isTrue
+              ? DiagramMark.none
+              : mark,
+      ],
+    ),
   };
   final steps = [
     _yesNoStep(
-      'A $parent needs $need. Does every $child have them?',
+      check == 2
+          ? 'The green sides are parallel. In every $child, are the orange '
+                'sides parallel too?'
+          : 'A $parent needs $need. Does every $child have them?',
       isYes: isTrue,
       diagram: checked(asking),
     ),
     WalkthroughStep(
-      prompt: 'So, True or False: every $child is a $parent.',
+      prompt: check == 2
+          ? 'So, True or False: every $child is a $parent ($need).'
+          : 'So, True or False: every $child is a $parent.',
       answer: answer,
       distractors: [if (isTrue) 'False' else 'True'],
       entry: StepEntry.choices,

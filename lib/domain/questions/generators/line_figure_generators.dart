@@ -240,8 +240,8 @@ GeneratedQuestion classify2dByLinesAngles(Random rand) {
       ? [
           WalkthroughStep(
             prompt:
-                'A right angle fits the orange square exactly. '
-                'In how many corners does it fit?',
+                'The orange square shows a right angle. '
+                'In how many corners does it fit exactly?',
             answer: '$fitting',
             distractors: stepDistractors(const [0, 2, 4], answer: fitting),
             entry: StepEntry.keypad,
