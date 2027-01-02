@@ -247,7 +247,7 @@ List<WalkthroughStep> _rationalAddSubSteps(
         diagram: WorkBoardSpec(
           lines: [
             problem,
-            rewritten,
+            if (needsA || needsB) rewritten,
             WorkLine('= ?/$common', mark: asking),
           ],
         ),
@@ -255,7 +255,9 @@ List<WalkthroughStep> _rationalAddSubSteps(
       ),
       WalkthroughStep(
         prompt: correct == unreduced
-            ? 'So what is $aStr $opSym $bStr?'
+            ? 'Keep the bottom, $common. What is the answer?'
+            : result.reduce().denominator == 1
+            ? 'What whole number is $unreduced?'
             : 'Write $unreduced in lowest terms.',
         answer: correct,
         distractors: slips,
@@ -263,9 +265,12 @@ List<WalkthroughStep> _rationalAddSubSteps(
         diagram: WorkBoardSpec(
           lines: [
             problem,
-            rewritten,
-            WorkLine('= $unreduced', mark: worked),
-            if (correct != unreduced) const WorkLine('= ?', mark: asking),
+            if (needsA || needsB) rewritten,
+            if (correct == unreduced)
+              WorkLine('tops: $sum = ${_signed(top)}', mark: worked)
+            else
+              WorkLine('= $unreduced', mark: worked),
+            const WorkLine('= ?', mark: asking),
           ],
         ),
       ),
@@ -327,7 +332,7 @@ List<WalkthroughStep> _wholeAddSubSteps(
       if (!isAdd) flip,
       if (x < 0) ...[
         WalkthroughStep(
-          prompt: 'Both are below zero. Add their sizes: ${-x} + ${-y} = ?',
+          prompt: 'Both are below zero. Add their sizes.',
           answer: '${-total}',
           distractors: stepDistractors([(x - y).abs()], answer: -total),
           diagram: WorkBoardSpec(
@@ -365,7 +370,7 @@ List<WalkthroughStep> _wholeAddSubSteps(
       last('They are opposites.', const [])
     else ...[
       WalkthroughStep(
-        prompt: 'The signs differ, so find the gap: $big − $small = ?',
+        prompt: 'The signs differ, so find the gap between their sizes.',
         answer: '${big - small}',
         distractors: stepDistractors([big + small], answer: big - small),
         diagram: WorkBoardSpec(
@@ -472,7 +477,7 @@ List<WalkthroughStep> _rationalMulDivSteps(
   const worked = DiagramMark.worked;
   // What the first number gets multiplied by.
   final r = isMult ? b : Fraction(b.denominator, b.numerator);
-  final result = a * r;
+  final result = (a * r).reduce();
   final correct = _typeset(result);
   final aStr = _typeset(a);
   final opSym = isMult ? '×' : '÷';
@@ -490,6 +495,9 @@ List<WalkthroughStep> _rationalMulDivSteps(
   final bottom = a.denominator * r.denominator;
   final topDone = WorkLine('tops: $aTop × $rTop = $top', mark: worked);
   final size = bottom == 1 ? '$top' : '$top/$bottom';
+  final reduces = result.denominator != bottom;
+  // A positive whole-number product is the answer as it stands.
+  final plainLast = bottom == 1 && sign == '+';
   final negA = Fraction(-a.numerator, a.denominator);
   final negR = Fraction(-r.numerator, r.denominator);
 
@@ -523,15 +531,20 @@ List<WalkthroughStep> _rationalMulDivSteps(
     ),
     WalkthroughStep(
       prompt: bottom == 1
-          ? 'Leave the signs for now. Multiply: $aTop × $rTop = ?'
-          : 'Leave the signs for now. Multiply the tops: $aTop × $rTop = ?',
+          ? (plainLast
+                ? 'The answer is positive. Multiply the numbers.'
+                : 'Leave the signs for now. Multiply the numbers.')
+          : 'Leave the signs for now. Multiply the tops.',
       answer: '$top',
       distractors: stepDistractors([aTop + rTop, top + 1], answer: top),
       diagram: WorkBoardSpec(
         lines: [
           ...given,
           signDone,
-          WorkLine('tops: $aTop × $rTop = ?', mark: asking),
+          WorkLine(
+            bottom == 1 ? '$aTop × $rTop = ?' : 'tops: $aTop × $rTop = ?',
+            mark: asking,
+          ),
         ],
       ),
       practices: aTop <= 10 && rTop <= 10 ? 'mult_facts_within_100' : null,
@@ -558,26 +571,34 @@ List<WalkthroughStep> _rationalMulDivSteps(
           ],
         ),
       ),
-    WalkthroughStep(
-      prompt: result.denominator == bottom
-          ? 'Put the sign on. What is the answer?'
-          : 'Put the sign on, in lowest terms. What is the answer?',
-      answer: correct,
-      distractors: _signedFractionSlips(result, [
-        Fraction(-result.numerator, result.denominator),
-        Fraction(result.denominator, result.numerator),
-        if (isMult) a / b else a * b,
-        Fraction(result.numerator + 1, result.denominator),
-      ]),
-      answerFormat: AnswerFormat.fraction,
-      diagram: WorkBoardSpec(
-        lines: [
-          ...given,
-          signDone,
-          WorkLine('without the sign: $size', mark: worked),
-          const WorkLine('answer = ?', mark: asking),
-        ],
+    if (!plainLast)
+      WalkthroughStep(
+        prompt: !reduces
+            ? (sign == '+'
+                  ? 'The answer is positive. What is it?'
+                  : 'Put the − sign on. What is the answer?')
+            : result.denominator == 1
+            ? 'What whole number is $size? Remember the sign.'
+            : 'Write $size in lowest terms. Remember the sign.',
+        answer: correct,
+        distractors: _signedFractionSlips(result, [
+          Fraction(-result.numerator, result.denominator),
+          Fraction(result.denominator, result.numerator),
+          if (isMult) a / b else a * b,
+          Fraction(result.numerator + 1, result.denominator),
+        ]),
+        answerFormat: AnswerFormat.fraction,
+        diagram: WorkBoardSpec(
+          lines: [
+            ...given,
+            signDone,
+            if (reduces || bottom == 1)
+              WorkLine('without the sign: $size', mark: worked)
+            else
+              WorkLine('top: $top, bottom: $bottom', mark: worked),
+            const WorkLine('answer = ?', mark: asking),
+          ],
+        ),
       ),
-    ),
   ];
 }

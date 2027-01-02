@@ -161,7 +161,9 @@ List<WalkthroughStep> _borrowSteps(int a, int b) {
       ),
     ),
     WalkthroughStep(
-      prompt: 'That ten joins the $aOnes ones. How many ones now?',
+      prompt:
+          'That ten joins the $aOnes ${aOnes == 1 ? 'one' : 'ones'}. '
+          'How many ones now?',
       answer: '$newOnes',
       distractors: stepDistractors([aOnes + 1, 10], answer: newOnes),
       diagram: WorkBoardSpec(

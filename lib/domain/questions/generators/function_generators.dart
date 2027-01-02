@@ -612,11 +612,11 @@ GeneratedQuestion compareFunctionsRepresentations(Random rand) {
   // Walk-through: each function's rate of change in turn, then compare.
   final story = 'Function f: $fDesc.\nFunction g: $gDesc.';
   final fRate = WorkLine(
-    'f: y goes up $mF for each 1',
+    'f: y goes up $mF when x goes up 1',
     mark: DiagramMark.worked,
   );
   final gRate = WorkLine(
-    'g: y goes up $mG for each 1',
+    'g: y goes up $mG when x goes up 1',
     mark: DiagramMark.worked,
   );
   final steps = [
@@ -690,7 +690,7 @@ List<WalkthroughStep> _rateSteps(
         'Function $name: when x goes up by 1, how much does y go up?',
         m,
         [b, m + b],
-        '$name: y goes up ? for each 1',
+        '$name: y goes up ? when x goes up 1',
       ),
     ],
     'table' => [
@@ -698,7 +698,7 @@ List<WalkthroughStep> _rateSteps(
         'Function $name: from x = 0 to x = 1, how much does y go up?',
         m,
         [b, m + b],
-        '$name: y goes up ? for each 1',
+        '$name: y goes up ? when x goes up 1',
       ),
     ],
     _ => [
@@ -712,7 +712,7 @@ List<WalkthroughStep> _rateSteps(
         'That was 2 steps of x. How much does y go up in 1 step?',
         m,
         [2 * m, 4 * m],
-        '$name: y goes up ? for each 1',
+        '$name: y goes up ? when x goes up 1',
         more: [
           WorkLine(
             '$name: ${3 * m + b} − ${m + b} = ${2 * m}',

@@ -159,9 +159,14 @@ GeneratedQuestion scaleDrawing(Random rand) {
       prompt: prompt,
       steps: [
         WalkthroughStep(
-          prompt: 'Every cm stands for $s $short. Which finds $d cm?',
+          prompt:
+              'Every cm stands for $s $short. Which finds what $d cm stand for?',
           answer: '$d × $s',
-          distractors: ['$d + $s', '$s − $d', '$s ÷ $d'],
+          distractors: [
+            '$d + $s',
+            '${max(d, s)} − ${min(d, s)}',
+            '${max(d, s)} ÷ ${min(d, s)}',
+          ],
           entry: StepEntry.choices,
           answerFormat: AnswerFormat.string,
           diagram: WorkBoardSpec(

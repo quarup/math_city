@@ -562,7 +562,8 @@ List<WalkthroughStep> _unitRateSteps(
   final q = time.denominator;
   final piece = Fraction(rate, q).reduce();
   final distanceStr = _renderFraction(distance);
-  final pieceStr = _renderFraction(piece);
+  // Top over bottom, as the kid typed it and as it is easiest to multiply.
+  final pieceStr = piece.toCanonical();
   final timeStr = '$p/$q';
   final highlight = ['$timeStr hour'];
   final count = WorkLine('1 hour = $q × 1/$q hour', mark: DiagramMark.worked);
@@ -618,7 +619,9 @@ List<WalkthroughStep> _unitRateSteps(
         lines: [
           count,
           if (p > 1)
-            WorkLine('1/$q hour: $pieceStr km', mark: DiagramMark.worked),
+            WorkLine('1/$q hour: $pieceStr km', mark: DiagramMark.worked)
+          else if (improper != null)
+            WorkLine(improper),
           WorkLine('$q × $pieceStr = ?', mark: DiagramMark.asking),
         ],
       ),

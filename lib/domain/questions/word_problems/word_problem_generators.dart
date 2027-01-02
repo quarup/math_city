@@ -112,9 +112,10 @@ List<WalkthroughStep> _addSubWordSteps({
       prompt: prompt,
       answer: '$result',
       distractors: stepDistractors([
-        if (adds) from - by else from + by,
+        if (!adds) from + by else if (from > by) from - by,
         result + 10,
         result - 1,
+        result + 1,
       ], answer: result),
       diagram: WorkBoardSpec(
         story: story,
