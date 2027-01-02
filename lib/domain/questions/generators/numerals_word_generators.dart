@@ -695,13 +695,10 @@ GeneratedQuestion rationalsFourOpWord(Random rand) {
         question: 'What is the temperature?',
       ),
       correctAnswer: _signed(correct),
-      distractors: _typesetAll(
-        integerDistractorsWith(
-          correct,
-          rand,
-          // Misconception: subtracted instead of added.
-          misconception: startTemp - actualDelta,
-        ),
+      distractors: signMistakeDistractors(
+        correct,
+        rand,
+        wrongWay: startTemp - actualDelta,
       ),
       explanation: [_tempLine(startTemp, actualDelta, correct)],
     );
@@ -725,12 +722,10 @@ GeneratedQuestion rationalsFourOpWord(Random rand) {
         question: 'Where is the submarine?',
       ),
       correctAnswer: _signed(correct),
-      distractors: _typesetAll(
-        integerDistractorsWith(
-          correct,
-          rand,
-          misconception: startElev + descent, // added instead of subtracted
-        ),
+      distractors: signMistakeDistractors(
+        correct,
+        rand,
+        wrongWay: startElev + descent,
       ),
       explanation: ['${_signed(startElev)} − $descent = ${_signed(correct)}.'],
     );

@@ -17,26 +17,6 @@ const _minus = '−'; // U+2212 minus sign (matches add_sub_generators)
 String _signedNoParens(int n) => n >= 0 ? '$n' : '$_minus${-n}';
 String _signed(int n) => n >= 0 ? '$n' : '($_minus${-n})';
 
-/// Returns three string distractors for a signed integer answer.
-/// Strategy: sign-flipped misconception + nearby integers, distinct,
-/// never equal to the correct answer.
-List<String> _signedDistractors(int correct, Random rand) {
-  final candidates = <int>{
-    -correct,
-    correct + 1,
-    correct - 1,
-    correct + 2,
-    correct - 2,
-    correct + 5,
-    correct - 5,
-  }..remove(correct);
-  for (var i = 3; candidates.length < 3; i++) {
-    candidates.add(correct + i * 3);
-  }
-  final list = candidates.toList()..shuffle(rand);
-  return list.take(3).map(_signedNoParens).toList();
-}
-
 // ─────────────────────────────────────────────────────────────────────────
 // Generators
 // ─────────────────────────────────────────────────────────────────────────
@@ -67,7 +47,15 @@ GeneratedQuestion _binaryOpQuestion({
     conceptId: conceptId,
     prompt: '${_signedNoParens(a)} $op ${_signed(b)} = ?',
     correctAnswer: _signedNoParens(correct),
-    distractors: _signedDistractors(correct, rand),
+    distractors: signMistakeDistractors(
+      correct,
+      rand,
+      wrongWay: switch (op) {
+        '+' => a - b,
+        _minus => a + b,
+        _ => null,
+      },
+    ),
     explanation: [rule, line],
     steps: steps,
   );

@@ -63,6 +63,35 @@ List<String> integerDistractorsWith(
   return result;
 }
 
+/// Three wrong choices for a question whose answer may be below zero,
+/// written with the "−" sign. The sign mistakes are always among them: the
+/// answer with its sign flipped, and [wrongWay], the sum worked with the
+/// second number's sign ignored or flipped. Near misses fill the rest.
+///
+/// One choice is then always negative, which is also what puts the − key on
+/// the number pad: without it the pad would give the sign away.
+List<String> signMistakeDistractors(
+  int correct,
+  Random rand, {
+  int? wrongWay,
+}) {
+  final out = <int>{
+    -correct,
+    ?wrongWay,
+    // 0 has no sign to flip, so the other mistake comes with both signs.
+    if (correct == 0 && wrongWay != null) -wrongWay,
+  }..remove(correct);
+  final near = [
+    for (final d in const [1, 2, 5]) ...[correct + d, correct - d],
+  ]..shuffle(rand);
+  for (final n in near) {
+    if (out.length < 3) out.add(n);
+  }
+  return [
+    for (final n in out.toList()..shuffle(rand)) '$n'.replaceFirst('-', '−'),
+  ];
+}
+
 /// Picks three string distractors from a candidate pool that differ from
 /// [correct]. Useful for time-of-day or fraction-string answers.
 List<String> stringDistractorsFromPool(
