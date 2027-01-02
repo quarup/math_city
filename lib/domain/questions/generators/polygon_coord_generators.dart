@@ -1290,9 +1290,10 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
         ]),
       ),
       WalkthroughStep(
-        prompt: isCongruent
-            ? 'It only $moved. Congruent?'
-            : 'It grew. Congruent?',
+        prompt:
+            'Congruent means same shape and same size. '
+            '${isCongruent ? 'It only $moved.' : 'It grew.'} '
+            'Are they congruent?',
         answer: correct,
         distractors: distractors,
         entry: StepEntry.choices,
@@ -1511,7 +1512,7 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
 
   WalkthroughStep verdict(String seen, List<CoordinatePlaneSegment> found) =>
       WalkthroughStep(
-        prompt: '$seen Similar?',
+        prompt: '$seen Are they similar?',
         answer: correct,
         distractors: distractors,
         entry: StepEntry.choices,
@@ -1540,7 +1541,7 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
           upOf(image, DiagramMark.asking, '$imageUp'),
         ]),
       ),
-      verdict('Only turned.', [
+      verdict('Similar means same shape, any size. It only turned.', [
         acrossOf(image, DiagramMark.worked, '$imageAcross'),
         upOf(image, DiagramMark.worked, '$imageUp'),
       ]),
@@ -1572,9 +1573,9 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
         ]),
       ),
       verdict(
-        timesAcross != timesUp
-            ? 'Across ×$timesAcross but up ×$timesUp.'
-            : 'Across ×$timesAcross and up ×$timesUp.',
+        'Similar: every length times the same number. '
+        'Across ×$timesAcross ${timesAcross != timesUp ? 'but' : 'and'} '
+        'up ×$timesUp.',
         [acrossFound, upOf(image, DiagramMark.worked, '×$timesUp')],
       ),
     ];

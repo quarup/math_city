@@ -133,7 +133,7 @@ List<WalkthroughStep>? columnSubtractionSteps(List<int> operands) {
     if (borrows) {
       // The regrouping is the step; the column is lit on the picture.
     } else if (p >= _digitCount(b)) {
-      buf.write('Now the $name. There is nothing to subtract.');
+      buf.write('Now the $name: $had take away nothing. What is left?');
     } else {
       buf.write(p == 0 ? 'Subtract the $name.' : 'Now subtract the $name.');
     }

@@ -448,7 +448,9 @@ GeneratedQuestion exponentsWholeNumber(Random rand) {
     // shows them written out.
     if (exp <= 5)
       WalkthroughStep(
-        prompt: 'What does $base${sup(exp)} mean?',
+        prompt:
+            'The small $exp says how many ${base}s to multiply. '
+            'What does $base${sup(exp)} mean?',
         answer: _times(base, exp),
         distractors: _meaningSlips(base, exp),
         answerFormat: AnswerFormat.string,
@@ -471,6 +473,9 @@ GeneratedQuestion exponentsWholeNumber(Random rand) {
             ? 'One more $base. What do you get now?'
             : exp == 2
             ? 'Multiply the two ${base}s. What do you get?'
+            : exp > 5
+            ? 'The small $exp says how many ${base}s to multiply. '
+                  'What do the first two make?'
             : 'Multiply the first two ${base}s. What do you get?',
         answer: '$next',
         distractors: stepDistractors([

@@ -571,7 +571,9 @@ List<WalkthroughStep> _rationalMulDivSteps(
       ),
     ),
     WalkthroughStep(
-      prompt: 'With $signs signs, is the answer positive or negative?',
+      prompt:
+          'Same signs: positive answer. Different signs: negative. '
+          'Which is this?',
       answer: '$verdict answer',
       distractors: [
         if (sign == '+') 'negative answer' else 'positive answer',

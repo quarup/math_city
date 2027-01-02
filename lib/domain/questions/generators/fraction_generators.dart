@@ -2273,7 +2273,9 @@ GeneratedQuestion subMixedLikeDenom(Random rand) {
   final steps = [
     if (borrowed)
       WalkthroughStep(
-        prompt: 'Trade 1 whole for $denominator parts. How many parts now?',
+        prompt:
+            '$n1 is too small to take $n2 away. '
+            'Trade 1 whole for $denominator parts. How many parts now?',
         answer: '$topNow',
         distractors: stepDistractors([
           denominator,

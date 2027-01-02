@@ -323,7 +323,7 @@ GeneratedQuestion nestedGrouping(Random rand) {
         diagram: WorkBoardSpec(lines: [problem]),
       ),
     WalkthroughStep(
-      prompt: 'Work out the inside of the parentheses.',
+      prompt: 'Parentheses come first. What is this part?',
       answer: _signed(value),
       distractors: _eqStepWrong(value, [
         if (value < 0) -value,

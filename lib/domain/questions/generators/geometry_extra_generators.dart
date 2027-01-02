@@ -580,7 +580,9 @@ List<WalkthroughStep> _decomposeAreaSteps(
       practices: 'area_rectangle_formula',
     ),
     WalkthroughStep(
-      prompt: 'Now the triangle. First, its base times its height?',
+      prompt:
+          'The triangle fits in a box: base times height. '
+          'What is the area of the box?',
       answer: '$box',
       distractors: stepDistractors([base + triH, box + base], answer: box),
       diagram: WorkBoardSpec(
@@ -588,13 +590,13 @@ List<WalkthroughStep> _decomposeAreaSteps(
         storyHighlights: [triPiece],
         lines: [
           rectDone,
-          WorkLine('$base × $triH = ?', mark: asking),
+          WorkLine('box: $base × $triH = ?', mark: asking),
         ],
       ),
       practices: 'mult_facts_within_100',
     ),
     WalkthroughStep(
-      prompt: 'A triangle is half of that box. What is its area?',
+      prompt: 'The triangle is half of that box. What is its area?',
       answer: '$tri',
       distractors: stepDistractors([box, box * 2, box - 2], answer: tri),
       diagram: WorkBoardSpec(
@@ -602,7 +604,7 @@ List<WalkthroughStep> _decomposeAreaSteps(
         storyHighlights: [triPiece],
         lines: [
           rectDone,
-          WorkLine('$base × $triH = $box', mark: worked),
+          WorkLine('box: $base × $triH = $box', mark: worked),
           WorkLine('triangle: $box ÷ 2 = ?', mark: asking),
         ],
       ),
