@@ -861,10 +861,12 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
             Expanded(child: promptPane),
             const SizedBox(height: 16),
             if (_showsChoices &&
-                (_step != null || question.diagram != null) &&
+                (_step != null ||
+                    question.diagram != null ||
+                    question.prompt.length > 120) &&
                 _choicesFitGrid(box.maxWidth))
-              // Beside a diagram, short answers go two by two and leave it
-              // the height.
+              // Beside a diagram or a long story, short answers go two by two
+              // and leave it the height.
               _choiceGrid(question)
             else if (_showsChoices)
               for (var i = 0; i < _choices.length; i++)
@@ -880,6 +882,15 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
               if (shortScreen)
                 SizedBox(
                   height: 208,
+                  child: _numberPad(question, fill: true),
+                )
+              else if (_step == null &&
+                  question.prompt.length > 120 &&
+                  box.maxHeight < 600)
+                // A long story on a short phone: smaller keys (the pad's own
+                // answer field is part of this height).
+                SizedBox(
+                  height: 250,
                   child: _numberPad(question, fill: true),
                 )
               else
@@ -1167,11 +1178,12 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
             // A long prompt scrolls rather than squeezing the paper out
             // (with the banner above it there is 50 dp less to share).
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.45),
-              child: SingleChildScrollView(
-                clipBehavior: Clip.none,
-                child: card,
+              constraints: BoxConstraints(
+                maxHeight:
+                    box.maxHeight *
+                    (question.prompt.length > 150 ? 0.62 : 0.45),
               ),
+              child: card,
             ),
             const SizedBox(height: 12),
           ],
@@ -1417,17 +1429,12 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
   /// mid-glyph while empty space sat above it. The card scrolls only when
   /// the prompt genuinely exceeds what's left.
   ///
-  /// Without one: the card scrolls if a long word problem exceeds the
-  /// space above the keypad (an unflexed card overflowed there by design
-  /// of the diagram path). The scroll views don't clip, so the speaker on
-  /// the card's corner can sit outside its edge.
+  /// Without one, the card has the whole pane. Either way it steps its type
+  /// down until the prompt fits, and scrolls when none does ([_PromptCard]).
   Widget _promptPane(String prompt, DiagramSpec? diagram, bool showDottedHint) {
     if (diagram == null) {
       return Center(
-        child: SingleChildScrollView(
-          clipBehavior: Clip.none,
-          child: _PromptCard(prompt: prompt, step: _step != null),
-        ),
+        child: _PromptCard(prompt: prompt, step: _step != null),
       );
     }
     final step = _step;
@@ -1475,14 +1482,11 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
         ),
         LayoutId(
           id: _QuestionSlot.card,
-          child: SingleChildScrollView(
-            clipBehavior: Clip.none,
-            child: _PromptCard(
-              prompt: prompt,
-              compact: true,
-              overKeypad: !_showsChoices,
-              step: step != null,
-            ),
+          child: _PromptCard(
+            prompt: prompt,
+            compact: true,
+            overKeypad: !_showsChoices,
+            step: step != null,
           ),
         ),
       ],
@@ -1772,15 +1776,79 @@ class _PromptCard extends StatelessWidget {
   final bool overKeypad;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // Long word problems step down a text size so four-line prompts fit
-    // above the keypad instead of scrolling out of view mid-word.
-    final tight =
-        compact && overKeypad && (prompt.length > 24 || prompt.contains('\n'));
-    final style = step || tight || prompt.length > (compact ? 76 : 120)
-        ? theme.textTheme.titleLarge
-        : theme.textTheme.headlineMedium;
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final text = Theme.of(context).textTheme;
+      // Long word problems step down a text size so four-line prompts fit
+      // above the keypad instead of scrolling out of view mid-word.
+      final tight =
+          compact &&
+          overKeypad &&
+          (prompt.length > 24 || prompt.contains('\n'));
+      final small = step || tight || prompt.length > (compact ? 76 : 120);
+      // Then down again for the bundled stories, some of them six hundred
+      // characters long, until one fits the height there is.
+      final looks = [
+        (
+          style: small ? text.titleLarge! : text.headlineMedium!,
+          slim: step || tight,
+        ),
+        for (final size in const [22.0, 19.0, 17.0])
+          (style: text.titleLarge!.copyWith(fontSize: size), slim: true),
+      ];
+      for (final look in looks) {
+        if (_heightOf(context, look.style, look.slim, box) <= box.maxHeight) {
+          // The scroll view is only a safety net here (a blank or a root is
+          // a little taller than the text measured), and doesn't clip, so
+          // the speaker can sit outside the card's corner.
+          return SingleChildScrollView(
+            clipBehavior: Clip.none,
+            child: _card(context, look.style, slim: look.slim),
+          );
+        }
+      }
+      return Scrollbar(
+        thumbVisibility: true,
+        child: SingleChildScrollView(
+          primary: true,
+          // Clipped, so the story never runs over the answers; the room
+          // around the card is for its speaker.
+          padding: const EdgeInsets.only(top: 18, left: 12, right: 8),
+          child: _card(context, looks.last.style, slim: true),
+        ),
+      );
+    },
+  );
+
+  static EdgeInsets _padding({required bool slim, required bool step}) =>
+      EdgeInsets.symmetric(
+        vertical: slim ? 12 : 24,
+        horizontal: step ? 16 : 20,
+      );
+
+  double _heightOf(
+    BuildContext context,
+    TextStyle style,
+    bool slim,
+    BoxConstraints box,
+  ) {
+    final padding = _padding(slim: slim, step: step);
+    const cardMargin = 8.0;
+    final painter = TextPainter(
+      text: TextSpan(
+        text: prompt,
+        style: style.copyWith(fontWeight: FontWeight.bold),
+      ),
+      textAlign: TextAlign.center,
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: box.maxWidth - padding.horizontal - cardMargin);
+    final height = painter.height + padding.vertical + cardMargin;
+    painter.dispose();
+    return height;
+  }
+
+  Widget _card(BuildContext context, TextStyle style, {required bool slim}) {
     final radius = BorderRadius.circular(12);
     // The speaker sits on the card's top-left corner, half outside it, so
     // the text stays centred and the button is still a full 40 dp target.
@@ -1798,25 +1866,22 @@ class _PromptCard extends StatelessWidget {
             elevation: 4,
             shape: RoundedRectangleBorder(borderRadius: radius),
             child: Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: step || tight ? 12 : 24,
-                horizontal: step ? 16 : 20,
-              ),
+              padding: _padding(slim: slim, step: step),
               child: SpokenWords(
                 prompt,
                 itemId: 'prompt',
-                style: style?.copyWith(fontWeight: FontWeight.bold),
+                style: style.copyWith(fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
               ),
             ),
           ),
         ),
         Positioned(
-          // A step's card is slimmer, so its speaker sits further out:
-          // at the question's offsets it covered the first letter of a
-          // prompt whose first line filled the card.
-          top: step || tight ? -18 : -12,
-          left: step || tight ? -16 : -10,
+          // On a slim card the speaker sits further out: at the usual
+          // offsets it covered the first letter of a prompt whose first
+          // line filled the card.
+          top: slim ? -18 : -12,
+          left: slim ? -16 : -10,
           child: SpeakerChip(
             items: [SpeechItem('prompt', prompt)],
             tooltip: 'Hear the question',

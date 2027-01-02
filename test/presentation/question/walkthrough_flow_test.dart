@@ -49,6 +49,8 @@ const _again = 'Not quite. Have another look.';
 ///   --plain-name 'walk-through pictures'
 /// ```
 ///
+/// `WALK_SHOTS_SIZE='small phone'` picks another of [_sizes].
+///
 /// Writes `<id>__question.png`, `__stepN.png`, `__ghost.png` and
 /// `__redo.png` at iPhone size (`WALK_SHOTS_SEED` picks the question,
 /// `WALK_SHOTS_KEYPAD=1` a typing block, `WALK_SHOTS_DATASET=1` the bundled
@@ -309,27 +311,26 @@ void main() {
     final wanted = env['WALK_SHOTS_CONCEPTS']?.split(',') ?? concepts;
     final seed = int.parse(env['WALK_SHOTS_SEED'] ?? '3');
     final keypad = env['WALK_SHOTS_KEYPAD'] == '1';
+    final size = _sizes[env['WALK_SHOTS_SIZE'] ?? 'iPhone']!;
     final fromDataset = env['WALK_SHOTS_DATASET'] == '1';
     for (final id in wanted) {
       final q = fromDataset
           ? QuestionSource.fromDataset(bundled[id]![seed % bundled[id]!.length])
           : registry.generate(id, random: Random(seed));
-      if (q.steps == null) {
-        fail('$id has no steps for seed $seed');
-      }
       Future<void> shot(String name) => _shot(tester, '${id}__$name');
       // The question as it is first met, then the walk-through.
       await pump(
         tester,
-        _sizes['iPhone']!,
+        size,
         q,
         keypad: keypad,
         track: DebugTrack.newInMode,
       );
       await shot('question');
+      if (q.steps == null) continue;
       await pump(
         tester,
-        _sizes['iPhone']!,
+        size,
         q,
         keypad: keypad,
         track: DebugTrack.intro,
