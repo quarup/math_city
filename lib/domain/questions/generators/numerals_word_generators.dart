@@ -311,7 +311,15 @@ GeneratedQuestion fractionWordProblems(Random rand) {
     WalkthroughStep(
       prompt: 'What do you do with $a/$d and $b/$d?',
       answer: '$a/$d $op $b/$d',
-      distractors: ['$a/$d ${isAdd ? '−' : '+'} $b/$d', '$a/$d × $b/$d'],
+      distractors: [
+        '$a/$d ${isAdd ? '−' : '+'} $b/$d',
+        // 3/6 − 2/6 and 3/6 × 2/6 are both 1/6: where the product equals
+        // the answer, offer the take-away turned around instead.
+        if (!isAdd && d * (a - b) == a * b)
+          '$b/$d − $a/$d'
+        else
+          '$a/$d × $b/$d',
+      ],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
       diagram: WorkBoardSpec(
@@ -501,7 +509,15 @@ GeneratedQuestion multistepRatioWord(Random rand) {
       WalkthroughStep(
         prompt: 'Which one finds the price of 1 apple?',
         answer: '$smallCost ÷ $small',
-        distractors: ['$smallCost × $small', '$smallCost − $small'],
+        distractors: [
+          '$smallCost × $small',
+          // 4 − 2 is 2, the same as 4 ÷ 2: a wrong choice must not land
+          // on the right number.
+          if (smallCost - small == pricePerSmall)
+            '$smallCost + $small'
+          else
+            '$smallCost − $small',
+        ],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: WorkBoardSpec(story: story, storyHighlights: [known]),
@@ -524,9 +540,9 @@ GeneratedQuestion multistepRatioWord(Random rand) {
         ),
       ),
       WalkthroughStep(
-        prompt:
-            '1 apple costs $pricePerSmall $coinWord. '
-            'How many coins do $big apples cost?',
+        // Short: the price of one is on the board, and a third line of
+        // prompt is one too many above the keypad.
+        prompt: 'How many coins do $big apples cost?',
         answer: '$correct',
         distractors: stepDistractors([
           smallCost + scale,
@@ -658,7 +674,11 @@ List<WalkthroughStep> _signedChangeSteps({
     answer: sum,
     distractors: [
       '${_signed(start)} ${up ? '−' : '+'} $size',
-      '${_signed(start)} × $size',
+      // 2 + 2 = 2 × 2 and −2 − 2 = −2 × 2: there, divide instead.
+      if (start * size == end)
+        '${_signed(start)} ÷ $size'
+      else
+        '${_signed(start)} × $size',
     ],
     entry: StepEntry.choices,
     answerFormat: AnswerFormat.string,
