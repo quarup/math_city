@@ -858,7 +858,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
           children: [
             Expanded(child: promptPane),
             const SizedBox(height: 16),
-            if (_showsChoices && _stepChoicesFitGrid)
+            if (_showsChoices && _stepChoicesFitGrid(box.maxWidth))
               // Short step answers go two by two, leaving the height to
               // the diagram the step is about.
               _choiceGrid(question)
@@ -887,10 +887,26 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
     ),
   );
 
-  /// A step whose choices are all short (numbers, coordinates) shows them
-  /// in the 2 × 2 grid.
-  bool get _stepChoicesFitGrid =>
-      _step != null && _choices.every((c) => c.length <= 9);
+  /// A step whose choices all fit half the [width] on one line (numbers,
+  /// coordinates, short words) shows them in the 2 × 2 grid. Measured, not
+  /// counted in letters: "trapezoid" needs far more room than "(−3, −12)".
+  bool _stepChoicesFitGrid(double width) {
+    if (_step == null) return false;
+    // Half the row, less the button's padding and the speaker beside it.
+    final room = (width - 12) / 2 - 42 - (_choicesHaveWords ? 48 : 0);
+    final style = Theme.of(context).textTheme.headlineSmall;
+    return _choices.every((choice) {
+      final text = TextPainter(
+        text: TextSpan(text: choice, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final fits = text.width <= room;
+      text.dispose();
+      return fits;
+    });
+  }
 
   /// On a side: what to read on the left, what to tap on the right. The
   /// answers share the right pane's height — the choices up to their cap
@@ -1533,7 +1549,11 @@ List<String> stepKeypadCharsFor(WalkthroughStep step, GeneratedQuestion q) {
       AnswerFormat.decimal => const ['.'],
       _ => const <String>[],
     },
-    if (extraKeypadCharsFor(q).contains('−')) '−',
+    // Not for a question answered in words: that is a hyphen
+    // ("twenty-three").
+    if (q.answerFormat != AnswerFormat.string &&
+        extraKeypadCharsFor(q).contains('−'))
+      '−',
   };
   for (final choice in [step.answer, ...step.distractors]) {
     for (final raw in choice.split('')) {
