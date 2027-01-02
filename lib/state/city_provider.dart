@@ -460,17 +460,25 @@ class CityActions {
     var states = await db.storyBeatStatesForPlayer(playerId);
 
     final placedIds = placements.map((p) => p.buildingTypeId).toSet();
+    // An opened upgrade removes its source, but a power station is still the
+    // power plant the town asked for: without this, upgrading a building
+    // makes its first letter arrive all over again.
+    final placedOrOutgrownIds = placedWithLadderAncestors(placedIds);
     final firedIds = <String>{
       for (final e in states.entries)
         if (e.value.fireCount > 0) e.key,
     };
 
     // Age of each type's oldest placement, in rounds (answered questions).
+    // A grown building counts for the rungs below it too, so the milestones
+    // that wait on the mayor's office survive it becoming a town hall.
     final ageByType = <String, int>{};
     for (final p in placements) {
       final age = player.roundsPlayed - p.placedAtRound;
-      final prev = ageByType[p.buildingTypeId];
-      if (prev == null || age > prev) ageByType[p.buildingTypeId] = age;
+      for (final id in placedWithLadderAncestors([p.buildingTypeId])) {
+        final prev = ageByType[id];
+        if (prev == null || age > prev) ageByType[id] = age;
+      }
     }
 
     // The §4.3 imbalance flags the Times warnings narrate.
@@ -520,7 +528,12 @@ class CityActions {
       final st = states[beat.id];
       final lastBricks = st?.lifetimeCoinsAtLastFire;
       return TriggerContext(
-        placedBuildingTypeIds: placedIds,
+        // Praise for one building ("the new grocery is a hit") is only true
+        // while that very building stands; everything else — demands,
+        // warnings, milestones — counts the rungs it has outgrown.
+        placedBuildingTypeIds: beat.kind == BeatKind.praise && !beat.oneShot
+            ? placedIds
+            : placedOrOutgrownIds,
         underConstructionTypeIds: underConstruction,
         population: city.population,
         maxBuildingAgeByTypeId: ageByType,

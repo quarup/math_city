@@ -251,6 +251,61 @@ void main() {
       },
     );
 
+    test(
+      'growing a building does not re-send the letter that asked for it',
+      () async {
+        final (db, pid, container) = await _setup();
+        addTearDown(container.dispose);
+        final city = await db.cityForPlayer(pid);
+        final actions = container.read(cityActionsProvider);
+        await _place(db, city.id, pid, 'single_home', 0);
+        await _drainUntil(db, pid, actions, 'demand_power');
+
+        await _place(db, city.id, pid, 'power_plant', 2);
+        await actions.fireBeats();
+        await actions.retireCompletedBeat('demand_power');
+
+        // Grow the plant into a station; opening the site removes the plant.
+        final plant = (await db.placementsForCity(
+          city.id,
+        )).firstWhere((p) => p.buildingTypeId == 'power_plant');
+        final siteId = await db.startBuildingSite(
+          cityId: city.id,
+          playerId: pid,
+          buildingTypeId: 'power_station',
+          gridX: 2,
+          gridY: 0,
+          upgradesFromPlacementId: plant.id,
+        );
+        await db.openSite(siteId, playerId: pid);
+        await db.addLifetimeCoins(pid, 5000);
+        for (var i = 0; i < 200; i++) {
+          await actions.fireBeats();
+          await db.incrementRoundsPlayed(pid);
+        }
+
+        final states = await db.storyBeatStatesForPlayer(pid);
+        expect(states['demand_power']!.fireCount, 1);
+        expect(states['demand_power']!.state, 'acked');
+      },
+    );
+
+    test('letters keep coming once the only home has grown', () async {
+      final (db, pid, container) = await _setup();
+      addTearDown(container.dispose);
+      final city = await db.cityForPlayer(pid);
+      await _place(db, city.id, pid, 'duplex', 0);
+      await _drainUntil(
+        db,
+        pid,
+        container.read(cityActionsProvider),
+        'demand_power',
+      );
+      final fired = await db.firedBeatIds(pid);
+      expect(fired, isNot(contains('demand_first_home')));
+      expect(fired, isNot(contains('praise_first_home')));
+    });
+
     test("a fresh city's first letter is the first-home ask", () async {
       final (db, pid, container) = await _setup();
       addTearDown(container.dispose);

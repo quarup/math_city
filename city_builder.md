@@ -1472,6 +1472,12 @@ album of threads is the PRD's "city journal" (later).
   of building types with an open site; `buildingsAbsent` treats those as
   present. The same rule skips upgrade sources that already have a growth
   site (§10.6).
+- **A grown building still counts as the one it grew from.** Opening an
+  upgrade removes its source, so demands, warnings and milestones read the
+  placed types plus their ladder ancestors (`placedWithLadderAncestors`), as
+  unlock rules do. Otherwise growing the power plant into a power station
+  re-sent the "we need a power plant" letter (reported by a player,
+  2027-01-02). Praise for one building still needs that exact building.
 - **Letters never expire.** `kBubbleRotationRounds` / `kReadHideRounds`
   retire with the sticker row. A fired demand stays on its badged card until
   the building opens.
