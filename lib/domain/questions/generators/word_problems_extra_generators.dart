@@ -81,7 +81,7 @@ GeneratedQuestion lengthWordProblems(Random rand) {
   final change = isAdd ? 'attaches $b $unit more' : 'cuts off $b $unit';
   final steps = [
     _chooseOperationStep(
-      prompt: 'Does the ${item.$1} get longer or shorter? Pick one.',
+      prompt: 'Which one tells how long the ${item.$1} is now?',
       story: prompt,
       highlight: change,
       a: a,
@@ -178,8 +178,7 @@ GeneratedQuestion liquidVolumeMass(Random rand) {
         prompt: parts.length == 1
             ? 'Take the $part ${s.$3} away. How much is left?'
             : i == 0
-            ? 'Take away $removed in parts. First take away $part. '
-                  'How much is left?'
+            ? 'Take $removed away in parts. First the $part: what is left?'
             : 'Now take away $part more. How much is left?',
         answer: '$after',
         distractors: stepDistractors([
@@ -188,8 +187,10 @@ GeneratedQuestion liquidVolumeMass(Random rand) {
           if (after >= 10) after - 10,
         ], answer: after),
         diagram: WorkBoardSpec(
-          story: story,
-          storyHighlights: ['$removed ${s.$3}'],
+          // With two lines worked the board holds every number, and the
+          // story would only squeeze the working small.
+          story: done.length < 2 ? story : null,
+          storyHighlights: [if (done.length < 2) '$removed ${s.$3}'],
           lines: [
             ...done,
             WorkLine('$left − $part = ?', mark: DiagramMark.asking),
@@ -319,7 +320,7 @@ GeneratedQuestion multDivWord2step(Random rand) {
     ];
     final steps = [
       _chooseSumStep(
-        prompt: 'Which one tells how many $items the orange part makes?',
+        prompt: 'Which one counts the $items in the orange part?',
         story: prompt,
         highlight: setup,
         answer: '$a × $b',
@@ -470,8 +471,7 @@ GeneratedQuestion areaPerimeterWord(Random rand) {
     if (askArea) ...[
       _chooseSumStep(
         prompt:
-            'Fill it with 1 m squares: $width rows of $length. '
-            'What counts them all?',
+            '1 m squares fill it: $width rows of $length. What counts them?',
         story: story,
         highlight: '$length m long and $width m wide',
         answer: '$length × $width',
@@ -487,9 +487,7 @@ GeneratedQuestion areaPerimeterWord(Random rand) {
       ),
     ] else ...[
       _storySumStep(
-        prompt:
-            'Walk along one $length m side, then one $width m side. '
-            'How many meters is that?',
+        prompt: 'One $length m side, then one $width m side. How far is that?',
         story: story,
         sum: '$length + $width',
         result: half,
@@ -497,7 +495,7 @@ GeneratedQuestion areaPerimeterWord(Random rand) {
         practices: half <= 20 ? 'add_within_20' : null,
       ),
       _storySumStep(
-        prompt: 'The other two sides are the same again. How far all around?',
+        prompt: 'The other two sides match these. How far all around?',
         story: story,
         sum: '$half + $half',
         result: correct,

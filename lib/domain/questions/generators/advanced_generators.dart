@@ -163,9 +163,7 @@ GeneratedQuestion pythagoreanApply2d(Random rand) {
     ),
     _pythagoreanStep(
       story: prompt,
-      prompt:
-          'What number times itself makes $combined? '
-          'That is the $unknown.',
+      prompt: 'What number times itself makes $combined?',
       asking: '$unknown = ?',
       answer: correctInt,
       slips: [
@@ -226,9 +224,7 @@ GeneratedQuestion volumeRectPrismFormula(Random rand) {
   final layerDone = WorkLine('$l × $w = $layer', mark: DiagramMark.worked);
   final steps = [
     WalkthroughStep(
-      prompt:
-          'The bottom layer is $l cubes long and $w wide. '
-          'How many cubes is that?',
+      prompt: 'The bottom layer has $w rows of $l cubes. How many cubes?',
       answer: '$layer',
       distractors: stepDistractors([
         l + w,
@@ -351,8 +347,8 @@ GeneratedQuestion scientificNotationOps(Random rand) {
     ),
     WalkthroughStep(
       prompt:
-          '$p tens multiplied, then $q more. '
-          'How many tens is that in all?',
+          '10${sup(p)} is $p tens multiplied. 10${sup(q)} is $q more. '
+          'How many tens in all?',
       answer: '$productExp',
       distractors: stepDistractors([
         p * q,
