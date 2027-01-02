@@ -793,6 +793,20 @@ So steps fit well for roughly 215 concepts (the first three families), are unpro
 - **Slope handles negatives** by asking direction first: "From A to B you go down 4. What is the rise?"
 - **The question bar is one slim row (user, 2027-01-01).** The first simulator pass showed the 64 dp bar with the concept title, plus a banner strip under it, squeezing the diagram. Nobody reads the title. It is gone; the bar is 44 dp everywhere and holds the walk-through banner and its dots (or "2 of 5"). On scratch-pad questions the diagram may now take 70% of the paper instead of 45%; the pen writes over it anyway.
 - **In debug builds** the concept browser has an *On a miss* switch (Red / Walk / Miss / Retry) to play each rule without building a history. *Walk* opens straight into the walk-through; any setting but *Red* lists only the concepts that have one.
+- **The keypad follows the step, not the question.** A step that asks for a whole number on a fraction question has no `/` key, and the minus key only shows where a minus sign can be meant (not for the hyphen in a written-out number).
+- **Pictures use the room there is.** Stories on the work board take the largest of four text sizes that fits, and small arrays grow their cells. Step choices sit two by two only when their measured text fits, otherwise one per row.
+- **The screen test plays a different seed at each screen size.** With one seed per concept it missed overflows that only some numbers cause; varying the seed found one at once.
+
+**Facts and names: designs considered (stage 3, 2027-01-02).** Nothing in these two families breaks down into several operations, so they needed their own design.
+
+| | Design | Verdict |
+|---|---|---|
+| Facts | Show the answer and ask the same fact again a few questions later | Not enough alone: it repeats the fact without giving a way to get it |
+| Facts | A strategy on a picture: make ten, a double, a known product plus one more row, a hop on the number line | **Chosen.** It is what a teacher does, it works on the kid's own numbers, and it needs no new screen |
+| Names | A rule card ("a prime has exactly two factors") with a second example | Rejected: it is the red screen again, text to tap past, and a second example breaks "the same problem" |
+| Names | The defining feature first, seen on this very instance ("Are all four sides the same length?"), then the name | **Chosen.** The kid uses the definition instead of reading it |
+
+Built as: one or two steps (never more than three) on the same engine, plus a **second try later**: a missed question from these families comes back as the last question of its block ([fact_concepts.dart](lib/domain/questions/fact_concepts.dart)), so the kid uses the strategy once without help. The authoring rules are in the *Facts and names* section of the [walkthrough-steps skill](.claude/skills/walkthrough-steps/SKILL.md). Unproven until kids play it: whether one later try is enough for a fact to stick.
 
 **Tasks:**
 - [x] Agree the rules (above)
