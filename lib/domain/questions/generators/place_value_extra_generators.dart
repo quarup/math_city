@@ -338,10 +338,21 @@ List<WalkthroughStep> _readWrite3digitSteps(
   final t = (n ~/ 10) % 10;
   final o = n % 10;
   final hundreds = '${_onesWords[h]} hundred';
-  final rest = numberToWords(n % 100);
-  // "four hundred four": a highlight finds the first "four", so take the
-  // word before it along.
-  final tail = rest == _onesWords[h] ? 'hundred $rest' : rest;
+  // The word each digit comes from; none where the name skips the place.
+  // A teen ("fourteen") gives both the ten and the ones.
+  final teen = t == 1 ? _onesWords[10 + o] : null;
+  final tensWord = teen ?? (t >= 2 ? _tensWords[t] : null);
+  // A highlight lights the first whole word that matches. Where that would
+  // be the hundreds ("four hundred four"), take the word before it along.
+  final onesWord =
+      teen ??
+      (o == 0
+          ? null
+          : o != h
+          ? _onesWords[o]
+          : t >= 2
+          ? '${_tensWords[t]}-${_onesWords[o]}'
+          : 'hundred ${_onesWords[o]}');
   final found = [
     WorkLine('hundreds: $h', mark: DiagramMark.worked),
     WorkLine('tens: $t', mark: DiagramMark.worked),
@@ -352,7 +363,7 @@ List<WalkthroughStep> _readWrite3digitSteps(
     String prompt,
     String label,
     int answer,
-    String highlight,
+    String? highlight,
     List<int> slips,
   ) => WalkthroughStep(
     prompt: prompt,
@@ -361,7 +372,7 @@ List<WalkthroughStep> _readWrite3digitSteps(
     entry: StepEntry.choices,
     diagram: WorkBoardSpec(
       story: words,
-      storyHighlights: [highlight],
+      storyHighlights: [?highlight],
       lines: [
         ...found.take(place),
         WorkLine('$label: ?', mark: DiagramMark.asking),
@@ -373,8 +384,11 @@ List<WalkthroughStep> _readWrite3digitSteps(
       t,
       o,
     ]),
-    digit(1, 'How many tens are after the hundreds?', 'tens', t, tail, [o, h]),
-    digit(2, 'How many ones are left over?', 'ones', o, tail, [t, h]),
+    digit(1, 'How many tens are after the hundreds?', 'tens', t, tensWord, [
+      o,
+      h,
+    ]),
+    digit(2, 'How many ones are left over?', 'ones', o, onesWord, [t, h]),
     WalkthroughStep(
       prompt: 'Put the digits side by side. Which number is it?',
       answer: '$n',
@@ -483,9 +497,7 @@ List<WalkthroughStep> _compareByPlaceSteps({
     });
   return [
     WalkthroughStep(
-      prompt:
-          'Start at the left. In which place are the digits first '
-          'different?',
+      prompt: 'Start at the left. Which place is different first?',
       // "the tens" alone would sit in the two-column grid and break.
       answer: '$name place',
       distractors: [
@@ -493,7 +505,12 @@ List<WalkthroughStep> _compareByPlaceSteps({
       ],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: WorkBoardSpec(lines: numbers),
+      diagram: WorkBoardSpec(
+        lines: [
+          ...numbers,
+          const WorkLine('first different: ?', mark: DiagramMark.asking),
+        ],
+      ),
     ),
     WalkthroughStep(
       prompt: 'Look at the $name. Which digit is $word?',
@@ -520,6 +537,7 @@ List<WalkthroughStep> _compareByPlaceSteps({
             '$name: $digit is $word than ${da + db - digit}',
             mark: DiagramMark.worked,
           ),
+          WorkLine('$word number: ?', mark: DiagramMark.asking),
         ],
       ),
     ),
@@ -639,9 +657,7 @@ List<WalkthroughStep> _readWriteMultidigitSteps(
     ),
     if (rest < 100)
       WalkthroughStep(
-        prompt:
-            'After the thousands come 3 digits. How do you write $rest '
-            'there?',
+        prompt: 'The last part needs 3 digits. How do you write $rest?',
         answer: padded,
         distractors: <String>{
           '$rest'.padRight(3, '0'),
@@ -664,7 +680,7 @@ List<WalkthroughStep> _readWriteMultidigitSteps(
         ),
       ),
     WalkthroughStep(
-      prompt: 'Write the thousands, then the three digits. Which number is it?',
+      prompt: 'Thousands first, then the 3 digits. Which number?',
       answer: '$n',
       distractors: answers,
       entry: StepEntry.choices,
@@ -790,9 +806,7 @@ GeneratedQuestion placeValueRelationship10x(Random rand) {
         ),
       ),
       WalkthroughStep(
-        prompt:
-            'Every ${pair.$3} is 10 ${pair.$2}. How many ${pair.$2} in $n '
-            '${pair.$1}?',
+        prompt: 'There are $n ${pair.$1}. How many ${pair.$2} in all?',
         answer: '$correct',
         distractors: stepDistractors([n, n + 10, n * 100], answer: correct),
         diagram: WorkBoardSpec(

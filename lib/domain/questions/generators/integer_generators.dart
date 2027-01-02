@@ -203,7 +203,7 @@ List<WalkthroughStep> _signedSumSteps(int a, int b, List<WorkLine> given) {
   return [
     pick,
     _signedStep(
-      'The signs differ, so they cancel. How much of the $big is left?',
+      'The $small cancels part of the $big. How much is left?',
       left,
       [big + small, left + 1, left - 1],
       [
@@ -289,11 +289,12 @@ List<WalkthroughStep> _integersSubtractSteps(int a, int b) {
     'opposite of ${_signedNoParens(b)} is ${_signedNoParens(opposite)}',
     mark: worked,
   );
-  final rewrittenLine = WorkLine('= $rewritten', mark: worked);
+  // One line from here on: a phone with the number pad up has room for
+  // four lines at most, and the sum needs three of its own.
+  final rewrittenLine = WorkLine('$text = $rewritten', mark: worked);
   return [
     _signedStep(
-      'Taking away a number is adding its opposite. Opposite of '
-      '${_signedNoParens(b)}?',
+      'What is the opposite of ${_signedNoParens(b)}?',
       opposite,
       [b, 0],
       [
@@ -302,28 +303,24 @@ List<WalkthroughStep> _integersSubtractSteps(int a, int b) {
       ],
     ),
     _pickStep(
-      'Which sum means the same as the problem?',
+      'Add the opposite instead. Which sum means the same?',
       rewritten,
       <String>{
         '$aText + ${_signed(b)}',
         '${_signedNoParens(-a)} + ${_signed(opposite)}',
         '${_signedNoParens(b)} + ${_signed(a)}',
       }.where((c) => c != rewritten).take(3).toList(),
-      [problem, oppositeLine, const WorkLine('= ?', mark: asking)],
+      [oppositeLine, WorkLine('$text = ?', mark: asking)],
     ),
     if (a == 0)
       _signedStep(
         'Adding to 0. What is $rewritten?',
         opposite,
         [b, 0],
-        [
-          problem,
-          rewrittenLine,
-          const WorkLine('= ?', mark: asking),
-        ],
+        [rewrittenLine, const WorkLine('answer = ?', mark: asking)],
       )
     else
-      ..._signedSumSteps(a, opposite, [problem, rewrittenLine]),
+      ..._signedSumSteps(a, opposite, [rewrittenLine]),
   ];
 }
 
@@ -630,7 +627,7 @@ List<WalkthroughStep> _oppositeSteps(int value) {
       practices: 'absolute_value',
     ),
     _signedStep(
-      'Go just as far on the other side of 0. Which number is there?',
+      'Go just as far the other way. Which number is there?',
       -value,
       [value, -value + 1, -value - 1],
       [
