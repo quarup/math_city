@@ -45,7 +45,7 @@ bool hasSpokenLabels(DiagramSpec spec) => switch (spec) {
   PictureGraphSpec() ||
   TapeDiagramSpec() ||
   TwoWayTableSpec() ||
-  PositionalSceneSpec() ||
+  PositionalSceneSpec() => true,
   _ => false,
 };
 

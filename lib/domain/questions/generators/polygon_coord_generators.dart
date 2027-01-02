@@ -338,14 +338,14 @@ GeneratedQuestion transformationsTranslation(Random rand) {
   // Preimage: 3 vertices on a small triangle inside [-5, 5]² so the
   // translated image fits in [-8, 8]² even for the largest translations.
   late List<List<int>> pre;
-  for (var attempt = 0; attempt < 30; attempt++) {
+  for (var attempt = 0; attempt < 200; attempt++) {
     pre = [
       [rand.nextInt(11) - 5, rand.nextInt(11) - 5],
       [rand.nextInt(11) - 5, rand.nextInt(11) - 5],
       [rand.nextInt(11) - 5, rand.nextInt(11) - 5],
     ];
     // Reject degenerate (collinear / duplicate) cases.
-    if (_isNonDegenerateTriangle(pre)) break;
+    if (_looksLikeTriangle(pre)) break;
   }
 
   // Translation vector — non-zero, each component in [-3, 3].
@@ -519,11 +519,10 @@ String _pmComponent(int d) {
   return '$_minus ${-d}';
 }
 
-bool _isNonDegenerateTriangle(List<List<int>> pts) {
+bool _looksLikeTriangle(List<List<int>> pts) {
   // Distinct vertices.
   final keys = pts.map((p) => '${p[0]},${p[1]}').toSet();
   if (keys.length < 3) return false;
-  // Non-collinear: cross product of (b-a) and (c-a) must be non-zero.
   final ax = pts[0][0];
   final ay = pts[0][1];
   final bx = pts[1][0];
@@ -531,7 +530,14 @@ bool _isNonDegenerateTriangle(List<List<int>> pts) {
   final cx = pts[2][0];
   final cy = pts[2][1];
   final cross = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
-  return cross != 0;
+  // Twice the area over the longest side is the smallest height. Under 1.5
+  // squares the "triangle" looks like a line.
+  final longest = [
+    (bx - ax) * (bx - ax) + (by - ay) * (by - ay),
+    (cx - bx) * (cx - bx) + (cy - by) * (cy - by),
+    (ax - cx) * (ax - cx) + (ay - cy) * (ay - cy),
+  ].reduce(max);
+  return 4 * cross * cross >= 9 * longest;
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -559,13 +565,13 @@ GeneratedQuestion transformationsReflection(Random rand) {
   int sampleX() => acrossX ? pickNonZero() : rand.nextInt(5) + 1;
   int sampleY() => acrossX ? rand.nextInt(5) + 1 : pickNonZero();
   late List<List<int>> pre;
-  for (var attempt = 0; attempt < 30; attempt++) {
+  for (var attempt = 0; attempt < 200; attempt++) {
     pre = [
       [sampleX(), sampleY()],
       [sampleX(), sampleY()],
       [sampleX(), sampleY()],
     ];
-    if (_isNonDegenerateTriangle(pre)) break;
+    if (_looksLikeTriangle(pre)) break;
   }
 
   final image = [
@@ -741,13 +747,13 @@ GeneratedQuestion transformationsRotation(Random rand) {
   }
 
   late List<List<int>> pre;
-  for (var attempt = 0; attempt < 30; attempt++) {
+  for (var attempt = 0; attempt < 200; attempt++) {
     pre = [
       [pickNonZero(), pickNonZero()],
       [pickNonZero(), pickNonZero()],
       [pickNonZero(), pickNonZero()],
     ];
-    if (_isNonDegenerateTriangle(pre)) break;
+    if (_looksLikeTriangle(pre)) break;
   }
 
   List<int> rotate(List<int> p) {
@@ -923,13 +929,13 @@ GeneratedQuestion transformationsDilation(Random rand) {
   }
 
   late List<List<int>> pre;
-  for (var attempt = 0; attempt < 30; attempt++) {
+  for (var attempt = 0; attempt < 200; attempt++) {
     pre = [
       [pickNonZero(), pickNonZero()],
       [pickNonZero(), pickNonZero()],
       [pickNonZero(), pickNonZero()],
     ];
-    if (_isNonDegenerateTriangle(pre)) break;
+    if (_looksLikeTriangle(pre)) break;
   }
 
   final image = [
@@ -1116,13 +1122,13 @@ GeneratedQuestion congruenceViaTransformations(Random rand) {
   }
 
   late List<List<int>> pre;
-  for (var attempt = 0; attempt < 30; attempt++) {
+  for (var attempt = 0; attempt < 200; attempt++) {
     pre = [
       [pickNonZero(), pickNonZero()],
       [pickNonZero(), pickNonZero()],
       [pickNonZero(), pickNonZero()],
     ];
-    if (_isNonDegenerateTriangle(pre)) break;
+    if (_looksLikeTriangle(pre)) break;
   }
 
   late List<List<int>> image;
@@ -1341,13 +1347,13 @@ GeneratedQuestion similarityViaTransformations(Random rand) {
   }
 
   late List<List<int>> pre;
-  for (var attempt = 0; attempt < 30; attempt++) {
+  for (var attempt = 0; attempt < 200; attempt++) {
     pre = [
       [pickNonZero(), pickNonZero()],
       [pickNonZero(), pickNonZero()],
       [pickNonZero(), pickNonZero()],
     ];
-    if (_isNonDegenerateTriangle(pre)) break;
+    if (_looksLikeTriangle(pre)) break;
   }
 
   late List<List<int>> image;
