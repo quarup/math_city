@@ -2943,6 +2943,7 @@ GeneratedQuestion multAsScaling(Random rand) {
   // "compared to", not "than" — 'the same than 7' was ungrammatical for
   // the equality case.
   const pool = ['bigger', 'smaller', 'the same', "can't tell"];
+  final distractors = pool.where((s) => s != result).toList();
   return GeneratedQuestion(
     conceptId: 'mult_as_scaling',
     prompt:
@@ -2950,7 +2951,7 @@ GeneratedQuestion multAsScaling(Random rand) {
         'compared to $n.',
     correctAnswer: result,
     answerFormat: AnswerFormat.string,
-    distractors: pool.where((s) => s != result).toList(),
+    distractors: distractors,
     explanation: [
       if (numerator < denominator) '$numerator/$denominator is less than 1.',
       if (numerator > denominator) '$numerator/$denominator is more than 1.',
@@ -2959,7 +2960,59 @@ GeneratedQuestion multAsScaling(Random rand) {
       '× by less than 1 shrinks; × by more than 1 grows; × by 1 keeps it.',
       'So $n × $numerator/$denominator is $result compared to $n.',
     ],
+    steps: _scalingSteps(n, numerator, denominator, result, distractors),
   );
+}
+
+/// Is the fraction less than, exactly or more than 1? Then what taking that
+/// much of [n] does to it.
+List<WalkthroughStep> _scalingSteps(
+  int n,
+  int numerator,
+  int denominator,
+  String result,
+  List<String> distractors,
+) {
+  final fraction = '$numerator/$denominator';
+  final size = switch (numerator.compareTo(denominator)) {
+    < 0 => 'less than',
+    0 => 'exactly',
+    _ => 'more than',
+  };
+  return [
+    WalkthroughStep(
+      prompt: 'How big is $fraction?',
+      answer: '$size 1',
+      distractors: [
+        for (final s in ['less than', 'exactly', 'more than'])
+          if (s != size) '$s 1',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine('$n × $fraction'),
+          // The yardstick; with top = bottom it would be the answer.
+          if (numerator != denominator)
+            WorkLine('1 = $denominator/$denominator'),
+          WorkLine('$fraction is ? 1', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'So you take $size one $n. What is that compared to $n?',
+      answer: result,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine('$n × $fraction'),
+          WorkLine('$fraction is $size 1', mark: DiagramMark.worked),
+        ],
+      ),
+    ),
+  ];
 }
 
 /// Fraction as division — CCSS framing. "Y kids share X cookies equally"

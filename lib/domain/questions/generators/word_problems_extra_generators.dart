@@ -634,27 +634,13 @@ GeneratedQuestion convertUnitsMultistep(Random rand) {
 // ─────────────────────────────────────────────────────────────────────────
 
 const _statisticalQuestions = [
-  // (statistical, non-statistical-counterpart) pairs.
-  (
-    'How tall are the students in this class?',
-    'How tall is Maria?',
-  ),
-  (
-    'How many minutes did students in 5th grade spend on homework last night?',
-    'How many minutes did Mateo spend on homework last night?',
-  ),
-  (
-    'What were the high temperatures in town last week?',
-    'What was the high temperature in town yesterday?',
-  ),
-  (
-    'How many books did the students in the school read this year?',
-    'How many books did Aaliyah read this year?',
-  ),
-  (
-    'How long do batteries last in this brand of remote?',
-    'How long did this one battery last?',
-  ),
+  // (statistical, non-statistical-counterpart) pairs. Short: four of them
+  // have to fit a small phone under the prompt.
+  ('How tall are the kids?', 'How tall is Maria?'),
+  ('How old are the teachers?', 'How old is Mateo?'),
+  ('How hot was each day?', 'How hot is today?'),
+  ('How fast are the runners?', 'How fast is Ana?'),
+  ('How heavy are the dogs?', 'How heavy is Rex?'),
 ];
 
 /// "Which is a statistical question?" → MC, exactly one stat among
@@ -674,9 +660,7 @@ GeneratedQuestion statisticalQuestion(Random rand) {
       .toList();
   return GeneratedQuestion(
     conceptId: 'statistical_question',
-    prompt:
-        'Which of these is a statistical question (one that anticipates '
-        'variability)?',
+    prompt: 'Which is a statistical question (one whose answers vary)?',
     correctAnswer: stat,
     answerFormat: AnswerFormat.string,
     distractors: distractors,
@@ -684,7 +668,74 @@ GeneratedQuestion statisticalQuestion(Random rand) {
       'A statistical question anticipates variability in the data.',
       '"$stat" asks about a group whose answers naturally vary.',
     ],
+    steps: _statisticalQuestionSteps(
+      statIndex: idx,
+      otherIndex: others.first,
+    ),
   );
+}
+
+/// Who or what each question of a [_statisticalQuestions] pair asks about:
+/// the words that decide whether its answers vary.
+const _statisticalSubjects = [
+  ('the kids', 'Maria'),
+  ('the teachers', 'Mateo'),
+  ('each day', 'today'),
+  ('the runners', 'Ana'),
+  ('the dogs', 'Rex'),
+];
+
+/// One of the wrong choices, then the right one: what kind of answer does
+/// each get? Then the pick between those two.
+List<WalkthroughStep> _statisticalQuestionSteps({
+  required int statIndex,
+  required int otherIndex,
+}) {
+  const one = 'one number';
+  const vary = 'numbers that vary';
+  const prompt = 'What kind of answer does this question get?';
+  final stat = _statisticalQuestions[statIndex].$1;
+  final statSubject = _statisticalSubjects[statIndex].$1;
+  final otherSubject = _statisticalSubjects[otherIndex].$2;
+  final otherLine = WorkLine('$otherSubject: $one', mark: DiagramMark.worked);
+  return [
+    WalkthroughStep(
+      prompt: prompt,
+      answer: one,
+      distractors: const [vary],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: _statisticalQuestions[otherIndex].$2,
+        storyHighlights: [otherSubject],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'And this question?',
+      answer: vary,
+      distractors: const [one],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: stat,
+        storyHighlights: [statSubject],
+        lines: [otherLine],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Statistical means the answers vary. Which one is it?',
+      answer: stat,
+      distractors: [_statisticalQuestions[otherIndex].$2],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          otherLine,
+          WorkLine('$statSubject: $vary', mark: DiagramMark.worked),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -723,23 +774,93 @@ const _samplingScenarios = [
 /// "Is this sample fair?" — Yes/No. Hard-coded scenario list mixing
 /// biased and unbiased examples. CCSS 7.SP.A.1.
 GeneratedQuestion samplingRepresentativeness(Random rand) {
-  final s = _samplingScenarios[rand.nextInt(_samplingScenarios.length)];
+  final index = rand.nextInt(_samplingScenarios.length);
+  final s = _samplingScenarios[index];
   final isBiased = s.$2;
+  final correct = isBiased ? 'No' : 'Yes';
+  final distractors = [
+    if (isBiased) 'Yes' else 'No',
+    'Only if the sample is bigger',
+    "Can't tell",
+  ];
   return GeneratedQuestion(
     conceptId: 'sampling_representativeness',
     prompt: '${s.$1} Is this a fair (representative) sample?',
-    correctAnswer: isBiased ? 'No' : 'Yes',
+    correctAnswer: correct,
     answerFormat: AnswerFormat.string,
-    distractors: [
-      if (isBiased) 'Yes' else 'No',
-      'Only if the sample is bigger',
-      'Cannot tell from this description',
-    ],
+    distractors: distractors,
     explanation: [
       if (isBiased)
         'The sample is drawn from a group already biased toward one answer.'
       else
         'The sample is drawn fairly across the population.',
     ],
+    steps: _samplingSteps(index, correct, distractors),
   );
+}
+
+/// Per scenario of [_samplingScenarios]: the words that say how the sample
+/// is taken, the question about them, who could be picked, and the slips.
+const _samplingWays = [
+  (
+    'only members of its track team',
+    'Who could get asked, out of all the students?',
+    'only the track team',
+    ['any student'],
+  ),
+  (
+    'only customers buying coffee',
+    'Who could get asked, out of all the shoppers?',
+    'only coffee buyers',
+    ['any shopper'],
+  ),
+  (
+    'every fifth student on a random roster',
+    'Who could get asked, out of all the students?',
+    'any student',
+    ['only fifth graders'],
+  ),
+  (
+    'only people leaving a fast-food restaurant',
+    'Who could get asked, out of the whole town?',
+    'only fast-food eaters',
+    ['anyone in town'],
+  ),
+  (
+    'randomly selects',
+    'Which of the fish in the pond could get picked?',
+    'any fish',
+    ['only the longest fish'],
+  ),
+];
+
+/// Who could be picked at all, then whether that is fair.
+List<WalkthroughStep> _samplingSteps(
+  int index,
+  String correct,
+  List<String> distractors,
+) {
+  final story = _samplingScenarios[index].$1;
+  final (how, prompt, picked, slips) = _samplingWays[index];
+  return [
+    WalkthroughStep(
+      prompt: prompt,
+      answer: picked,
+      distractors: slips,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(story: story, storyHighlights: [how]),
+    ),
+    WalkthroughStep(
+      prompt: 'In a fair sample, anyone could get picked. Is this one fair?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [WorkLine('picked from: $picked', mark: DiagramMark.worked)],
+      ),
+    ),
+  ];
 }

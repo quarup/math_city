@@ -29,20 +29,64 @@ const List<(String, String)> _attributeScenarios = [
 
 GeneratedQuestion describeAttribute(Random rand) {
   final s = _attributeScenarios[rand.nextInt(_attributeScenarios.length)];
+  final distractors = stringDistractorsFromPool(
+    s.$2,
+    const ['length', 'weight', 'capacity', 'temperature'],
+    rand,
+  );
   return GeneratedQuestion(
     conceptId: 'describe_attribute',
     prompt: 'Which attribute do you measure to find out ${s.$1}?',
     correctAnswer: s.$2,
-    distractors: stringDistractorsFromPool(
-      s.$2,
-      const ['length', 'weight', 'capacity', 'temperature'],
-      rand,
-    ),
+    distractors: distractors,
     answerFormat: AnswerFormat.string,
     explanation: [
       'To find out ${s.$1}, measure its ${s.$2}.',
     ],
+    steps: _attributeSteps(s.$1, s.$2, distractors),
   );
+}
+
+/// The tool that finds it out, then what that tool measures.
+List<WalkthroughStep> _attributeSteps(
+  String wanted,
+  String attribute,
+  List<String> distractors,
+) {
+  const tools = {
+    'length': 'a measuring tape',
+    'weight': 'a scale',
+    'capacity': 'a measuring cup',
+    'temperature': 'a thermometer',
+  };
+  final tool = tools[attribute]!;
+  // The words that give the attribute away ("tall", "How much").
+  final key = wanted.startsWith('how much') ? 'How much' : wanted.split(' ')[1];
+  final story = 'H${wanted.substring(1)}';
+  return [
+    WalkthroughStep(
+      prompt: 'Which tool helps you find this out?',
+      answer: tool,
+      distractors: [
+        for (final t in tools.values)
+          if (t != tool) t,
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(story: story, storyHighlights: [key]),
+    ),
+    WalkthroughStep(
+      prompt: 'What does $tool measure?',
+      answer: attribute,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [WorkLine(tool, mark: DiagramMark.worked)],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────

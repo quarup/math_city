@@ -529,5 +529,121 @@ GeneratedQuestion irrationalRecognize(Random rand) {
         '${pick.$1} can be written as a fraction of integers — rational.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: _irrationalSteps(pick.$1, correct, distractors),
   );
+}
+
+/// Can this number be a fraction? First the one thing that settles it (a
+/// whole root, a fraction it equals, a decimal with no pattern), then the
+/// name. A number already written as a fraction only needs the name.
+List<WalkthroughStep> _irrationalSteps(
+  String number,
+  String correct,
+  List<String> distractors,
+) {
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  const decimals = {
+    '√2': '1.41421356...',
+    '√3': '1.73205080...',
+    '√5': '2.23606797...',
+    '√7': '2.64575131...',
+    '√10': '3.16227766...',
+    'π': '3.14159265...',
+  };
+  const fractions = {
+    '0.25': ('25/100', ['2/5', '25/10', '1/25']),
+    '0.333...': ('1/3', ['3/10', '33/100', '3/1']),
+    '−7': ('−7/1', ['−1/7', '−7/10']),
+  };
+
+  WalkthroughStep verdict(String prompt, List<WorkLine> lines) =>
+      WalkthroughStep(
+        prompt: prompt,
+        answer: correct,
+        distractors: distractors,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(lines: lines),
+      );
+  const canBeFraction = 'It can be written as a fraction. So which is it?';
+  const noFraction =
+      'It never ends or repeats, so no fraction fits. Which is it?';
+
+  if (number == 'π') {
+    final digits = '$number = ${decimals[number]}';
+    return [
+      WalkthroughStep(
+        prompt: 'The digits go on forever. Do you see a part that repeats?',
+        answer: 'no',
+        distractors: const ['yes'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(lines: [WorkLine(digits, mark: asking)]),
+      ),
+      verdict(noFraction, [WorkLine(digits, mark: worked)]),
+    ];
+  }
+  if (number.startsWith('√')) {
+    final square = int.parse(number.substring(1));
+    final below = sqrt(square).floor();
+    final whole = below * below == square;
+    return [
+      WalkthroughStep(
+        prompt: 'Which whole number times itself makes $square?',
+        answer: whole ? '$below' : 'none',
+        distractors: whole
+            ? stepDistractors([
+                square ~/ 2,
+                below + 1,
+                below - 1,
+              ], answer: below)
+            : ['$below', '${below + 1}'],
+        entry: whole ? StepEntry.auto : StepEntry.choices,
+        answerFormat: whole ? AnswerFormat.integer : AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine(number),
+            if (!whole)
+              for (final k in [below, below + 1])
+                WorkLine('$k × $k = ${k * k}'),
+            WorkLine('? × ? = $square', mark: asking),
+          ],
+        ),
+      ),
+      if (whole)
+        verdict(canBeFraction, [
+          WorkLine('$number = $below', mark: worked),
+          WorkLine('$below = $below/1', mark: worked),
+        ])
+      else
+        verdict(noFraction, [
+          WorkLine('$number is not whole', mark: worked),
+          WorkLine('$number = ${decimals[number]}'),
+        ]),
+    ];
+  }
+  if (fractions[number] case (final fraction, final slips)) {
+    return [
+      WalkthroughStep(
+        prompt: 'Which fraction is the same number?',
+        answer: fraction,
+        distractors: slips,
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [WorkLine('$number = ?', mark: asking)],
+        ),
+      ),
+      verdict(canBeFraction, [
+        WorkLine('$number = $fraction', mark: worked),
+      ]),
+    ];
+  }
+  return [
+    verdict(
+      'Rational means it can be a fraction. Which is this?',
+      [WorkLine(number, mark: asking)],
+    ),
+  ];
 }

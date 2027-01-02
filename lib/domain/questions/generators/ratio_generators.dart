@@ -227,8 +227,40 @@ GeneratedQuestion ratioLanguage(Random rand) {
     // which genuinely are "the same as the ratio 3:5". The distractors are
     // what bound the answer space here.
     multipleChoiceOnly: true,
+    steps: _ratioLanguageSteps(a, b, distractors),
   );
 }
+
+/// The ratio read out loud, then written as a fraction in the same order.
+List<WalkthroughStep> _ratioLanguageSteps(
+  int a,
+  int b,
+  List<String> distractors,
+) => [
+  WalkthroughStep(
+    prompt: 'How do you say this ratio out loud?',
+    answer: '$a to $b',
+    distractors: ['$b to $a', '$a more than $b'],
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: WorkBoardSpec(
+      lines: [WorkLine('$a:$b = ?', mark: DiagramMark.asking)],
+    ),
+  ),
+  WalkthroughStep(
+    prompt: 'The first number goes on top. Which fraction is $a to $b?',
+    answer: '$a/$b',
+    distractors: distractors,
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.fraction,
+    diagram: WorkBoardSpec(
+      lines: [
+        WorkLine('$a:$b = $a to $b', mark: DiagramMark.worked),
+        WorkLine('$a to $b = ?', mark: DiagramMark.asking),
+      ],
+    ),
+  ),
+];
 
 // ─────────────────────────────────────────────────────────────────────────
 // equivalent_ratios (Grade 6)

@@ -1824,7 +1824,87 @@ GeneratedQuestion repeatingDecimalRecognize(Random rand) {
       'So $numerator/$denominator is $correct.',
     ],
     answerFormat: AnswerFormat.string,
+    steps: _terminatingSteps(
+      '$numerator/$denominator',
+      denominator,
+      correct,
+      distractors,
+    ),
   );
+}
+
+/// The bottom split into primes, then the verdict from which primes they
+/// are. The fraction is already in lowest terms.
+List<WalkthroughStep> _terminatingSteps(
+  String fraction,
+  int denominator,
+  String correct,
+  List<String> distractors,
+) {
+  final primes = <int>[];
+  var rest = denominator;
+  for (var p = 2; rest > 1; p++) {
+    while (rest % p == 0) {
+      primes.add(p);
+      rest ~/= p;
+    }
+  }
+  final last = primes.last;
+  final known = primes.take(primes.length - 1).join(' × ');
+  final isPrime = primes.length == 1;
+  final given = WorkLine(fraction);
+  return [
+    if (isPrime)
+      WalkthroughStep(
+        prompt: 'Can the bottom be split into smaller factors?',
+        answer: 'no, it is prime',
+        distractors: const ['yes, into 2s', 'yes, into 5s'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            given,
+            WorkLine('$denominator = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      )
+    else
+      WalkthroughStep(
+        prompt: 'Split the bottom into primes. Which one is missing?',
+        answer: '$last',
+        distractors: stepDistractors([
+          denominator ~/ primes.first,
+          denominator - last,
+          last + 1,
+        ], answer: last),
+        diagram: WorkBoardSpec(
+          lines: [
+            given,
+            WorkLine('$denominator = $known × ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    WalkthroughStep(
+      prompt:
+          'Only 2s and 5s: terminating. Any other prime: repeating. '
+          'Which is it?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          given,
+          WorkLine(
+            isPrime
+                ? '$denominator is prime'
+                : '$denominator = ${primes.join(' × ')}',
+            mark: DiagramMark.worked,
+          ),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────

@@ -359,7 +359,7 @@ GeneratedQuestion writeExpressionFromWords(Random rand) {
   };
   // Distractor pool — kid-realistic misreads:
   final pool = <String>{
-    '$b + n', // commutativity-irrelevant for + but matters for −/÷
+    '$b + n',
     '$b − n',
     'n − $b',
     'n + $b',
@@ -368,6 +368,9 @@ GeneratedQuestion writeExpressionFromWords(Random rand) {
     'n ÷ $b',
     '$b ÷ n',
   }..remove(correct);
+  // n + 5 and 5 + n are both right, as are 5·n and n·5: never offer the twin.
+  if (correct == 'n + $b') pool.remove('$b + n');
+  if (correct == '$b·n') pool.remove('n·$b');
   final list = pool.toList()..shuffle(rand);
   // The reasoning line targets the exact misread the distractors bait —
   // especially word order in "less than", where the named number comes
@@ -383,14 +386,92 @@ GeneratedQuestion writeExpressionFromWords(Random rand) {
     '*' || 'mult' => 'A product multiplies the two parts: $b·n.',
     _ => '"n divided by $b" keeps that order: n ÷ $b, not $b ÷ n.',
   };
+  final distractors = list.take(3).toList();
   return GeneratedQuestion(
     conceptId: 'write_expression_from_words',
     prompt: 'Which expression matches "$phrase"?',
     correctAnswer: correct,
     answerFormat: AnswerFormat.string,
-    distractors: list.take(3).toList(),
+    distractors: distractors,
     explanation: [reasoning],
+    steps: _expressionFromWordsSteps(
+      phrase: phrase,
+      template: tmpl.$2,
+      b: b,
+      correct: correct,
+      distractors: distractors,
+    ),
   );
+}
+
+/// What the key word tells you to do, which number comes first (only where
+/// the order matters), then the expression.
+List<WalkthroughStep> _expressionFromWordsSteps({
+  required String phrase,
+  required String template,
+  required int b,
+  required String correct,
+  required List<String> distractors,
+}) {
+  final (keyWord, operation) = switch (template) {
+    '+' => ('sum', 'add'),
+    'plus_after' => ('more than', 'add'),
+    '-' => ('difference', 'subtract'),
+    'minus_after' => ('less than', 'subtract'),
+    '*' => ('product', 'multiply'),
+    'mult' => ('times', 'multiply'),
+    _ => ('divided by', 'divide'),
+  };
+  final sign = switch (operation) {
+    'add' => '+',
+    'subtract' => _minus,
+    'multiply' => '·',
+    _ => '÷',
+  };
+  final ordered = operation == 'subtract' || operation == 'divide';
+  const operations = ['add', 'subtract', 'multiply', 'divide'];
+  return [
+    WalkthroughStep(
+      prompt: 'What does "$keyWord" tell you to do?',
+      answer: '$operation them',
+      distractors: [
+        for (final o in operations)
+          if (o != operation) '$o them',
+      ],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(story: phrase, storyHighlights: [keyWord]),
+    ),
+    if (ordered)
+      WalkthroughStep(
+        prompt: operation == 'divide'
+            ? 'Which one gets divided? It goes first.'
+            : template == 'minus_after'
+            ? 'Which one do you take away from? It goes first.'
+            : 'A difference keeps the order of the words. What goes first?',
+        answer: 'n',
+        distractors: ['$b'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          story: phrase,
+          lines: [WorkLine('? $sign ?', mark: DiagramMark.asking)],
+        ),
+      ),
+    WalkthroughStep(
+      prompt: 'Which expression matches the words?',
+      answer: correct,
+      distractors: distractors,
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: phrase,
+        lines: [
+          WorkLine('${ordered ? 'n' : '?'} $sign ?', mark: DiagramMark.worked),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -444,7 +525,101 @@ GeneratedQuestion identifyPartsExpression(Random rand) {
         _ => '${a}x and $b are the two terms (joined by +).',
       },
     ],
+    steps: _partsOfExpressionSteps(a, b, flavor, distractors),
   );
+}
+
+/// What the named part does in `ax + b`, then the part itself.
+List<WalkthroughStep> _partsOfExpressionSteps(
+  int a,
+  int b,
+  int flavor,
+  List<String> distractors,
+) {
+  final expression = WorkLine('${a}x + $b');
+  const asking = DiagramMark.asking;
+  const worked = DiagramMark.worked;
+  return switch (flavor) {
+    0 => [
+      WalkthroughStep(
+        prompt: 'What does ${a}x mean?',
+        answer: '$a times x',
+        distractors: ['$a more than x', '$a less than x'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            expression,
+            WorkLine('${a}x = ?', mark: asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'The coefficient is the number that multiplies x. What is it?',
+        answer: '$a',
+        distractors: distractors,
+        diagram: WorkBoardSpec(
+          lines: [
+            expression,
+            WorkLine('${a}x = $a times x', mark: worked),
+          ],
+        ),
+      ),
+    ],
+    1 => [
+      WalkthroughStep(
+        prompt: 'Say x gets bigger. Which part changes?',
+        answer: '${a}x',
+        distractors: ['$b', 'both parts'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            expression,
+            const WorkLine('? changes with x', mark: asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'The constant is the part that never changes. What is it?',
+        answer: '$b',
+        distractors: distractors,
+        diagram: WorkBoardSpec(
+          lines: [
+            expression,
+            WorkLine('${a}x changes with x', mark: worked),
+            const WorkLine('? never changes', mark: asking),
+          ],
+        ),
+      ),
+    ],
+    _ => [
+      WalkthroughStep(
+        prompt: 'Terms are the parts that + joins. What is the first term?',
+        answer: '${a}x',
+        distractors: ['$a', 'x', '${a}x + $b'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            expression,
+            const WorkLine('first term: ?', mark: asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'Count every part that + joins. How many terms?',
+        answer: '2',
+        distractors: distractors,
+        diagram: WorkBoardSpec(
+          lines: [
+            expression,
+            WorkLine('first term: ${a}x', mark: worked),
+          ],
+        ),
+      ),
+    ],
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────
