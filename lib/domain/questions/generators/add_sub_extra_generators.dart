@@ -1,7 +1,9 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
+import 'package:math_city/domain/questions/generators/add_sub_generators.dart';
 
 /// Additional K-G2 addition/subtraction generators that round out the
 /// foundational arithmetic catalog. All text-only single-integer or
@@ -49,7 +51,97 @@ GeneratedQuestion countWithin1000(Random rand) {
     correctAnswer: '$correct',
     distractors: _distinctIntStrings(correct, candidates),
     explanation: ['Counting up by 1: ${n - 1}, $n, then $correct.'],
+    steps: _countOnSteps(n),
   );
+}
+
+/// Walk-through of `count_within_1000`: the ones digit goes up by one
+/// and the rest stays; after a 9 the last two digits are bumped together
+/// and the hundreds put back.
+List<WalkthroughStep> _countOnSteps(int n) {
+  final next = n + 1;
+  final sequence = '${n - 1}, $n, ?';
+  final ones = n % 10;
+  if (ones != 9) {
+    return [
+      WalkthroughStep(
+        prompt:
+            '$n ends in $ones. Counting up by 1, '
+            'which ones digit comes next?',
+        answer: '${ones + 1}',
+        distractors: _distinctIntStrings(ones + 1, [
+          if (ones > 0) '${ones - 1}', // counted down
+          '$ones', // stayed
+          '${ones + 2}',
+        ]),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine(sequence),
+            WorkLine('ones digit: $ones, ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'The other digits stay the same. What number comes next?',
+        answer: '$next',
+        distractors: _distinctIntStrings(next, [
+          '${n - 1}',
+          '${n + 2}',
+          '${n + 10}',
+        ]),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine(sequence, mark: DiagramMark.asking),
+            WorkLine(
+              'ones digit: $ones, ${ones + 1}',
+              mark: DiagramMark.worked,
+            ),
+          ],
+        ),
+      ),
+    ];
+  }
+  final hundreds = n ~/ 100;
+  final rest = n % 100;
+  final hundredsWord = hundreds == 1 ? 'hundred' : 'hundreds';
+  return [
+    WalkthroughStep(
+      prompt:
+          '$n is $hundreds $hundredsWord and $rest. '
+          'What is one more than $rest?',
+      answer: '${rest + 1}',
+      distractors: _distinctIntStrings(rest + 1, [
+        '${rest - 9}', // ones back to 0, tens not bumped
+        '${rest + 11}',
+        '${rest - 1}',
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(sequence),
+          WorkLine('$rest + 1 = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Put the $hundreds $hundredsWord back. What number comes next?',
+      answer: '$next',
+      distractors: _distinctIntStrings(next, [
+        '${n - 9}',
+        '${n - 1}',
+        '${n + 11}',
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(sequence),
+          WorkLine('$rest + 1 = ${rest + 1}', mark: DiagramMark.worked),
+          WorkLine(
+            '${hundreds * 100} + ${rest + 1} = ?',
+            mark: DiagramMark.asking,
+          ),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -77,7 +169,84 @@ GeneratedQuestion evenOdd(Random rand) {
         '$n ends in ${n % 10} → odd (ends in 1, 3, 5, 7, 9).',
     ],
     answerFormat: AnswerFormat.string,
+    steps: _evenOddSteps(n),
   );
+}
+
+/// Walk-through of `even_odd`: find the last digit (for a two-digit
+/// number), set that many counters out in pairs and see whether one has
+/// no partner, then name it.
+List<WalkthroughStep> _evenOddSteps(int n) {
+  final isEven = n.isEven;
+  final last = n % 10;
+  final twoDigit = n >= 10;
+  WalkthroughStep verdict(String prompt, {DiagramSpec? diagram}) =>
+      WalkthroughStep(
+        prompt: prompt,
+        answer: isEven ? 'Even' : 'Odd',
+        distractors: [
+          if (isEven) 'Odd' else 'Even',
+          'Both even and odd',
+          'Neither',
+        ],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: diagram,
+      );
+  final lastDigit = WalkthroughStep(
+    prompt: 'Only the last digit decides. What is the last digit of $n?',
+    answer: '$last',
+    distractors: _distinctIntStrings(last, ['${n ~/ 10}', '$n']),
+    entry: StepEntry.keypad,
+    diagram: WorkBoardSpec(
+      lines: [WorkLine('$n', mark: DiagramMark.asking)],
+    ),
+  );
+  if (last == 0) {
+    return [
+      lastDigit,
+      verdict(
+        'A last digit of 0 means full tens, all in pairs. '
+        'Is $n even or odd?',
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('$n'),
+            const WorkLine('last digit: 0', mark: DiagramMark.worked),
+          ],
+        ),
+      ),
+    ];
+  }
+  final paired = last - last % 2;
+  return [
+    if (twoDigit) lastDigit,
+    WalkthroughStep(
+      prompt: last == 1
+          ? 'Here is 1 counter. Is it left without a partner?'
+          : '${twoDigit ? 'Here are' : '$n is'} $last counters in pairs. '
+                'Is one left without a partner?',
+      answer: isEven ? 'No' : 'Yes',
+      distractors: [if (isEven) 'Yes' else 'No'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: AreaGridSpec.count(cols: 2, count: last, askingObjects: last),
+    ),
+    verdict(
+      twoDigit
+          ? (isEven
+                ? 'The last digit is all pairs. Is $n even or odd?'
+                : 'The last digit has one left over. Is $n even or odd?')
+          : (isEven
+                ? 'All are in pairs. Is $n even or odd?'
+                : 'One is left over. Is $n even or odd?'),
+      diagram: AreaGridSpec.count(
+        cols: 2,
+        count: last,
+        countedObjects: paired,
+        askingObjects: last - paired,
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -218,6 +387,26 @@ GeneratedQuestion make10Pair(Random rand) {
       '${correct - 1}',
     ]),
     explanation: ['10 − $n = $correct, so $correct + $n = 10.'],
+    // One look at a frame of ten: the counted ones and the empty places.
+    steps: [
+      WalkthroughStep(
+        prompt:
+            '$n of the 10 ${n == 1 ? 'is' : 'are'} green. '
+            'How many more make 10?',
+        answer: '$correct',
+        distractors: _distinctIntStrings(correct, [
+          '$n',
+          '${correct + 1}',
+          '${correct - 1}',
+        ]),
+        diagram: AreaGridSpec.count(
+          cols: 5,
+          count: 10,
+          countedObjects: n,
+          askingObjects: correct,
+        ),
+      ),
+    ],
   );
 }
 
@@ -322,6 +511,41 @@ GeneratedQuestion equalSignMeaning(Random rand) {
         'The equation shows $shownSum, but $realSum is correct. False.',
     ],
     answerFormat: AnswerFormat.string,
+    // Work out the left side, then compare it with the right side.
+    steps: [
+      WalkthroughStep(
+        prompt: 'Work out the left side. What do $a and $b make?',
+        answer: '$realSum',
+        distractors: _distinctIntStrings(realSum, [
+          '${realSum + 1}',
+          '${realSum - 1}',
+          '${(a - b).abs()}',
+        ]),
+        // The question is True or False, so its block is never typed.
+        entry: StepEntry.choices,
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('$a + $b = $shownSum'),
+            const WorkLine('left side = ?', mark: DiagramMark.asking),
+          ],
+        ),
+        practices: 'add_within_20',
+      ),
+      WalkthroughStep(
+        prompt: 'Both sides must be the same amount. Is the equation true?',
+        answer: isTrue ? 'True' : 'False',
+        distractors: [if (isTrue) 'False' else 'True'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('$a + $b = $shownSum', mark: DiagramMark.asking),
+            WorkLine('left side = $realSum', mark: DiagramMark.worked),
+            WorkLine('right side = $shownSum'),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
@@ -351,6 +575,41 @@ GeneratedQuestion commutativeAdd(Random rand) {
     explanation: [
       'Adding in any order gives the same sum: $b + $a = $a + $b = $sum.',
     ],
+    // What changed and what stayed, then the sum read off the first line.
+    // Two equal addends leave nothing to compare.
+    steps: [
+      if (a != b)
+        WalkthroughStep(
+          prompt: 'Look at both sums. What is different in the second one?',
+          answer: 'Only the order',
+          distractors: const ['The numbers', 'The + sign'],
+          entry: StepEntry.choices,
+          answerFormat: AnswerFormat.string,
+          diagram: WorkBoardSpec(
+            lines: [
+              WorkLine('$a + $b = $sum'),
+              WorkLine('$b + $a = ?', mark: DiagramMark.asking),
+            ],
+          ),
+        ),
+      WalkthroughStep(
+        prompt: a == b
+            ? 'Both sums add the same numbers. What goes in the blank?'
+            : 'Same numbers, other order: same sum. What is it?',
+        answer: '$sum',
+        distractors: _distinctIntStrings(sum, [
+          '${a + b - 1}',
+          '$a',
+          '$b',
+        ]),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('$a + $b = $sum'),
+            WorkLine('$b + $a = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
@@ -379,6 +638,7 @@ GeneratedQuestion add2digit1digit(Random rand) {
       '${a + b * 10}', // misaligned place value
     ]),
     explanation: ['$a + $b = $correct.'],
+    steps: additionFactSteps(a, b),
   );
 }
 
@@ -409,6 +669,7 @@ GeneratedQuestion subMultiplesOf10(Random rand) {
     explanation: [
       '${a ~/ 10} tens − ${b ~/ 10} tens = ${(a - b) ~/ 10} tens = $correct.',
     ],
+    steps: subtractionFactSteps(a, b),
   );
 }
 
@@ -437,7 +698,76 @@ GeneratedQuestion mentalAdd10Or100(Random rand) {
     explanation: [
       '$base ${isAdd ? "+ $delta = $correct" : "− $delta = $correct"}.',
     ],
+    steps: _mentalTenHundredSteps(base, delta, isAdd: isAdd),
   );
+}
+
+/// Walk-through of `mental_add_10_or_100`: one digit changes (the tens
+/// for 10, the hundreds for 100) and the others stay. Where the tens
+/// digit would pass 9 or 0 (397 + 10, 405 − 10) the number is read as
+/// "39 tens and 7 ones" instead.
+List<WalkthroughStep> _mentalTenHundredSteps(
+  int base,
+  int delta, {
+  required bool isAdd,
+}) {
+  final op = isAdd ? '+' : '−';
+  final correct = isAdd ? base + delta : base - delta;
+  final problem = '$base $op $delta = ?';
+  final isTens = delta == 10;
+  String units(int n) =>
+      isTens ? (n == 1 ? 'ten' : 'tens') : (n == 1 ? 'hundred' : 'hundreds');
+  final digit = isTens ? base ~/ 10 % 10 : base ~/ 100;
+  final crosses = isTens && (isAdd ? digit == 9 : digit == 0);
+  // The number of tens (or hundreds) before and after.
+  final before = crosses ? base ~/ 10 : digit;
+  final after = isAdd ? before + 1 : before - 1;
+  final ones = base % 10;
+  final working = '$before ${units(before)} $op 1 ${units(1)}';
+  return [
+    WalkthroughStep(
+      prompt: crosses
+          ? '$base is $before tens and $ones ones. How many tens now?'
+          : 'Only the ${units(2)} change. $base has $before ${units(before)}. '
+                'How many now?',
+      answer: '$after',
+      distractors: _distinctIntStrings(after, [
+        if (!isAdd || before > 0) '${isAdd ? before - 1 : before + 1}',
+        '$before', // unchanged
+        if (isAdd || before > 1) '${isAdd ? before + 2 : before - 2}',
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(problem),
+          WorkLine('$working = ? ${units(2)}', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: crosses
+          ? (ones == 0
+                ? '$after tens is what number?'
+                : '$after tens and $ones ones. What number is that?')
+          : (after == 0
+                ? 'No ${units(2)} are left, only the rest. What is the answer?'
+                : 'The other digits stay the same. What is the answer?'),
+      answer: '$correct',
+      distractors: _distinctIntStrings(correct, [
+        '${isAdd ? base - delta : base + delta}', // wrong direction
+        '${isAdd ? base + 1 : base - 1}', // confused 10/100 with 1
+        '${isAdd ? base + 110 - delta : base - 110 + delta}', // other place
+      ]),
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine(problem, mark: DiagramMark.asking),
+          WorkLine(
+            '$working = $after ${units(after)}',
+            mark: DiagramMark.worked,
+          ),
+        ],
+      ),
+    ),
+  ];
 }
 
 // ─────────────────────────────────────────────────────────────────────────
