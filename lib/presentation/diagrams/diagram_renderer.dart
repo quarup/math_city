@@ -109,7 +109,7 @@ class DiagramRenderer extends StatelessWidget {
     final DoubleNumberLineSpec s => DoubleNumberLine(spec: s),
     final LineFigureSpec s => LineFigure(spec: s),
     final LengthBarsSpec s => LengthBars(spec: s),
-    final PositionalSceneSpec s => PositionalScene(spec: s),
+    final PositionalSceneSpec s => PositionalScene(spec: s, room: room),
     final Box3DSpec s => Box3D(spec: s),
     final Net3DSpec s => Net3D(spec: s),
     final SketchSpec s => Sketch(spec: s),
