@@ -89,6 +89,8 @@ List<String> _slips(Iterable<int> candidates, {required int answer}) =>
 
 String _tensWord(int n) => n == 1 ? 'ten' : 'tens';
 
+String _onesWord(int n) => n == 1 ? 'one' : 'ones';
+
 /// Walk-through of the mental sum `a + b` (sum at most 100), by the
 /// strategy a teacher would pick for these two numbers: count on over
 /// counters, make ten on a row of ten, or break apart tens and ones on a
@@ -140,7 +142,7 @@ List<WalkthroughStep> additionFactSteps(int a, int b) {
   if (hi == 10) {
     return [
       WalkthroughStep(
-        prompt: '$a + $b: the top row is 10. Count on $lo more. How many?',
+        prompt: '$a + $b: a full row of 10 and $lo more. How many in all?',
         answer: '$sum',
         distractors: sumSlips,
         diagram: AreaGridSpec.count(
@@ -198,7 +200,8 @@ List<WalkthroughStep> additionFactSteps(int a, int b) {
       return [
         WalkthroughStep(
           prompt:
-              '${hiTens ~/ 10} ${_tensWord(hiTens ~/ 10)} and $lo ones. '
+              '${hiTens ~/ 10} ${_tensWord(hiTens ~/ 10)} and '
+              '$lo ${_onesWord(lo)}. '
               'What number is that?',
           answer: '$sum',
           distractors: _slips(
@@ -321,7 +324,7 @@ List<WalkthroughStep> additionFactSteps(int a, int b) {
     return [
       tensStep,
       WalkthroughStep(
-        prompt: 'Now add the $ones ones that are left. What is the sum?',
+        prompt: 'Now add the $ones too. What is the sum?',
         answer: '$sum',
         distractors: _slips(
           [sum + 10, sum - 10, sum + 1],
@@ -392,7 +395,7 @@ List<WalkthroughStep> subtractionFactSteps(int a, int b) {
   if (diff == 0) {
     return [
       WalkthroughStep(
-        prompt: 'You have $a and take away all $b. How many are left?',
+        prompt: 'Start with $a. Take away all $b. How many are left?',
         answer: '0',
         distractors: _slips([a, 1, a + b], answer: 0),
         diagram: _factBoard(problem, const [], askProblem: true),
@@ -470,8 +473,8 @@ List<WalkthroughStep> subtractionFactSteps(int a, int b) {
       return [
         WalkthroughStep(
           prompt:
-              '$a is $aTens and $aOnes. Take the $b from the $aOnes ones. '
-              'How many ones are left?',
+              '$a is $aTens and $aOnes. Take the $b from the $aOnes. '
+              'What is left?',
           answer: '$ones',
           distractors: _slips(
             [ones + 1, ones - 1, aOnes + b],
@@ -521,9 +524,11 @@ List<WalkthroughStep> subtractionFactSteps(int a, int b) {
       ];
     }
     // 13 − 5: back to the ten, then the rest, on a number line.
+    // The line shows only the stretch the hops cross, so that a hop of
+    // one is still wide enough to see.
     final rest = b - aOnes;
-    final lo = aTens - 10;
-    final hi = aTens + 10;
+    final lo = diff - 1;
+    final hi = a + 1;
     return [
       WalkthroughStep(
         prompt: '$a $_minus $b: first hop back to $aTens. How far is that?',

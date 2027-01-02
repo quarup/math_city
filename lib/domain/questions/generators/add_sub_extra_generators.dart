@@ -65,9 +65,7 @@ List<WalkthroughStep> _countOnSteps(int n) {
   if (ones != 9) {
     return [
       WalkthroughStep(
-        prompt:
-            '$n ends in $ones. Counting up by 1, '
-            'which ones digit comes next?',
+        prompt: '$n ends in $ones. Count up 1. What comes after $ones?',
         answer: '${ones + 1}',
         distractors: _distinctIntStrings(ones + 1, [
           if (ones > 0) '${ones - 1}', // counted down
@@ -194,7 +192,7 @@ List<WalkthroughStep> _evenOddSteps(int n) {
         diagram: diagram,
       );
   final lastDigit = WalkthroughStep(
-    prompt: 'Only the last digit decides. What is the last digit of $n?',
+    prompt: 'Only the last digit decides. What is the last digit?',
     answer: '$last',
     distractors: _distinctIntStrings(last, ['${n ~/ 10}', '$n']),
     entry: StepEntry.keypad,
@@ -206,8 +204,7 @@ List<WalkthroughStep> _evenOddSteps(int n) {
     return [
       lastDigit,
       verdict(
-        'A last digit of 0 means full tens, all in pairs. '
-        'Is $n even or odd?',
+        'It ends in 0: full tens, all in pairs. Is $n even or odd?',
         diagram: WorkBoardSpec(
           lines: [
             WorkLine('$n'),
@@ -234,8 +231,8 @@ List<WalkthroughStep> _evenOddSteps(int n) {
     verdict(
       twoDigit
           ? (isEven
-                ? 'The last digit is all pairs. Is $n even or odd?'
-                : 'The last digit has one left over. Is $n even or odd?')
+                ? '$last is all pairs, none left over. Is $n even or odd?'
+                : '$last has one left over. Is $n even or odd?')
           : (isEven
                 ? 'All are in pairs. Is $n even or odd?'
                 : 'One is left over. Is $n even or odd?'),
@@ -594,7 +591,7 @@ GeneratedQuestion commutativeAdd(Random rand) {
         ),
       WalkthroughStep(
         prompt: a == b
-            ? 'Both sums add the same numbers. What goes in the blank?'
+            ? 'Both sums add the same numbers. What is the sum?'
             : 'Same numbers, other order: same sum. What is it?',
         answer: '$sum',
         distractors: _distinctIntStrings(sum, [
@@ -723,13 +720,17 @@ List<WalkthroughStep> _mentalTenHundredSteps(
   final before = crosses ? base ~/ 10 : digit;
   final after = isAdd ? before + 1 : before - 1;
   final ones = base % 10;
+  final onesWord = ones == 1 ? 'one' : 'ones';
   final working = '$before ${units(before)} $op 1 ${units(1)}';
   return [
     WalkthroughStep(
       prompt: crosses
-          ? '$base is $before tens and $ones ones. How many tens now?'
-          : 'Only the ${units(2)} change. $base has $before ${units(before)}. '
-                'How many now?',
+          ? (ones == 0
+                ? '$base is $before tens. How many tens now?'
+                : '$base is $before tens and $ones $onesWord. '
+                      'How many tens now?')
+          : 'Only the ${units(2)} digit changes. It is $before. '
+                'What does it become?',
       answer: '$after',
       distractors: _distinctIntStrings(after, [
         if (!isAdd || before > 0) '${isAdd ? before - 1 : before + 1}',
@@ -747,7 +748,8 @@ List<WalkthroughStep> _mentalTenHundredSteps(
       prompt: crosses
           ? (ones == 0
                 ? '$after tens is what number?'
-                : '$after tens and $ones ones. What number is that?')
+                : '$after tens and $ones $onesWord. '
+                      'What number is that?')
           : (after == 0
                 ? 'No ${units(2)} are left, only the rest. What is the answer?'
                 : 'The other digits stay the same. What is the answer?'),
