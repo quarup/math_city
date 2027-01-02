@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
+import 'package:math_city/domain/questions/generators/mult_fact_steps.dart';
 
 /// G3 multiplication-fact fill-in. Per-factor ×N tables and the algebraic
 /// properties (commutative, associative, distributive-style missing factor).
@@ -53,6 +54,8 @@ GeneratedQuestion Function(Random rand) _multFactsRow(int n, String conceptId) {
       // Same factor order as the prompt — flipping it mid-explanation
       // read as a different fact.
       explanation: ['$lhs = $correct'],
+      // A known fact plus a bit, in the factor order of the prompt.
+      steps: swap ? multFactSteps(b, n) : multFactSteps(n, b),
     );
   };
 }
@@ -211,6 +214,37 @@ GeneratedQuestion commutativeMult(Random rand) {
       'Multiplication is commutative: $a × $b = $b × $a.',
       'Both equal $correct.',
     ],
+    // What changed between the two lines, then the product it leaves alone.
+    steps: [
+      WalkthroughStep(
+        prompt: 'Both lines multiply $a and $b. What is different?',
+        answer: 'Only the order',
+        distractors: const ['The numbers', 'The answer', 'Nothing'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('$a × $b = $correct'),
+            WorkLine('$b × $a = ?'),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'Swapping the order keeps the answer. So what is it?',
+        answer: '$correct',
+        distractors: stepDistractors([
+          a + b, // wrong operation
+          a, // gave one of the factors
+          b,
+        ], answer: correct),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('$a × $b = $correct'),
+            WorkLine('$b × $a = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
+    ],
   );
 }
 
@@ -253,6 +287,37 @@ GeneratedQuestion associativeMult(Random rand) {
     explanation: [
       'Associative: regrouping factors gives the same product.',
       '$lhs = $rhs = $product.',
+    ],
+    // What changed between the two lines, then the product it leaves alone.
+    steps: [
+      WalkthroughStep(
+        prompt: 'Both lines multiply $a, $b and $c in that order. What moved?',
+        answer: 'Only the parentheses',
+        distractors: const ['The numbers', 'The answer', 'Nothing'],
+        entry: StepEntry.choices,
+        answerFormat: AnswerFormat.string,
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('$lhs = $product'),
+            WorkLine('$rhs = ?'),
+          ],
+        ),
+      ),
+      WalkthroughStep(
+        prompt: 'Moving the parentheses keeps the answer. So what is it?',
+        answer: '$product',
+        distractors: stepDistractors([
+          a * b + c, // forgot to multiply the last
+          a + b * c, // forgot the first
+          a + b + c, // added everything
+        ], answer: product),
+        diagram: WorkBoardSpec(
+          lines: [
+            WorkLine('$lhs = $product'),
+            WorkLine('$rhs = ?', mark: DiagramMark.asking),
+          ],
+        ),
+      ),
     ],
   );
 }

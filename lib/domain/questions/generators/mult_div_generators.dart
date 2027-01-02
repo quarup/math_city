@@ -1,8 +1,10 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/column_form.dart';
+import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
+import 'package:math_city/domain/questions/generators/mult_fact_steps.dart';
 
 /// Multiplication facts up to 100. Operands ∈ [2, 9] (skip ×0 and ×1).
 GeneratedQuestion multFactsWithin100(Random rand) {
@@ -15,6 +17,8 @@ GeneratedQuestion multFactsWithin100(Random rand) {
     correctAnswer: correct.toString(),
     distractors: integerDistractors(correct, rand),
     explanation: ['$a × $b = $correct'],
+    // A known fact plus a bit, on the fact's array.
+    steps: multFactSteps(a, b),
   );
 }
 
@@ -32,6 +36,57 @@ GeneratedQuestion divFactsWithin100(Random rand) {
       '$dividend ÷ $divisor = $quotient',
       'Check: $quotient × $divisor = $dividend',
     ],
+    // The multiplication it undoes, as groups in an array: the kid can
+    // count the groups when the fact will not come.
+    steps: [_groupsOfDivisorStep(dividend, divisor, quotient)],
+  );
+}
+
+/// The one step of a division fact: `? × divisor = dividend`, on an array
+/// of the dividend in groups of the divisor. The groups are rows, or
+/// columns when that keeps the array wider than tall (a tall one is shrunk
+/// to fit above the number pad). 81 ÷ 9 goes on a work board: 9 squares
+/// and a bracket are wider than a small phone.
+WalkthroughStep _groupsOfDivisorStep(int dividend, int divisor, int quotient) {
+  final distractors = stepDistractors([
+    divisor, // gave the size of a group
+    quotient + 1,
+    if (quotient > 1) quotient - 1,
+    quotient + 2, // never 0 groups
+    quotient + 3,
+  ], answer: quotient);
+  final asks =
+      '$dividend\u00A0÷\u00A0$divisor asks '
+      '?\u00A0×\u00A0$divisor = $dividend.';
+  if (quotient == 9 && divisor == 9) {
+    return WalkthroughStep(
+      prompt: 'What number times $divisor makes $dividend?',
+      answer: '$quotient',
+      distractors: distractors,
+      diagram: WorkBoardSpec(
+        lines: [
+          WorkLine('$dividend ÷ $divisor = ?'),
+          WorkLine('? × $divisor = $dividend', mark: DiagramMark.asking),
+        ],
+      ),
+    );
+  }
+  // The 9, if there is one, runs down the screen.
+  final asRows = divisor != 9 && (quotient == 9 || quotient <= divisor);
+  return WalkthroughStep(
+    prompt:
+        '$asks How many ${asRows ? 'rows' : 'columns'} of $divisor '
+        'are there?',
+    answer: '$quotient',
+    distractors: distractors,
+    diagram: AreaGridSpec(
+      rows: asRows ? quotient : divisor,
+      cols: asRows ? divisor : quotient,
+      shadedRows: asRows ? quotient : divisor,
+      shadedCols: asRows ? divisor : quotient,
+      rowsMark: asRows ? DiagramMark.asking : DiagramMark.worked,
+      colsMark: asRows ? DiagramMark.worked : DiagramMark.asking,
+    ),
   );
 }
 
