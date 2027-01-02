@@ -34,10 +34,11 @@ class Players extends Table {
   IntColumn get lifetimeCoinsEarned =>
       integer().withDefault(const Constant(0))();
 
-  /// Coins refunded by cancelled construction sites, waiting to be put into
+  /// Coins refunded by cancelled construction sites, and half the price of
+  /// finished buildings taken down (§8.11, 2027-01-02), waiting to be put into
   /// another site with *Use credit* (city_builder.md §8.11, revised
   /// 2026-09-20). Only ever filled by a refund — never by play — so it stays
-  /// at 0 for a player who never cancels, and the UI hides it then.
+  /// at 0 for a player who never does either, and the UI hides it then.
   IntColumn get creditBalance => integer().withDefault(const Constant(0))();
 
   /// Consecutive correct answers: +1 per correct, reset to 0 on a wrong one.
@@ -216,8 +217,8 @@ class BuildingPlacements extends Table {
 /// [goalKind] says which columns apply. A row exists from placement until
 /// the site opens (its coins become a `BuildingPlacements` /
 /// `OwnedLandBlocks` row and this row is deleted). There is deliberately no
-/// status column: v1 has no cancel, so a site's only exits are *moved* and
-/// *opened*. Domain rules live in `lib/domain/city/construction_site.dart`;
+/// status column: a site's only exits are *moved*, *opened* and *cancelled*
+/// (the row is deleted). Domain rules live in `lib/domain/city/construction_site.dart`;
 /// `lib/data/construction_sites.dart` maps rows to that value type.
 @DataClassName('ConstructionSiteRow')
 class ConstructionSites extends Table {
@@ -250,6 +251,31 @@ class ConstructionSites extends Table {
 
   /// The player's round clock when the site was started.
   IntColumn get startedAtRound => integer()();
+}
+
+/// The last building each city took down, kept so *Put it back* can restore
+/// it exactly (city_builder.md §8.11): at most one row per city, replaced
+/// by the next demolition and dropped once the refund has been spent.
+@DataClassName('DemolishedBuildingRow')
+class DemolishedBuildings extends Table {
+  IntColumn get cityId => integer().references(Cities, #id)();
+
+  /// The placement's own id, reused on restore: the sprite variant and the
+  /// night lights hang off it. (Ids autoincrement, so it is never taken.)
+  IntColumn get placementId => integer()();
+  TextColumn get buildingTypeId => text()();
+  IntColumn get gridX => integer()();
+  IntColumn get gridY => integer()();
+  IntColumn get placedAtRound => integer()();
+
+  /// Credit given for it, taken back on restore.
+  IntColumn get refund => integer()();
+
+  /// The city's population just before, so the residents come back too.
+  IntColumn get population => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {cityId};
 }
 
 /// Award log for the band-crossing coin bonus (see
@@ -327,6 +353,7 @@ class StoryBeatStates extends Table {
     OwnedLandBlocks,
     BuildingPlacements,
     ConstructionSites,
+    DemolishedBuildings,
     ConceptBandMilestones,
     StoryBeatStates,
     AppSettings,
@@ -336,7 +363,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 22;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -536,6 +563,11 @@ class AppDatabase extends _$AppDatabase {
           'first_try_correct_mc = questions_correct, '
           'first_try_correct_keypad = MAX(0, questions_correct - 5)',
         );
+      }
+      if (from < 23) {
+        // v23: taking buildings down. One new table holding what *Put it
+        // back* restores; additive, nothing is wiped.
+        await m.createTable(demolishedBuildings);
       }
     },
   );
@@ -860,6 +892,7 @@ class AppDatabase extends _$AppDatabase {
   /// city debug sheet.
   Future<void> resetCityForPlayer(int playerId) => transaction(() async {
     final city = await cityForPlayer(playerId);
+    await forgetDemolished(city.id);
     await (delete(
       constructionSites,
     )..where((t) => t.cityId.equals(city.id))).go();
@@ -1169,6 +1202,91 @@ class AppDatabase extends _$AppDatabase {
         )..where((t) => t.id.equals(siteId))).go();
         if (site.paidCoins > 0) await addCredit(playerId, site.paidCoins);
         return site.paidCoins;
+      });
+
+  /// Takes a finished building down: the placement goes, [refund] comes back
+  /// as credit, and what *Put it back* needs is remembered (replacing the
+  /// city's previous one). Transactional. Returns false when the building is
+  /// gone already, or an open site depends on it (it is being upgraded, or
+  /// hosts a party).
+  Future<bool> demolishBuilding(
+    int placementId, {
+    required int playerId,
+    required int refund,
+  }) => transaction(() async {
+    final p = await (select(
+      buildingPlacements,
+    )..where((t) => t.id.equals(placementId))).getSingleOrNull();
+    if (p == null) return false;
+    final sites = await sitesForCity(p.cityId);
+    if (sites.any(
+      (s) =>
+          s.upgradesFromPlacementId == placementId ||
+          s.venuePlacementId == placementId,
+    )) {
+      return false;
+    }
+    final city = await (select(
+      cities,
+    )..where((t) => t.id.equals(p.cityId))).getSingle();
+    await into(demolishedBuildings).insertOnConflictUpdate(
+      DemolishedBuildingsCompanion.insert(
+        cityId: Value(p.cityId),
+        placementId: p.id,
+        buildingTypeId: p.buildingTypeId,
+        gridX: p.gridX,
+        gridY: p.gridY,
+        placedAtRound: p.placedAtRound,
+        refund: refund,
+        population: city.population,
+      ),
+    );
+    await (delete(
+      buildingPlacements,
+    )..where((t) => t.id.equals(placementId))).go();
+    await addCredit(playerId, refund);
+    return true;
+  });
+
+  /// The building *Put it back* would restore, or null.
+  Future<DemolishedBuildingRow?> demolishedForCity(int cityId) => (select(
+    demolishedBuildings,
+  )..where((t) => t.cityId.equals(cityId))).getSingleOrNull();
+
+  Future<void> forgetDemolished(int cityId) => (delete(
+    demolishedBuildings,
+  )..where((t) => t.cityId.equals(cityId))).go();
+
+  /// Undoes the city's last demolition: the same placement returns to the
+  /// same spot, with its age and the city's residents, and the refund is
+  /// taken back. Transactional. Returns false when there is nothing to
+  /// restore or the refund has been spent. The caller has checked the plot
+  /// is still free.
+  Future<bool> putBackDemolished(int cityId, {required int playerId}) =>
+      transaction(() async {
+        final d = await demolishedForCity(cityId);
+        if (d == null) return false;
+        final player = await getPlayerById(playerId);
+        if (player.creditBalance < d.refund) return false;
+        await into(buildingPlacements).insert(
+          BuildingPlacementsCompanion.insert(
+            id: Value(d.placementId),
+            cityId: cityId,
+            buildingTypeId: d.buildingTypeId,
+            gridX: d.gridX,
+            gridY: d.gridY,
+            placedAtRound: d.placedAtRound,
+          ),
+        );
+        await addCredit(playerId, -d.refund);
+        final city = await (select(
+          cities,
+        )..where((t) => t.id.equals(cityId))).getSingle();
+        if (city.population < d.population) {
+          await setCityPopulation(cityId, d.population);
+        }
+        await forgetDemolished(cityId);
+        return true;
       });
 
   /// Opens a full site: a building site becomes a placement (removing the

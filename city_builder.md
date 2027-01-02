@@ -1123,10 +1123,29 @@ tutorial item is folded into this.
   only come from answering questions, so moving them between sites can't be
   gamed, and a haircut would only punish a change of mind. No confirm
   dialog on *Use N* (it's fully reversible via cancel); one on cancelling a
-  site with coins in it. **Finished buildings can't be sold** — they have
-  already paid out population, unlocks and beats. The `ConstructionSites`
+  site with coins in it. The `ConstructionSites`
   row still carries no status column — its exits are *moved*, *opened* and
   now *cancelled* (deleted).
+- ~~**Sell a finished building?**~~ **Revised 2027-01-02: a finished building
+  can be taken down for half its full price** (`coinCost ~/ 2`, so upgrades
+  count), paid as the same credit. Half, unlike a site's 100 %, because the
+  building has already paid out population, unlocks and beats. Chosen over
+  two rounds of mocks. Kids tap through pop-ups, so a confirmation alone is
+  not the guard; in order:
+  (1) the bin is **inside Move**, at the left end of the *Moving …* bar, and
+  adds no height to any bar; (2) the sheet's big green button is *Keep it*,
+  and going through with it takes a **1.5 s press and hold**; (3) *Put it
+  back* floats over the map above the catalog and restores the same
+  placement (spot, age, sprite, residents) for the refund. The offer
+  survives a restart (`DemolishedBuildings`, schema v23, one row per city).
+  It hides while the plot is in use and ends when the refund is spent or
+  another building is taken down. Not offered for the civic core, in
+  chapter one, or while the building is being upgraded or hosting a party.
+  The sheet warns when the town would run short of a gating service.
+  Residents leave through the normal population tick, and letters are
+  re-evaluated, so a town that took down its only power plant is asked for
+  one again. Rules in
+  [demolition.dart](lib/domain/city/demolition.dart).
 - **Question screens** full-screen (default) vs. drawn over the zoomed city.
 - **Stage thresholds** (0 / ⅓ / ⅔ / done is a draft) and whether a stage swap
   deserves a small animation.
