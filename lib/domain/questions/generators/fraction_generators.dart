@@ -708,6 +708,7 @@ List<WalkthroughStep> _likeDenomSteps({
           '${result + 1}/$denominator',
         ],
         answerFormat: AnswerFormat.fraction,
+        answerShape: lowestTermsShape(correct),
         diagram: WorkBoardSpec(
           lines: [
             problem,
@@ -1671,6 +1672,9 @@ GeneratedQuestion multFractionsProper(Random rand) {
         answer: correct,
         distractors: lastStepDistractors,
         answerFormat: AnswerFormat.fraction,
+        answerShape: needsSimplifying
+            ? lowestTermsShape(correct)
+            : AnswerShape.any,
         diagram: productGrid(
           overlap: DiagramMark.worked,
           whole: DiagramMark.worked,

@@ -294,6 +294,9 @@ List<WalkthroughStep> _rationalAddSubSteps(
         answer: correct,
         distractors: slips,
         answerFormat: AnswerFormat.fraction,
+        answerShape: correct == unreduced
+            ? AnswerShape.any
+            : lowestTermsShape(correct),
         diagram: WorkBoardSpec(
           lines: [
             problem,
@@ -647,6 +650,7 @@ List<WalkthroughStep> _rationalMulDivSteps(
           Fraction(result.numerator + 1, result.denominator),
         ]),
         answerFormat: AnswerFormat.fraction,
+        answerShape: reduces ? lowestTermsShape(correct) : AnswerShape.any,
         diagram: WorkBoardSpec(
           lines: [
             ...given,

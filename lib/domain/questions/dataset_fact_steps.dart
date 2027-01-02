@@ -232,7 +232,7 @@ _readRounding(DatasetQuestion q) {
 /// other question, which keeps its own lines.
 List<String>? datasetRoundingReason(DatasetQuestion q) {
   final r = _readRounding(q);
-  if (r == null) return null;
+  if (r == null) return _decimalRoundingReason(q);
   String show(int v) => r.plain ? '$v' : formatWithCommas(v);
   if (show(r.correct) != q.correctAnswer) return null;
   final factor = show(r.factor);
@@ -247,6 +247,22 @@ List<String>? datasetRoundingReason(DatasetQuestion q) {
     correct: q.correctAnswer,
     other: show(r.correct > r.n ? r.below : r.below + r.factor),
   );
+}
+
+List<String>? _decimalRoundingReason(DatasetQuestion q) {
+  final m = _roundTo.firstMatch(q.prompt);
+  final text = m?[1];
+  final scale = _decimalPlaces[m?[3]];
+  if (text == null || scale == null) return null;
+  final point = text.indexOf('.');
+  final next = point + 1 + scale;
+  if (point < 0 || next >= text.length) return null;
+  final way = '56789'.contains(text[next]) ? 'up' : 'down';
+  final check = 'Look one place to the right of the ${m![3]}s';
+  return [
+    '$check: it is ${text[next]}, so round $way.',
+    '$text rounds to ${q.correctAnswer}.',
+  ];
 }
 
 List<WalkthroughStep>? _roundWholeSteps(DatasetQuestion q) {

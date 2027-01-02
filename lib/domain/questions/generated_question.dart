@@ -153,3 +153,9 @@ class GeneratedQuestion {
   /// All four choices unsorted — callers should shuffle before displaying.
   List<String> get allChoices => [correctAnswer, ...distractors];
 }
+
+/// The shape for a step that asks for [answer] in lowest terms: that form
+/// and no other. Over one whole the lesson isn't which way it is written
+/// (5/4 or 1 1/4), so there any equal value will do.
+AnswerShape lowestTermsShape(String answer) =>
+    answer.contains(' ') ? AnswerShape.any : AnswerShape.exactString;

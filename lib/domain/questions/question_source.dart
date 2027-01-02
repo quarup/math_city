@@ -27,7 +27,21 @@ class QuestionSource {
   QuestionSource({
     required this.registry,
     required Map<String, List<DatasetQuestion>> datasetByConcept,
-  }) : _datasetByConcept = Map.unmodifiable(datasetByConcept);
+  }) : _datasetByConcept = Map.unmodifiable({
+         for (final MapEntry(:key, :value) in datasetByConcept.entries)
+           key: key.startsWith('place_value_')
+               ? value.where(_asksOneDigit).toList()
+               : value,
+       });
+
+  /// Whether a place-value item tells the places apart: the hundreds digit
+  /// of 884 is right even for a kid who read the tens.
+  static bool _asksOneDigit(DatasetQuestion q) {
+    final number = _longNumber.firstMatch(q.prompt.replaceAll(',', ''))?[0];
+    return number == null || q.correctAnswer.allMatches(number).length <= 1;
+  }
+
+  static final _longNumber = RegExp(r'\d{2,}');
 
   /// Pool size at which the dataset share saturates at 50%. A pool of
   /// [poolSaturationSize] or more yields a 50/50 mix; a pool of `k <

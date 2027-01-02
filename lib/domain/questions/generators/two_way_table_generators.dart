@@ -362,6 +362,7 @@ GeneratedQuestion twoWayRelativeFrequency(Random rand) {
           answer: correct,
           distractors: _simplifySlips(numerator, denominator),
           answerFormat: AnswerFormat.fraction,
+          answerShape: AnswerShape.exactString,
           diagram: table(
             cellMarks: [
               TwoWayCellMark(r, c, DiagramMark.worked),

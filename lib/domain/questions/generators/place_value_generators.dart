@@ -243,25 +243,19 @@ GeneratedQuestion _placeValueGen({
 
 /// 2-digit place value: "What digit is in the (ones|tens) place of 47?"
 GeneratedQuestion placeValue2digit(Random rand) {
-  final n = 10 + rand.nextInt(90); // 10..99
+  final (n, place) = _numberAndPlace(rand, digits: 2);
   return _placeValueGen(
     rand: rand,
     conceptId: 'place_value_2digit',
     n: n,
     maxPlace: 1,
+    askedPlace: place,
   );
 }
 
-/// 3-digit place value: ones / tens / hundreds. The asked digit is in the
-/// number only once: in 114, a kid who mixes up the tens and the hundreds
-/// would still be right.
+/// 3-digit place value: ones / tens / hundreds.
 GeneratedQuestion placeValue3digit(Random rand) {
-  int n;
-  int place;
-  do {
-    n = 100 + rand.nextInt(900); // 100..999
-    place = rand.nextInt(3);
-  } while ('${_digitAt(n, place)}'.allMatches('$n').length > 1);
+  final (n, place) = _numberAndPlace(rand, digits: 3);
   return _placeValueGen(
     rand: rand,
     conceptId: 'place_value_3digit',
@@ -274,16 +268,27 @@ GeneratedQuestion placeValue3digit(Random rand) {
 /// Multi-digit place value: 4–7 digit numbers, places up to millions.
 GeneratedQuestion placeValueMultidigit(Random rand) {
   // 4..7 digits — randomly chosen so each place name surfaces.
-  final digits = 4 + rand.nextInt(4); // 4..7
-  final lo = _pow10(digits - 1);
-  final hi = _pow10(digits) - 1;
-  final n = lo + rand.nextInt(hi - lo + 1);
+  final digits = 4 + rand.nextInt(4);
+  final (n, place) = _numberAndPlace(rand, digits: digits);
   return _placeValueGen(
     rand: rand,
     conceptId: 'place_value_multidigit',
     n: n,
     maxPlace: digits - 1,
+    askedPlace: place,
   );
+}
+
+/// A number of [digits] digits and the place to ask about. The asked digit
+/// is in the number only once: in 114, a kid who mixes up the tens and the
+/// hundreds would still be right.
+(int, int) _numberAndPlace(Random rand, {required int digits}) {
+  final lo = _pow10(digits - 1);
+  while (true) {
+    final n = lo + rand.nextInt(lo * 9);
+    final place = rand.nextInt(digits);
+    if ('${_digitAt(n, place)}'.allMatches('$n').length == 1) return (n, place);
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────

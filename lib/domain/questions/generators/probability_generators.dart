@@ -301,6 +301,7 @@ GeneratedQuestion probabilitySimpleEvent(Random rand) {
             if (!f.equalsByValue(reduced)) '${f.numerator}/${f.denominator}',
         }.take(3).toList(),
         answerFormat: AnswerFormat.fraction,
+        answerShape: AnswerShape.exactString,
         diagram: useSpinner
             ? SpinnerSpec(
                 sectors: sectors,
