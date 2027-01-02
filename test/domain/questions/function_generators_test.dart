@@ -155,7 +155,7 @@ void main() {
 
     test('correct answer is the function with the greater slope', () {
       final re = RegExp(
-        r'^Function f: (.+?)\. Function g: (.+?)\. '
+        r'^Function f: (.+?)\.\nFunction g: (.+?)\.\n'
         r'Which has the greater rate of change\?$',
       );
       final allReps = <String>{};

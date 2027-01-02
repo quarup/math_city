@@ -684,7 +684,7 @@ GeneratedQuestion compareFunctionsRepresentations(Random rand) {
   return GeneratedQuestion(
     conceptId: 'compare_functions_representations',
     prompt:
-        'Function f: $fDesc. Function g: $gDesc. '
+        '$story\n'
         'Which has the greater rate of change?',
     steps: steps,
     correctAnswer: correct,

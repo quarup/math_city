@@ -1182,7 +1182,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
               constraints: BoxConstraints(
                 maxHeight:
                     box.maxHeight *
-                    (question.prompt.length > 150 ? 0.62 : 0.45),
+                    (question.prompt.length > 110 ? 0.62 : 0.45),
               ),
               child: card,
             ),
