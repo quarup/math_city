@@ -179,7 +179,10 @@ void main() {
   }
 
   Future<void> tapChoice(WidgetTester tester, String label) async {
-    final button = find.widgetWithText(OutlinedButton, label);
+    final button = find.widgetWithText(
+      OutlinedButton,
+      keepTogether(label),
+    );
     expect(button, findsOneWidget, reason: 'choice "$label"');
     await tester.ensureVisible(button);
     await tester.tap(button);

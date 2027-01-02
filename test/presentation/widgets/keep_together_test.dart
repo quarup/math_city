@@ -10,6 +10,14 @@ void main() {
     );
   });
 
+  test('a hyphen for minus becomes the minus sign, other hyphens stay', () {
+    expect(keepTogether('14 − -3'), '14 − −3');
+    expect(
+      keepTogether('twenty-one, 3-digit, 2020-21'),
+      'twenty-one, 3-digit, 2020-21',
+    );
+  });
+
   test('ordinary words are left alone', () {
     for (final s in [
       '3 girls have 4 maps',

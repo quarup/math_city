@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:math_city/presentation/theme/app_palette.dart';
+import 'package:math_city/presentation/widgets/keep_together.dart';
 import 'package:math_city/presentation/widgets/math_text.dart';
 import 'package:math_city/services/tts_service.dart';
 
@@ -195,7 +196,7 @@ class SpokenWords extends StatelessWidget {
             ? progress.token
             : null;
         return MathText(
-          text,
+          keepTogether(text),
           style: style,
           textAlign: textAlign,
           highlight: token == null

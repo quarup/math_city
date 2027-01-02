@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/count_of.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
@@ -361,10 +362,11 @@ List<WalkthroughStep> _compare2digitSteps(
 /// Place-value comparison hint for two distinct 2-digit numbers.
 String _tensComparisonHint(int lo, int hi) {
   if (lo ~/ 10 != hi ~/ 10) {
-    return 'Compare tens: ${lo ~/ 10} tens is less than ${hi ~/ 10} tens, '
+    return 'Compare tens: ${countOf(lo ~/ 10, 'tens')} '
+        'is less than ${countOf(hi ~/ 10, 'tens')}, '
         'so $lo < $hi.';
   }
-  return 'Both have ${lo ~/ 10} tens, so compare ones: '
+  return 'Both have ${countOf(lo ~/ 10, 'tens')}, so compare ones: '
       '${lo % 10} < ${hi % 10}, so $lo < $hi.';
 }
 
@@ -656,6 +658,9 @@ GeneratedQuestion subMultiplesOf10(Random rand) {
     b = (rand.nextInt(9) + 1) * 10;
   } while (a <= b);
   final correct = a - b;
+  final tensLine =
+      '${countOf(a ~/ 10, 'tens')} − ${countOf(b ~/ 10, 'tens')} '
+      '= ${countOf((a - b) ~/ 10, 'tens')} = $correct.';
   return GeneratedQuestion(
     conceptId: 'sub_multiples_of_10',
     prompt: '$a − $b = ?',
@@ -667,7 +672,7 @@ GeneratedQuestion subMultiplesOf10(Random rand) {
       '${a ~/ 10 - b ~/ 10}', // dropped the zero
     ]),
     explanation: [
-      '${a ~/ 10} tens − ${b ~/ 10} tens = ${(a - b) ~/ 10} tens = $correct.',
+      tensLine,
     ],
     steps: subtractionFactSteps(a, b),
   );

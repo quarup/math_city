@@ -23,7 +23,6 @@ import 'package:math_city/presentation/result/result_screen.dart';
 import 'package:math_city/presentation/theme/app_palette.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 import 'package:math_city/presentation/widgets/coin_icon.dart';
-import 'package:math_city/presentation/widgets/keep_together.dart';
 import 'package:math_city/presentation/widgets/on_side.dart';
 import 'package:math_city/presentation/widgets/site_progress_bar.dart';
 import 'package:math_city/presentation/widgets/speech.dart';
@@ -1452,7 +1451,7 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
                     children: [
                       DiagramRenderer(
                         spec: diagram,
-                        room: step == null ? null : constraints.biggest,
+                        room: constraints.biggest,
                         stepInput: step == null
                             ? null
                             : step.entry == StepEntry.inPlace
@@ -1804,7 +1803,7 @@ class _PromptCard extends StatelessWidget {
                 horizontal: step ? 16 : 20,
               ),
               child: SpokenWords(
-                keepTogether(prompt),
+                prompt,
                 itemId: 'prompt',
                 style: style?.copyWith(fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:math_city/domain/questions/column_form.dart';
+import 'package:math_city/domain/questions/count_of.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
@@ -249,8 +250,9 @@ GeneratedQuestion add2digitMultipleOf10(Random rand) {
   final correct = a + b;
   // Tens method, mirroring sub_multiples_of_10's explanation style.
   final tensLine =
-      'Only the tens change: ${a ~/ 10} tens + ${b ~/ 10} tens '
-      '= ${correct ~/ 10} tens.';
+      'Only the tens change: '
+      '${countOf(a ~/ 10, 'tens')} + ${countOf(b ~/ 10, 'tens')} '
+      '= ${countOf(correct ~/ 10, 'tens')}.';
   return GeneratedQuestion(
     conceptId: 'add_2digit_multiple_of_10',
     prompt: '$a + $b = ?',
@@ -553,13 +555,16 @@ GeneratedQuestion readWrite3digit(Random rand) {
     '${h}0$t$o', // mis-heard the hundred as thousand
   ];
   final distractors = _distinctStrings(correct, candidates);
+  final parts =
+      '${countOf(h, 'hundreds')}, ${countOf(t, 'tens')}, '
+      '${countOf(o, 'ones')} → $correct.';
   return GeneratedQuestion(
     conceptId: 'read_write_3digit',
     prompt: 'Which number is “$words”?',
     correctAnswer: correct,
     distractors: distractors,
     steps: _readWrite3digitSteps(n, words, distractors),
-    explanation: ['$h hundreds, $t tens, $o ones → $correct.'],
+    explanation: [parts],
     // "Which number…" presupposes the choice list — force MC.
     multipleChoiceOnly: true,
   );

@@ -68,6 +68,7 @@ WIDGET_TO_FILE = {
     # The working shown during a walk-through (plan.md Phase 15).
     "WorkBoard": "work_board",
     "ScaleScene": "scale_scene",
+    "Sketch": "sketch",
     "DoubleNumberLine": "double_number_line",
     "Box3D": "box_3d",
     "Circle": "circle",

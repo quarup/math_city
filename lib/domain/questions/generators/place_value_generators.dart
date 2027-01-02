@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/count_of.dart';
 import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
@@ -567,13 +568,16 @@ GeneratedQuestion expandedForm3digit(Random rand) {
     ),
   ];
 
+  final splitLine =
+      '$n has ${countOf(hundreds, 'hundreds')}, ${countOf(tens, 'tens')}, '
+      'and ${countOf(ones, 'ones')}';
   return GeneratedQuestion(
     conceptId: 'expanded_form_3digit',
     prompt: 'Write $n in expanded form.',
     correctAnswer: correct,
     distractors: distractors,
     explanation: [
-      '$n has $hundreds hundreds, $tens tens, and $ones ones.',
+      '$splitLine.',
       '= ${hundreds * 100} + ${tens * 10} + $ones.',
     ],
     steps: steps,
