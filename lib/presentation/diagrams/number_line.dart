@@ -23,7 +23,8 @@ class NumberLine extends StatelessWidget {
           lineColor: theme.colorScheme.onSurface,
           markColor: theme.colorScheme.primary,
           hopColor: theme.colorScheme.tertiary,
-          textStyle: theme.textTheme.bodySmall ?? const TextStyle(fontSize: 12),
+          textStyle:
+              theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14),
         ),
         size: Size.infinite,
       ),
@@ -279,8 +280,9 @@ class _NumberLinePainter extends CustomPainter {
   )..layout();
 
   static String _formatValue(num v) {
-    if (v is int || v == v.toInt()) return v.toInt().toString();
-    return v.toStringAsFixed(1);
+    final text = v == v.toInt() ? '${v.toInt()}' : v.toStringAsFixed(1);
+    // A true minus, as in the prompts and the walk-through labels.
+    return text.replaceFirst('-', '−');
   }
 
   @override

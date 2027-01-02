@@ -196,9 +196,7 @@ void main() {
   }) async {
     final answer = right ? q.correctAnswer : q.distractors.first;
     final usesPad =
-        keypad &&
-        !q.multipleChoiceOnly &&
-        formatSupportsKeypad(q.answerFormat);
+        keypad && !q.multipleChoiceOnly && formatSupportsKeypad(q.answerFormat);
     // A scratch-pad question on a phone folds its keypad behind Answer.
     final open = find.text('Answer');
     if (usesPad && open.evaluate().isNotEmpty) {
