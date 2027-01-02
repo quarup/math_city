@@ -21,6 +21,28 @@ const _lengthItems = [
   ('hose', 'm'),
 ];
 
+/// First step of a one-operation story: choose what to do with its two
+/// numbers, with the sentence that says so lit up.
+WalkthroughStep _chooseOperationStep({
+  required String prompt,
+  required String story,
+  required String highlight,
+  required int a,
+  required int b,
+  required bool isAdd,
+}) => WalkthroughStep(
+  prompt: prompt,
+  answer: isAdd ? '$a + $b' : '$a − $b',
+  distractors: [
+    if (isAdd) '$a − $b' else '$a + $b',
+    // Equal numbers would repeat one of the texts above.
+    if (a != b) '$b − $a',
+  ],
+  entry: StepEntry.choices,
+  answerFormat: AnswerFormat.string,
+  diagram: WorkBoardSpec(story: story, storyHighlights: [highlight]),
+);
+
 /// "Maria has a rope that is 25 cm long. She buys 15 cm more. How long
 /// is the rope now?" → 40. Single-step length word problem, balanced
 /// 50/50 between + and −.
@@ -30,8 +52,8 @@ GeneratedQuestion lengthWordProblems(Random rand) {
   final name = pickRandom(wordProblemNames, rand);
   // Spell the unit out in prose — 'in 31 cm?' read awkwardly.
   final unit = switch (item.$2) {
-    'cm' => 'centimetres',
-    'm' => 'metres',
+    'cm' => 'centimeters',
+    'm' => 'meters',
     _ => item.$2,
   };
   late int a;
@@ -56,6 +78,40 @@ GeneratedQuestion lengthWordProblems(Random rand) {
         '$name cuts off $b $unit. '
         'How long is the ${item.$1} now, in $unit?';
   }
+  final change = isAdd ? 'attaches $b $unit more' : 'cuts off $b $unit';
+  final steps = [
+    _chooseOperationStep(
+      prompt: 'Does the ${item.$1} get longer or shorter? Pick one.',
+      story: prompt,
+      highlight: change,
+      a: a,
+      b: b,
+      isAdd: isAdd,
+    ),
+    WalkthroughStep(
+      prompt: isAdd
+          ? '$b $unit longer. How long is the ${item.$1} now?'
+          : '$b $unit shorter. How long is the ${item.$1} now?',
+      answer: '$correct',
+      distractors: stepDistractors([
+        if (isAdd) (a - b).abs() else a + b,
+        correct + 10,
+        if (correct > 10) correct - 10,
+      ], answer: correct),
+      diagram: WorkBoardSpec(
+        story: prompt,
+        lines: [
+          WorkLine(
+            '$a ${isAdd ? "+" : "−"} $b = ?',
+            mark: DiagramMark.asking,
+          ),
+        ],
+      ),
+      practices: !isAdd
+          ? 'sub_within_100'
+          : (correct <= 100 ? 'add_within_100' : null),
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'length_word_problems',
     prompt: prompt,
@@ -65,6 +121,7 @@ GeneratedQuestion lengthWordProblems(Random rand) {
       rand,
       misconception: isAdd ? (a - b).abs() : a + b,
     ),
+    steps: steps,
     explanation: [
       '$a ${isAdd ? "+" : "−"} $b = $correct $unit.',
     ],
@@ -91,17 +148,69 @@ GeneratedQuestion liquidVolumeMass(Random rand) {
   final start = rand.nextInt(900) + 100; // 100..999
   final removed = rand.nextInt(start - 50) + 25; // 25..(start-25)
   final correct = start - removed;
+  final story =
+      'A ${s.$1} has $start ${s.$3} ${s.$4}. $name ${s.$2} $removed ${s.$3}. '
+      'How much is left, in ${s.$3}?';
+  final taken = '$name ${s.$2} $removed ${s.$3}';
+  // Walk-through: choose the subtraction, then take the amount away one
+  // place at a time.
+  final parts = [
+    removed ~/ 100 * 100,
+    removed % 100 ~/ 10 * 10,
+    removed % 10,
+  ].where((p) => p > 0).toList();
+  final steps = [
+    _chooseOperationStep(
+      prompt: 'Which one tells how much is left?',
+      story: story,
+      highlight: taken,
+      a: start,
+      b: removed,
+      isAdd: false,
+    ),
+  ];
+  final done = <WorkLine>[];
+  var left = start;
+  for (final (i, part) in parts.indexed) {
+    final after = left - part;
+    steps.add(
+      WalkthroughStep(
+        prompt: parts.length == 1
+            ? 'Take the $part ${s.$3} away. How much is left?'
+            : i == 0
+            ? 'Take away $removed in parts. First take away $part. '
+                  'How much is left?'
+            : 'Now take away $part more. How much is left?',
+        answer: '$after',
+        distractors: stepDistractors([
+          left + part,
+          after + 10,
+          if (after >= 10) after - 10,
+        ], answer: after),
+        diagram: WorkBoardSpec(
+          story: story,
+          storyHighlights: ['$removed ${s.$3}'],
+          lines: [
+            ...done,
+            WorkLine('$left − $part = ?', mark: DiagramMark.asking),
+          ],
+        ),
+        practices: 'sub_within_1000',
+      ),
+    );
+    done.add(WorkLine('$left − $part = $after', mark: DiagramMark.worked));
+    left = after;
+  }
   return GeneratedQuestion(
     conceptId: 'liquid_volume_mass',
-    prompt:
-        'A ${s.$1} has $start ${s.$3} ${s.$4}. $name ${s.$2} $removed ${s.$3}. '
-        'How much is left, in ${s.$3}?',
+    prompt: story,
     correctAnswer: '$correct',
     distractors: integerDistractorsWith(
       correct,
       rand,
       misconception: start + removed,
     ),
+    steps: steps,
     explanation: ['$start − $removed = $correct ${s.$3}.'],
   );
 }
@@ -109,6 +218,51 @@ GeneratedQuestion liquidVolumeMass(Random rand) {
 // ─────────────────────────────────────────────────────────────────────────
 // mult_div_word_2step (G4)
 // ─────────────────────────────────────────────────────────────────────────
+
+/// The choose-then-work steps of a two-part story: which operation a lit
+/// piece of it asks for.
+WalkthroughStep _chooseSumStep({
+  required String prompt,
+  required String story,
+  required String highlight,
+  required String answer,
+  required List<String> slips,
+  List<WorkLine> done = const [],
+}) => WalkthroughStep(
+  prompt: prompt,
+  answer: answer,
+  distractors: slips,
+  entry: StepEntry.choices,
+  answerFormat: AnswerFormat.string,
+  diagram: WorkBoardSpec(
+    story: story,
+    storyHighlights: [highlight],
+    lines: done,
+  ),
+);
+
+/// One sum of a two-part story, written under what is already worked out.
+WalkthroughStep _storySumStep({
+  required String prompt,
+  required String story,
+  required String sum,
+  required int result,
+  required List<int> slips,
+  List<WorkLine> done = const [],
+  String? practices,
+}) => WalkthroughStep(
+  prompt: prompt,
+  answer: '$result',
+  distractors: stepDistractors(slips, answer: result),
+  diagram: WorkBoardSpec(
+    story: story,
+    lines: [
+      ...done,
+      WorkLine('$sum = ?', mark: DiagramMark.asking),
+    ],
+  ),
+  practices: practices,
+);
 
 /// Two-step word problem. Flavor 0: mult-then-sub (a × b − c) using
 /// a multiplication context from [multContextsV1] to set up the
@@ -159,6 +313,44 @@ GeneratedQuestion multDivWord2step(Random rand) {
     final prompt =
         '$setup Then $subAction '
         'How many $items does $name have left?';
+    final product = a * b;
+    final firstDone = [
+      WorkLine('$a × $b = $product', mark: DiagramMark.worked),
+    ];
+    final steps = [
+      _chooseSumStep(
+        prompt: 'Which one tells how many $items the orange part makes?',
+        story: prompt,
+        highlight: setup,
+        answer: '$a × $b',
+        slips: ['$a + $b', '$a ÷ $b'],
+      ),
+      _storySumStep(
+        prompt: '$b groups of $a. How many $items is that?',
+        story: prompt,
+        sum: '$a × $b',
+        result: product,
+        slips: [a + b, product + a, product - a],
+        practices: b <= 10 ? 'mult_facts_within_100' : null,
+      ),
+      _chooseSumStep(
+        prompt: 'Now the next part. What do you do with $product and $c?',
+        story: prompt,
+        highlight: subAction,
+        answer: '$product − $c',
+        slips: ['$product + $c', '$product × $c'],
+        done: firstDone,
+      ),
+      _storySumStep(
+        prompt: '$c fewer. How many $items are left?',
+        story: prompt,
+        sum: '$product − $c',
+        result: correct,
+        slips: [product + c, correct + 10, correct - 1],
+        done: firstDone,
+        practices: 'sub_within_100',
+      ),
+    ];
 
     return GeneratedQuestion(
       conceptId: 'mult_div_word_2step',
@@ -169,6 +361,7 @@ GeneratedQuestion multDivWord2step(Random rand) {
         rand,
         misconception: a * b + c, // wrong sign on the second step
       ),
+      steps: steps,
       explanation: [
         '$a × $b = ${a * b}',
         '${a * b} − $c = $correct',
@@ -185,18 +378,57 @@ GeneratedQuestion multDivWord2step(Random rand) {
       c = rand.nextInt(5) + 2; // 2..6
     } while ((a + b) % c != 0);
     final correct = (a + b) ~/ c;
+    final total = a + b;
+    final picked = '$name picks $a apples on Monday and $b apples on Tuesday';
+    final shared = 'puts them equally into $c baskets';
+    final story = '$picked. $name $shared. How many apples per basket?';
+    final firstDone = [
+      WorkLine('$a + $b = $total', mark: DiagramMark.worked),
+    ];
+    final steps = [
+      _chooseSumStep(
+        prompt: 'How do you find the apples from both days?',
+        story: story,
+        highlight: picked,
+        answer: '$a + $b',
+        slips: ['$a − $b', '$a × $b'],
+      ),
+      _storySumStep(
+        prompt: "Monday's and Tuesday's apples together. How many?",
+        story: story,
+        sum: '$a + $b',
+        result: total,
+        slips: [total + 10, total - 10, (a - b).abs()],
+        practices: total <= 100 ? 'add_within_100' : null,
+      ),
+      _chooseSumStep(
+        prompt: 'Now share them. What do you do with $total and $c?',
+        story: story,
+        highlight: shared,
+        answer: '$total ÷ $c',
+        slips: ['$total − $c', '$total × $c'],
+        done: firstDone,
+      ),
+      _storySumStep(
+        prompt: 'Each of the $c baskets gets the same. How many in each?',
+        story: story,
+        sum: '$total ÷ $c',
+        result: correct,
+        slips: [total - c, correct + 1, correct - 1],
+        done: firstDone,
+        practices: correct <= 10 ? 'div_facts_within_100' : null,
+      ),
+    ];
     return GeneratedQuestion(
       conceptId: 'mult_div_word_2step',
-      prompt:
-          '$name picks $a apples on Monday and $b apples on Tuesday. '
-          '$name puts them equally into $c baskets. '
-          'How many apples per basket?',
+      prompt: story,
       correctAnswer: '$correct',
       distractors: integerDistractorsWith(
         correct,
         rand,
         misconception: (a + b) - c,
       ),
+      steps: steps,
       explanation: [
         '$a + $b = ${a + b}',
         '${a + b} ÷ $c = $correct',
@@ -218,11 +450,68 @@ GeneratedQuestion areaPerimeterWord(Random rand) {
   final askArea = rand.nextBool();
   final correct = askArea ? length * width : 2 * (length + width);
   final ask = askArea ? 'area, in square meters' : 'perimeter, in meters';
+  final story =
+      'A garden is $length m long and $width m wide. '
+      'What is its $ask?';
+  const inside = 'the space inside it';
+  const around = 'the distance all the way around it';
+  final measure = askArea ? 'area' : 'perimeter';
+  final meaning = WalkthroughStep(
+    prompt: 'What does the $measure of the garden tell you?',
+    answer: askArea ? inside : around,
+    distractors: [if (askArea) around else inside, 'how long one side is'],
+    entry: StepEntry.choices,
+    answerFormat: AnswerFormat.string,
+    diagram: WorkBoardSpec(story: story, storyHighlights: [measure]),
+  );
+  final half = length + width;
+  final steps = [
+    meaning,
+    if (askArea) ...[
+      _chooseSumStep(
+        prompt:
+            'Fill it with 1 m squares: $width rows of $length. '
+            'What counts them all?',
+        story: story,
+        highlight: '$length m long and $width m wide',
+        answer: '$length × $width',
+        slips: ['$length + $width', '2 × $length + 2 × $width'],
+      ),
+      _storySumStep(
+        prompt: '$width rows of $length. How many square meters is that?',
+        story: story,
+        sum: '$length × $width',
+        result: correct,
+        slips: [2 * half, half, correct + length],
+        practices: length <= 10 && width <= 10 ? 'mult_facts_within_100' : null,
+      ),
+    ] else ...[
+      _storySumStep(
+        prompt:
+            'Walk along one $length m side, then one $width m side. '
+            'How many meters is that?',
+        story: story,
+        sum: '$length + $width',
+        result: half,
+        slips: [length * width, half + 1, half - 1],
+        practices: half <= 20 ? 'add_within_20' : null,
+      ),
+      _storySumStep(
+        prompt: 'The other two sides are the same again. How far all around?',
+        story: story,
+        sum: '$half + $half',
+        result: correct,
+        slips: [half, length * width, correct - 2],
+        done: [
+          WorkLine('$length + $width = $half', mark: DiagramMark.worked),
+        ],
+        practices: 'add_within_100',
+      ),
+    ],
+  ];
   return GeneratedQuestion(
     conceptId: 'area_perimeter_word',
-    prompt:
-        'A garden is $length m long and $width m wide. '
-        'What is its $ask?',
+    prompt: story,
     correctAnswer: '$correct',
     distractors: integerDistractorsWith(
       correct,
@@ -230,6 +519,7 @@ GeneratedQuestion areaPerimeterWord(Random rand) {
       // Misconception: gave the other measure.
       misconception: askArea ? 2 * (length + width) : length * width,
     ),
+    steps: steps,
     explanation: [
       if (askArea)
         'Area = length × width = $length × $width = $correct m².'
@@ -261,17 +551,79 @@ GeneratedQuestion convertUnitsMultistep(Random rand) {
   final small = rand.nextInt(c.$3 - 50) + 25; // ensure < big-unit threshold
   final correct = big * c.$3 + small;
   final tail = c.$5.isEmpty ? '' : ' ${c.$5}';
+  final story =
+      '${c.$4} $big ${c.$1} $small ${c.$2}$tail. '
+      '${c.$6} in ${c.$2}?';
+  final factor = c.$3;
+  final whole = big * factor;
+  final oneUnit = WorkLine(
+    '1 ${c.$1} = $factor ${c.$2}',
+    mark: DiagramMark.worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: 'How many ${c.$2} make 1 ${c.$1}?',
+      answer: '$factor',
+      distractors: factor == 60
+          ? const ['100', '24', '10']
+          : stepDistractors([10, 100, 1000, 60], answer: factor),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [
+          WorkLine('1 ${c.$1} = ? ${c.$2}', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt:
+          'Each ${c.$1} is $factor ${c.$2}. How many ${c.$2} in $big ${c.$1}?',
+      answer: '$whole',
+      distractors: stepDistractors([
+        big + factor,
+        whole + factor,
+        whole - factor,
+      ], answer: whole),
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['$big ${c.$1}'],
+        lines: [
+          oneUnit,
+          WorkLine('$big × $factor = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: factor == 60 ? 'mult_1digit_by_multiple_of_10' : null,
+    ),
+    WalkthroughStep(
+      prompt: 'Now put on the extra $small ${c.$2}. How many ${c.$2} in all?',
+      answer: '$correct',
+      distractors: stepDistractors([
+        big + small,
+        whole,
+        correct + factor,
+      ], answer: correct),
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['$small ${c.$2}'],
+        lines: [
+          oneUnit,
+          WorkLine('$big × $factor = $whole', mark: DiagramMark.worked),
+          WorkLine('$whole + $small = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: correct <= 1000 ? 'add_within_1000' : null,
+    ),
+  ];
   return GeneratedQuestion(
     conceptId: 'convert_units_multistep',
-    prompt:
-        '${c.$4} $big ${c.$1} $small ${c.$2}$tail. '
-        '${c.$6} in ${c.$2}?',
+    prompt: story,
     correctAnswer: '$correct',
     distractors: integerDistractorsWith(
       correct,
       rand,
       misconception: big + small, // forgot to convert
     ),
+    steps: steps,
     explanation: [
       '$big ${c.$1} = $big × ${c.$3} = ${big * c.$3} ${c.$2}.',
       '${big * c.$3} + $small = $correct ${c.$2}.',

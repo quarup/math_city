@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 import 'package:math_city/domain/questions/superscripts.dart';
 
@@ -38,6 +39,34 @@ List<String> _wholeDistractors(
 // ─────────────────────────────────────────────────────────────────────────
 // pythagorean_apply_2d (Grade 8)
 // ─────────────────────────────────────────────────────────────────────────
+
+/// One step of a Pythagorean walk-through: the story, the rule and what is
+/// worked out so far, then the line asked about.
+WalkthroughStep _pythagoreanStep({
+  required String story,
+  required String prompt,
+  required String asking,
+  required int answer,
+  required List<int> slips,
+  required List<WorkLine> done,
+  String? practices,
+}) => WalkthroughStep(
+  prompt: prompt,
+  answer: '$answer',
+  distractors: stepDistractors(slips, answer: answer),
+  diagram: WorkBoardSpec(
+    // Once both squares are on the board it holds every number, and the
+    // story would only squeeze the working small.
+    story: done.length < 2 ? story : null,
+    lines: [
+      // Dropped at the last step: a fifth line would shrink the print.
+      if (done.length < 3) const WorkLine('leg² + leg² = hypotenuse²'),
+      ...done,
+      WorkLine(asking, mark: DiagramMark.asking),
+    ],
+  ),
+  practices: practices,
+);
 
 /// Pick a Pythagorean triple (a, b, c) where a² + b² = c². Randomly
 /// ask for the hypotenuse OR one of the legs. Triples drawn from the
@@ -82,11 +111,82 @@ GeneratedQuestion pythagoreanApply2d(Random rand) {
     if (askHypotenuse) '$b' else '$c',
   ];
 
+  WorkLine worked(String text) => WorkLine(text, mark: DiagramMark.worked);
+  // The two sides squared first, then what joins them: the sum for a
+  // hypotenuse, the difference for a leg.
+  final first = askHypotenuse ? a : c;
+  final second = askHypotenuse ? b : a;
+  final firstSquare = first * first;
+  final secondSquare = second * second;
+  final combined = correctInt * correctInt;
+  final sign = askHypotenuse ? '+' : '−';
+  final firstDone = worked('$first² = $firstSquare');
+  final secondDone = worked('$second² = $secondSquare');
+  final unknown = askHypotenuse ? 'hypotenuse' : 'other leg';
+  final steps = [
+    _pythagoreanStep(
+      story: prompt,
+      prompt: askHypotenuse
+          ? 'Square one leg. What is $first times $first?'
+          : 'Square the hypotenuse first. What is $first times $first?',
+      asking: '$first² = ?',
+      answer: firstSquare,
+      slips: [2 * first, firstSquare + 10, firstSquare - first],
+      done: const [],
+    ),
+    _pythagoreanStep(
+      story: prompt,
+      prompt: askHypotenuse
+          ? 'Now square the other leg. What is $second times $second?'
+          : 'Now square the leg you know. What is $second times $second?',
+      asking: '$second² = ?',
+      answer: secondSquare,
+      slips: [2 * second, secondSquare + 10, secondSquare - second],
+      done: [firstDone],
+    ),
+    _pythagoreanStep(
+      story: prompt,
+      prompt: askHypotenuse
+          ? 'Add the two squares to get the hypotenuse squared.'
+          : "Take the leg's square from the hypotenuse's. What is left?",
+      asking: '$firstSquare $sign $secondSquare = ?',
+      answer: combined,
+      slips: [
+        if (askHypotenuse)
+          secondSquare - firstSquare
+        else
+          firstSquare + secondSquare,
+        combined + 10,
+        combined - 10,
+      ],
+      done: [firstDone, secondDone],
+    ),
+    _pythagoreanStep(
+      story: prompt,
+      prompt:
+          'What number times itself makes $combined? '
+          'That is the $unknown.',
+      asking: '$unknown = ?',
+      answer: correctInt,
+      slips: [
+        if (askHypotenuse) a + b else c - a,
+        combined ~/ 2,
+        correctInt + 1,
+      ],
+      done: [
+        firstDone,
+        secondDone,
+        worked('$firstSquare $sign $secondSquare = $combined'),
+      ],
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'pythagorean_apply_2d',
     prompt: prompt,
     correctAnswer: correct,
     distractors: _wholeDistractors(correctInt, candidates, rand),
+    steps: steps,
     explanation: [
       'Pythagorean theorem: a² + b² = c².',
       if (askHypotenuse)
@@ -119,13 +219,65 @@ GeneratedQuestion volumeRectPrismFormula(Random rand) {
     '${l * w}',
   ];
 
+  final story =
+      'A rectangular box has length $l, width $w, and height $h. '
+      'What is its volume?';
+  final layer = l * w;
+  final layerDone = WorkLine('$l × $w = $layer', mark: DiagramMark.worked);
+  final steps = [
+    WalkthroughStep(
+      prompt:
+          'The bottom layer is $l cubes long and $w wide. '
+          'How many cubes is that?',
+      answer: '$layer',
+      distractors: stepDistractors([
+        l + w,
+        2 * (l + w),
+        layer + l,
+      ], answer: layer),
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['length $l', 'width $w'],
+        lines: [WorkLine('$l × $w = ?', mark: DiagramMark.asking)],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    WalkthroughStep(
+      prompt: 'The box is $h layers tall. What counts all the cubes?',
+      answer: '$layer × $h',
+      distractors: ['$layer + $h', '$l + $w + $h'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        story: story,
+        storyHighlights: ['height $h'],
+        lines: [layerDone],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: '$h layers with $layer cubes in each. What is the volume?',
+      answer: correct,
+      distractors: stepDistractors([
+        layer + h,
+        volume - layer,
+        volume + layer,
+      ], answer: volume),
+      diagram: WorkBoardSpec(
+        story: story,
+        lines: [
+          layerDone,
+          WorkLine('$layer × $h = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'volume_rect_prism_formula',
-    prompt:
-        'A rectangular box has length $l, width $w, and height $h. '
-        'What is its volume?',
+    prompt: story,
     correctAnswer: correct,
     distractors: _wholeDistractors(volume, candidates, rand),
+    steps: steps,
     explanation: [
       'Volume = length × width × height.',
       '$l × $w × $h = $volume.',
@@ -172,11 +324,80 @@ GeneratedQuestion scientificNotationOps(Random rand) {
     if (seen.add(c)) distractors.add(c);
   }
 
+  final problem = WorkLine('($a × 10${sup(p)}) × ($b × 10${sup(q)})');
+  final front = WorkLine('$a × $b = $productCoeff', mark: DiagramMark.worked);
+  final tens = WorkLine(
+    '10${sup(p)} × 10${sup(q)} = 10${sup(productExp)}',
+    mark: DiagramMark.worked,
+  );
+  final steps = [
+    WalkthroughStep(
+      prompt: 'Start with the two front numbers. What do they make?',
+      answer: '$productCoeff',
+      distractors: stepDistractors([
+        a + b,
+        productCoeff + 1,
+        productCoeff - 1,
+      ], answer: productCoeff),
+      // The question is picked from choices, so its steps are too.
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          WorkLine('$a × $b = ?', mark: DiagramMark.asking),
+        ],
+      ),
+      practices: 'mult_facts_within_100',
+    ),
+    WalkthroughStep(
+      prompt:
+          '$p tens multiplied, then $q more. '
+          'How many tens is that in all?',
+      answer: '$productExp',
+      distractors: stepDistractors([
+        p * q,
+        productExp + 1,
+        max(p, q),
+      ], answer: productExp),
+      entry: StepEntry.choices,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          front,
+          WorkLine(
+            '10${sup(p)} × 10${sup(q)}: ? tens',
+            mark: DiagramMark.asking,
+          ),
+        ],
+      ),
+    ),
+    WalkthroughStep(
+      prompt: 'Put the two parts together. What is the answer?',
+      answer: correct,
+      distractors: {
+        '${a + b} × 10${sup(productExp)}',
+        '$productCoeff × 10${sup(p * q)}',
+        '$productCoeff × 10${sup(productExp + 1)}',
+      }.where((d) => d != correct).toList(),
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          problem,
+          front,
+          tens,
+          const WorkLine('answer = ?', mark: DiagramMark.asking),
+        ],
+      ),
+    ),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'scientific_notation_ops',
     prompt: '($a × 10${sup(p)}) × ($b × 10${sup(q)}) = ?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Multiply the coefficients; add the exponents.',
       '$a × $b = $productCoeff;  $p + $q = $productExp.',
@@ -213,11 +434,54 @@ GeneratedQuestion compareOrderRationals(Random rand) {
   final correct = format(maxV);
   final distractors = strings.where((s) => s != correct).take(3).toList();
 
+  // Walk-through: two pairs, then the two winners.
+  final list = WorkLine(strings.join(',   '));
+  WalkthroughStep greater(num x, num y, List<WorkLine> done) {
+    final win = x > y ? x : y;
+    final lose = x > y ? y : x;
+    final negatives = [x, y].where((v) => v < 0).length;
+    return WalkthroughStep(
+      prompt: switch (negatives) {
+        0 => 'Which of these two is farther right on a number line?',
+        1 => 'One of these is below 0 and one is not. Which is greater?',
+        _ => 'Both are below 0. Which one is closer to 0?',
+      },
+      answer: format(win),
+      distractors: [format(lose)],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: WorkBoardSpec(
+        lines: [
+          list,
+          ...done,
+          WorkLine(
+            '${format(x)}   or   ${format(y)}',
+            mark: DiagramMark.asking,
+          ),
+        ],
+      ),
+    );
+  }
+
+  WorkLine beat(num x, num y) => WorkLine(
+    '${format(max(x, y))} > ${format(min(x, y))}',
+    mark: DiagramMark.worked,
+  );
+  final left = max(values[0], values[1]);
+  final right = max(values[2], values[3]);
+  final firstPair = beat(values[0], values[1]);
+  final steps = [
+    greater(values[0], values[1], const []),
+    greater(values[2], values[3], [firstPair]),
+    greater(left, right, [firstPair, beat(values[2], values[3])]),
+  ];
+
   return GeneratedQuestion(
     conceptId: 'compare_order_rationals',
     prompt: 'Which is the greatest: ${strings.join(", ")}?',
     correctAnswer: correct,
     distractors: distractors,
+    steps: steps,
     explanation: [
       'Order on the number line: more positive = greater.',
       'Greatest: $correct.',
