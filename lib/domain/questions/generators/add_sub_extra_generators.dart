@@ -127,6 +127,7 @@ List<WalkthroughStep> _compare2digitSteps(
   final wrong = isGreater ? min(a, b) : max(a, b);
   final ta = a ~/ 10;
   final tb = b ~/ 10;
+  String tens(int n) => n == 1 ? '1 ten' : '$n tens';
   WalkthroughStep digit(String prompt, int answer, List<WorkLine> lines) =>
       WalkthroughStep(
         prompt: prompt,
@@ -145,7 +146,7 @@ List<WalkthroughStep> _compare2digitSteps(
       );
 
   if (ta != tb) {
-    final doneA = WorkLine('$a: $ta tens', mark: worked);
+    final doneA = WorkLine('$a: ${tens(ta)}', mark: worked);
     return [
       digit('How many tens are in $a?', ta, [
         WorkLine('$a: ? tens', mark: asking),
@@ -157,12 +158,13 @@ List<WalkthroughStep> _compare2digitSteps(
       ]),
       verdict('Look at the tens. Which number is $word?', [
         doneA,
-        WorkLine('$b: $tb tens', mark: worked),
+        WorkLine('$b: ${tens(tb)}', mark: worked),
       ]),
     ];
   }
 
-  final doneA = WorkLine('$a: $ta tens, ${a % 10} ones', mark: worked);
+  String ones(int n) => n % 10 == 1 ? '1 one' : '${n % 10} ones';
+  final doneA = WorkLine('$a: ${tens(ta)}, ${ones(a)}', mark: worked);
   return [
     WalkthroughStep(
       prompt: 'Compare the tens first. What do you see?',
@@ -173,16 +175,16 @@ List<WalkthroughStep> _compare2digitSteps(
       diagram: WorkBoardSpec(lines: [WorkLine('$a'), WorkLine('$b')]),
     ),
     digit('The tens match. How many ones are in $a?', a % 10, [
-      WorkLine('$a: $ta tens, ? ones', mark: asking),
-      WorkLine('$b: $tb tens'),
+      WorkLine('$a: ${tens(ta)}, ? ones', mark: asking),
+      WorkLine('$b: ${tens(tb)}'),
     ]),
     digit('How many ones are in $b?', b % 10, [
       doneA,
-      WorkLine('$b: $tb tens, ? ones', mark: asking),
+      WorkLine('$b: ${tens(tb)}, ? ones', mark: asking),
     ]),
     verdict('The ones decide. Which number is $word?', [
       doneA,
-      WorkLine('$b: $tb tens, ${b % 10} ones', mark: worked),
+      WorkLine('$b: ${tens(tb)}, ${ones(b)}', mark: worked),
     ]),
   ];
 }
@@ -507,6 +509,7 @@ List<WalkthroughStep> _unknownPositionSteps({
   final sum = wholeMissing ? '$a + $b' : '$r − $part';
   final whole = wholeMissing ? '?' : '$r';
   final line = WorkLine(problem);
+  final found = WorkLine('$whole is the whole', mark: DiagramMark.worked);
   return [
     WalkthroughStep(
       prompt: 'Which one is the whole, the amount all together?',
@@ -520,15 +523,15 @@ List<WalkthroughStep> _unknownPositionSteps({
     ),
     WalkthroughStep(
       prompt: wholeMissing
-          ? 'The whole is missing. How do you find it from its two parts?'
-          : 'The whole is $r. How do you find the missing part?',
+          ? 'How do you find the whole from its two parts?'
+          : 'How do you find the missing part?',
       answer: sum,
       distractors: [
         if (wholeMissing) '${max(a, b)} − ${min(a, b)}' else '$r + $part',
       ],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
-      diagram: WorkBoardSpec(lines: [line]),
+      diagram: WorkBoardSpec(lines: [line, found]),
     ),
     WalkthroughStep(
       prompt: 'What is the missing number?',
@@ -541,6 +544,7 @@ List<WalkthroughStep> _unknownPositionSteps({
       diagram: WorkBoardSpec(
         lines: [
           line,
+          found,
           WorkLine('$sum = ?', mark: DiagramMark.asking),
         ],
       ),

@@ -343,7 +343,7 @@ List<WalkthroughStep> _experimentalSteps({
       entry: StepEntry.keypad,
       diagram: WorkBoardSpec(
         story: story,
-        storyHighlights: ['$successes times'],
+        storyHighlights: ['$successes ${successes == 1 ? 'time' : 'times'}'],
         lines: [
           tries,
           WorkLine('got $outcome: ?', mark: asking),
@@ -359,8 +359,9 @@ List<WalkthroughStep> _experimentalSteps({
         '$trials/$successes',
       ]),
       answerFormat: AnswerFormat.fraction,
+      // No story from here on: its numbers are on the board, and the
+      // fraction pad leaves too little room for both.
       diagram: WorkBoardSpec(
-        story: story,
         lines: [
           tries,
           got,
@@ -372,15 +373,16 @@ List<WalkthroughStep> _experimentalSteps({
       WalkthroughStep(
         prompt: 'Now write $raw in lowest terms.',
         answer: simplest,
+        // Slips: shrank only the top, took the tries that missed, one off.
         distractors: wrong([
-          '${trials - successes}/$trials',
-          '$successes/${trials - successes}',
-          '${reduced.numerator + 1}/${reduced.denominator}',
+          '${reduced.numerator}/$trials',
+          Fraction(trials - successes, trials).reduce().toCanonical(),
+          if (reduced.numerator + 1 < reduced.denominator)
+            '${reduced.numerator + 1}/${reduced.denominator}',
           '${reduced.numerator}/${reduced.denominator + 1}',
         ]),
         answerFormat: AnswerFormat.fraction,
         diagram: WorkBoardSpec(
-          story: story,
           lines: [
             tries,
             got,
@@ -453,7 +455,9 @@ GeneratedQuestion theoreticalVsExperimental(Random rand) {
 
   final askTheoretical = rand.nextBool();
   final correct = askTheoretical ? theoreticalStr : experimentalStr;
-  final preamble = '${s.$1} $trials times and ${s.$4} $observed times.';
+  final preamble =
+      '${s.$1} $trials times and ${s.$4} $observed '
+      '${observed == 1 ? 'time' : 'times'}.';
   final question = askTheoretical
       ? 'What is the theoretical probability of ${s.$5}?'
       : 'What is the experimental probability of ${s.$5}?';
@@ -655,15 +659,15 @@ List<WalkthroughStep> _sampleSpaceSteps({
   WalkthroughStep count(
     String prompt,
     int answer, {
-    required String lit,
     required List<WorkLine> lines,
+    String? lit,
   }) => WalkthroughStep(
     prompt: prompt,
     answer: '$answer',
     entry: StepEntry.keypad,
     diagram: WorkBoardSpec(
       story: story,
-      storyHighlights: [lit],
+      storyHighlights: [?lit],
       lines: lines,
     ),
   );
@@ -707,7 +711,6 @@ List<WalkthroughStep> _sampleSpaceSteps({
       count(
         'Here is every way two flips can go. How many ways?',
         4,
-        lit: 'three times',
         lines: const [
           one,
           WorkLine('HH  HT  TH  TT', mark: asking),
@@ -736,7 +739,7 @@ List<WalkthroughStep> _sampleSpaceSteps({
       '4-section spinner',
       'first spin',
       'How many places can the second spin land?',
-      'twice',
+      '4-section spinner',
       'second spin',
       'Each first spin can go with each second spin.',
     ),
