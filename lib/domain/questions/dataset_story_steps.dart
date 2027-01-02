@@ -829,6 +829,7 @@ List<WalkthroughStep>? _functionSteps(DatasetQuestion q) {
 /// odd or misleading step.
 const _skippedStories = <String>{
   'gsm8k_as_0ab9e4a70a',
+  'gsm8k_as_202f2feadd', // counts spiders as insects
   'gsm8k_as_43b5482af3',
   'gsm8k_as_b6c303be9e',
   'gsm8k_as_d20522a1b5',
@@ -843,9 +844,11 @@ const _skippedStories = <String>{
   'gsm8k_mc_6c50fcbf8c',
   'gsm8k_mc_7035c66328',
   'gsm8k_mc_8681d59fee',
+  'gsm8k_mc_a52015f137', // spells its name two ways
   'gsm8k_mc_be4bc2da4a',
   'gsm8k_mc_fc17d92598',
   'gsm8k_md_00b7425b5f',
+  'gsm8k_md_b1731a6877', // spells its name two ways
   'gsm8k_md_32c7d920ca',
   'gsm8k_md_3ecef1bf15',
   'gsm8k_md_582d1eec44',
@@ -854,6 +857,836 @@ const _skippedStories = <String>{
   'gsm8k_md_85e5fcaf15',
   'gsm8k_fr_0393dd27df',
   'gsm8k_fr_c681411ecc',
+  'gsm8k_fr_e1a494565a', // "an equal number" reads as equal to the pigs'
+};
+
+/// Stories with both "twice" and "half" in which this number is divided by 2
+/// to go back from "twice".
+const _undoesTwice = <String, int>{
+  'gsm8k_mc_a7ec0d76dd': 30,
+  'gsm8k_mc_dcbf367bd2': 34,
+};
+
+/// What each worked line finds, in better words than its own sentence gives;
+/// an empty one keeps what the sentence or the story's question gives.
+const _writtenGoals = <String, List<String>>{
+  'gsm8k_as_090cbd4e50': [
+    'How many racers were there after the first 20 minutes?',
+    'How many racers were there after the number doubled?',
+  ],
+  'gsm8k_as_0b33c1fea0': [
+    'How many questions did Kelsey answer correctly?',
+  ],
+  'gsm8k_as_0d438341fd': [
+    'How many photos do the other three bring?',
+  ],
+  'gsm8k_as_18fd9bf88b': [
+    'How many bags did the shop sell in the whole day?',
+  ],
+  'gsm8k_as_1dcc43f256': [
+    'How many blue, purple and orange jellybeans are there?',
+    'How many red jellybeans are there?',
+  ],
+  'gsm8k_as_2063a39709': [
+    'How many books are left after Tuesday?',
+    'How many books are there after Wednesday?',
+  ],
+  'gsm8k_as_263bfefc56': [
+    'How many tickets does Tate have now?',
+    'How many tickets does Peyton have?',
+  ],
+  'gsm8k_as_2a2607f5ec': [
+    'How many seconds did Jack take to run up the whole hill?',
+  ],
+  'gsm8k_as_2c4938436f': [
+    'How many coins are in the jar after the fourth hour?',
+  ],
+  'gsm8k_as_37a1e9de6e': [
+    'How many are left without the 8 he counted twice?',
+    'How many toddlers are there really?',
+  ],
+  'gsm8k_as_3dcea5e42e': [
+    'How many calories did he eat at the three meals?',
+  ],
+  'gsm8k_as_4043e0c392': [
+    'How many minutes are left when they get to the library?',
+  ],
+  'gsm8k_as_486d875215': [
+    'How many is twice as many as Reeta has?',
+    'How many pencils does Anika have?',
+  ],
+  'gsm8k_as_493f0c2732': [
+    'How many pieces of fruit did Mark have for this week?',
+  ],
+  'gsm8k_as_4d27b3e914': [
+    "How many m&m's did Cheryl eat?",
+    "How many m&m's did she give to her sister?",
+  ],
+  'gsm8k_as_4f92cd7cb8': [
+    'How many kg of apples did he put on the shelves?',
+    'How many kg of apples does he have left?',
+  ],
+  'gsm8k_as_5422e74910': [
+    'How many bottles does Don buy from shops A and B?',
+    'How many bottles does Don buy from Shop C?',
+  ],
+  'gsm8k_as_5462a55f2c': [
+    "What is Farah's score?",
+    'What is the sum of their scores?',
+  ],
+  'gsm8k_as_587c4508f3': [
+    'How many cupcakes did Ivy bake in the afternoon?',
+    'How many cupcakes did she bake in the whole day?',
+  ],
+  'gsm8k_as_58e0072b76': [
+    'In which year did they get married?',
+    'In which year did they start dating?',
+    'In which year did they meet?',
+  ],
+  'gsm8k_as_623a06b133': [
+    'How many oranges did she pick from the first two trees?',
+  ],
+  'gsm8k_as_6a802b699e': [
+    'By how many points is Brenda ahead after her play?',
+    'By how many points is Brenda now ahead?',
+  ],
+  'gsm8k_as_709f8afb0f': [
+    'How many newspapers go to Districts A and C?',
+  ],
+  'gsm8k_as_84f673a12d': [
+    'How many tomatoes and cobs of corn do they grow?',
+  ],
+  'gsm8k_as_8ac1df11c0': [
+    'How many crates did Sam sell that week?',
+    'By how many crates was Sam off from his target?',
+  ],
+  'gsm8k_as_93afe056a4': [
+    'How many square feet do the two houses have at first?',
+    'By how many square feet is the smaller house expanded?',
+  ],
+  'gsm8k_as_969629450e': [
+    'How many euros did Mom spend?',
+    'How many euros does Mom have left?',
+  ],
+  'gsm8k_as_9cdae130be': [
+    'How many more muffins must she sell after the morning?',
+  ],
+  'gsm8k_as_a23d13f623': [
+    'How many bundles of wood were burned in the whole day?',
+  ],
+  'gsm8k_as_a602caee79': [
+    "How old is Cara's mom?",
+  ],
+  'gsm8k_as_a6d5a72ea2': [
+    'How many candies did Susan buy?',
+    'How many candies did she eat?',
+  ],
+  'gsm8k_as_ab006812ad': [
+    'How many cans did Kaiden collect in the two weeks?',
+    'How many more cans of soup does he need?',
+  ],
+  'gsm8k_as_aecd3713a0': [
+    '',
+    'How old is Amy?',
+  ],
+  'gsm8k_as_b647e56ae6': [
+    'How many words has Vinnie written?',
+  ],
+  'gsm8k_as_c5bf004818': [
+    'How many meters did he walk before he was home again?',
+  ],
+  'gsm8k_as_c6513bd020': [
+    'How many marbles did Mazie give to Dallas?',
+  ],
+  'gsm8k_as_c959563cf2': [
+    'How many liters are left in the 5-liter bucket?',
+    'How many more liters can she put into the 6-liter bucket?',
+  ],
+  'gsm8k_as_cba657fa14': [
+    'How old is Angelina now?',
+    'How old is Justin now?',
+  ],
+  'gsm8k_as_cf03eca918': [
+    'How many building blocks did Jesse use?',
+  ],
+  'gsm8k_as_cf0f5f8489': [
+    'How many fourth-grade boys are there in all?',
+    'How many fourth-grade boys were at school on Friday?',
+  ],
+  'gsm8k_as_d6223c83ea': [
+    '',
+    'How many egg-laying hens does Mr. Curtis have?',
+  ],
+  'gsm8k_as_d97bbc305d': [
+    'How old is Maggie?',
+    'How old is Ralph?',
+  ],
+  'gsm8k_as_db8f948d26': [
+    'How many spelling badges do Hermione and Luna have?',
+  ],
+  'gsm8k_as_ddd697ac08': [
+    'How many tortilla chips did Nancy give away?',
+    'How many tortilla chips did Nancy keep for herself?',
+  ],
+  'gsm8k_as_e376e5325f': [
+    'How many are left without the 7 she counted twice?',
+    'How many animals are there really?',
+  ],
+  'gsm8k_as_e72220a494': [
+    'How many sheets did Fred have after Jane gave him some?',
+  ],
+  'gsm8k_as_e73f021ce7': [
+    'How many mm of rain fell while Greg was camping?',
+    'How many mm less rain did Greg get while camping?',
+  ],
+  'gsm8k_as_e7bd76e4a4': [
+    'How old is Matt this year?',
+    'How old will Matt be 10 years from now?',
+  ],
+  'gsm8k_as_9dc34adf6f': [
+    'How many carrots does Wilfred eat on Tuesday and Wednesday?',
+  ],
+  'gsm8k_as_626bb8d03d': [
+    'How many points did Jane score on the first two tests?',
+  ],
+  'gsm8k_as_93f63ff533': [
+    'How old is Claire now?',
+  ],
+  'gsm8k_as_bf76fee97a': [
+    "How many kilograms does Antonio's sister weigh?",
+  ],
+  'gsm8k_as_bfc2d66d84': [
+    'How many baby outfits did she receive at the shower?',
+  ],
+  'gsm8k_as_b4747c9c49': [
+    'How many rainbow and oatmeal cookies do they have?',
+  ],
+  'gsm8k_as_e9c683f86c': [
+    'How many minutes does it take to get to the school building?',
+    'How many minutes do we have to get to our room?',
+  ],
+  'gsm8k_as_fdcadd7017': [
+    'How many minutes did he spend on math and spelling?',
+  ],
+  'gsm8k_as_8c4f72c683': [
+    'How many kg do the two bags weigh together?',
+  ],
+  'gsm8k_as_c6d9d371a7': [
+    'How old is Brittany now?',
+  ],
+  'gsm8k_as_dd33270a57': [
+    'How old is Mark now?',
+  ],
+  'gsm8k_as_09794873f4': [
+    'How many rolls has Nellie sold so far?',
+  ],
+  'gsm8k_mc_041e378ea0': [
+    'At first, how many candy bars does Amanda have left?',
+    'How many candy bars did she give away the next day?',
+    'How many of the 30 candy bars are left?',
+    'How many candy bars did Amanda keep altogether?',
+  ],
+  'gsm8k_mc_0f4d16aaf3': [
+    '',
+    '',
+    'How many blue, red and white beads does she use?',
+  ],
+  'gsm8k_mc_137d287b18': [
+    'How many goldfish are there?',
+    'How many snacks are there in all?',
+  ],
+  'gsm8k_mc_1730e2864b': [
+    'How many pink daisies are there?',
+    'How many is four times the pink daisies?',
+    'How many red daisies are there?',
+  ],
+  'gsm8k_mc_1c746b2536': [
+    "How old is Henry's sister?",
+    'How old are Aaron and his sister together?',
+    'How old is Henry?',
+  ],
+  'gsm8k_mc_27fa082aa9': [
+    'How many pages did she read today?',
+    'How many pages has she read so far?',
+    'How many pages are left to read?',
+    'How many pages should she read tomorrow?',
+  ],
+  'gsm8k_mc_2f12595571': [
+    'How many is five times the vanilla jelly beans?',
+    'How many grape jelly beans does Luke take?',
+  ],
+  'gsm8k_mc_314ed89483': [
+    '',
+    '',
+    'What is the sum of their ages?',
+    'What is the average age of the three?',
+  ],
+  'gsm8k_mc_3641371582': [
+    'In 5 years, how old will Phoebe be?',
+    'In 5 years, how old will Raven be?',
+    'How old is Raven now?',
+  ],
+  'gsm8k_mc_3ccfbe76db': [
+    'How many oregano plants are there?',
+  ],
+  'gsm8k_mc_40b9098683': [
+    'How many hikes has Amanda gone on?',
+    'How many hikes has Steven gone on?',
+    'How many more hikes does Camila need?',
+    'How many weeks will that take Camila?',
+  ],
+  'gsm8k_mc_4287eb9666': [
+    '',
+    'How many is four times as many as Masud has?',
+    'How many siblings does Janet have?',
+    'How many more siblings does Janet have than Carlos?',
+  ],
+  'gsm8k_mc_48e9cda885': [
+    'How many sheep made it to shore?',
+    'How many cows drowned?',
+    'How many cows made it to shore?',
+  ],
+  'gsm8k_mc_506c7a24d1': [
+    'How many papayas turned yellow on Sunday?',
+    'How many papayas turned yellow in all?',
+  ],
+  'gsm8k_mc_56172798b7': [
+    'How many is four times the students in Middle School?',
+    'How many students are in Elementary School?',
+    'How many students are there in both schools?',
+  ],
+  'gsm8k_mc_5ab1b5ef42': [
+    'How many marbles did she give away?',
+    'How many marbles did her dog eat?',
+  ],
+  'gsm8k_mc_5bbcc8591f': [
+    'How many is three times the pumpkins at Moonglow?',
+    'How many pumpkins are there at Sunshine Orchard?',
+  ],
+  'gsm8k_mc_5e66c1093b': [
+    'How old was the mother 5 years ago?',
+    'How old was the daughter 5 years ago?',
+    'How old is the daughter now?',
+  ],
+  'gsm8k_mc_5f333afcf8': [
+    'How many minutes long is the longest video?',
+    'How many minutes of video does he release each day?',
+  ],
+  'gsm8k_mc_5facf741e7': [
+    'How many angelfish does she have?',
+    'How many guppies does she have?',
+  ],
+  'gsm8k_mc_710f3f47c9': [
+    'How many is twice as many as Bob has?',
+  ],
+  'gsm8k_mc_789657e77b': [
+    '',
+    "How old is Eden's mom?",
+    'What is the sum of their ages?',
+    'What is the average age of the three?',
+  ],
+  'gsm8k_mc_7941e6a3f0': [
+    '',
+    'How many minutes did the first two parts take?',
+    'How many minutes did the whole assignment take?',
+    'How many minutes did the third part take?',
+  ],
+  'gsm8k_mc_7fb5847971': [
+    'How many bananas are in his basket?',
+    'How many bananas did Raj cut from the tree?',
+  ],
+  'gsm8k_mc_7fdef352c4': [
+    'How many is two times the number of puppies?',
+  ],
+  'gsm8k_mc_8a013298c5': [
+    '',
+    'How many jelly beans do Napoleon and Sedrich have?',
+    'How many is twice that sum?',
+  ],
+  'gsm8k_mc_8c73bf9658': [
+    'How many hours did the deliberation take?',
+    'How many days did they spend in deliberation?',
+    'How many days did the trial last?',
+  ],
+  'gsm8k_mc_97b35d46bc': [
+    'How many apples did Matt get?',
+    'How many bananas did Mark get?',
+  ],
+  'gsm8k_mc_993b5238a3': [
+    "How many minutes did George's turtle take?",
+    "How many minutes did Gloria's turtle take?",
+  ],
+  'gsm8k_mc_9ae52269cf': [
+    'How many issues do the first 3 magazines send?',
+    'How many issues does her last magazine send?',
+  ],
+  'gsm8k_mc_a54897dfc8': [
+    '',
+    'How many newborns are there?',
+  ],
+  'gsm8k_mc_adca30ca26': [
+    'How many books does Evan own now?',
+    'How many is five times the books he owns now?',
+    'How many books will he have in five years?',
+  ],
+  'gsm8k_mc_aeb4ac7d36': [
+    '',
+    'How many clay dishes did Jada make?',
+    'How many clay dishes do they all make together?',
+  ],
+  'gsm8k_mc_b14de44f5d': [
+    '',
+    'How many jellybeans do both girls have together?',
+  ],
+  'gsm8k_mc_b37072a9f4': [
+    'How many pebbles did Lance throw?',
+  ],
+  'gsm8k_mc_b452c8fcfa': [
+    'How old will Andy be in 5 years?',
+    'How old is Andy now?',
+    'How many years older is Andy than Rahim now?',
+  ],
+  'gsm8k_mc_c20e2fbbd1': [
+    'How many is twice as many as Simpson has?',
+    "How many hats did O'Brien have before he lost one?",
+    "How many hats does O'Brien have now?",
+  ],
+  'gsm8k_mc_c33b61cb61': [
+    'How many minutes did history take?',
+    'How many minutes did geography take?',
+    'How many minutes did all the homework take?',
+  ],
+  'gsm8k_mc_c4a745cc4c': [
+    '',
+    '',
+    'How many chairs were there in the morning?',
+  ],
+  'gsm8k_mc_c9be501505': [
+    'How many peach trees were planted?',
+  ],
+  'gsm8k_mc_cc7c969368': [
+    'How many cherry tomatoes did she add?',
+    'How many pickles did she add?',
+    'How many bacon bits did she add?',
+    'How many of the bacon bits were red?',
+  ],
+  'gsm8k_mc_d01b7ebb2c': [
+    '',
+    '',
+    'How many books are not picture books?',
+    'How many picture books are there?',
+  ],
+  'gsm8k_mc_d1202ca1c7': [
+    'How many toys did the younger son get?',
+  ],
+  'gsm8k_mc_d56013a20c': [
+    "How many is four times the pies Mcgee's Bakery sold?",
+  ],
+  'gsm8k_mc_deb4c8bfa3': [
+    'How many daughters does he have?',
+  ],
+  'gsm8k_mc_df7117d861': [
+    '',
+    'How many eggs does he collect each day?',
+  ],
+  'gsm8k_mc_dfbc4c1ef9': [
+    '',
+    'How many is twice as many as Katrina has?',
+  ],
+  'gsm8k_mc_dfd3243515': [
+    'How old was John when Digimon came out?',
+    'How old was Jim when Digimon came out?',
+    'How old is Jim now?',
+  ],
+  'gsm8k_mc_e3c03b2b0b': [
+    'How old is Tom now?',
+    'How old was Tom two years ago?',
+    'How old was Jared two years ago?',
+  ],
+  'gsm8k_mc_e43af54fa3': [
+    'How many goalies and defenders are there?',
+    'How many midfielders are there?',
+    'How many players are not strikers?',
+  ],
+  'gsm8k_mc_e7e289c4f9': [
+    'How many potatoes does he give Tom?',
+    'How many potatoes does he give Anne?',
+    'How many potatoes does he give away in all?',
+    'How many potatoes does he have left?',
+  ],
+  'gsm8k_mc_ed760fc7f6': [
+    'How old is Shawna?',
+  ],
+  'gsm8k_mc_ee36ed7f21': [
+    'How many red marbles are left?',
+    'How many blue marbles does he take away?',
+    'How many blue marbles are left?',
+  ],
+  'gsm8k_mc_eee033355f': [
+    'How many liters of water were left in the tank?',
+    'How many liters of rainwater did she collect?',
+  ],
+  'gsm8k_mc_f110766fc4': [
+    'How many boxes did she sell on Saturday?',
+    'How many boxes did she sell on Sunday?',
+  ],
+  'gsm8k_mc_f46d7ba910': [
+    'How many buttercream cupcakes did Robin eat?',
+  ],
+  'gsm8k_mc_fa6b6c6a22': [
+    'How many is four times the blue gumballs?',
+  ],
+  'gsm8k_mc_fb43fb086f': [
+    'How many bananas did Jakies Island produce?',
+    'How many bananas did both islands produce that year?',
+  ],
+  'gsm8k_mc_fd1c9b0de8': [
+    '',
+    'How many toys did Jerry get?',
+  ],
+  'gsm8k_mc_12e8e4ae7c': [
+    'How many minutes does she practice the violin each day?',
+    'How many minutes does she practice each day in all?',
+    'How many minutes does she practice each week?',
+  ],
+  'gsm8k_mc_15b7f4480a': [
+    'How many girls are in the class?',
+    'How many cups did the boys bring?',
+    'How many cups did the girls bring?',
+  ],
+  'gsm8k_mc_2b0026f572': [
+    '',
+    'How many days do the flights south and north take?',
+  ],
+  'gsm8k_mc_4d4fe5f9cc': [
+    'How many mangoes do Dilan and Ashley have together?',
+    'How many mangoes do all of them have together?',
+  ],
+  'gsm8k_mc_899ecb7857': [
+    'How many weeks does he stay in each of the other countries?',
+    'How many weeks does he stay in those two countries?',
+    'How many weeks does he spend on the whole trip?',
+  ],
+  'gsm8k_mc_37b3f5c101': [
+    'How many pears does Katherine have?',
+  ],
+  'gsm8k_mc_c72fafdae5': [
+    '',
+    'How many watermelon seeds do Bom and Gwi have together?',
+  ],
+  'gsm8k_mc_cf1a8123b0': [
+    'For how many minutes does the second lock stall them?',
+    'For how many minutes do both locks at once stall them?',
+  ],
+  'gsm8k_mc_1c090b7d78': [
+    '',
+    'How many minutes did the 2 long puzzles take?',
+    'How many minutes did he spend solving puzzles?',
+  ],
+  'gsm8k_md_078bf26735': [
+    'How many minutes did the whole race take?',
+    'How many minutes did he take for each kilometer?',
+  ],
+  'gsm8k_md_0a92b0ff59': [
+    'How many pieces of candy did Sandra have?',
+    'How many pieces of candy did Roger have?',
+    'How many more pieces of candy did Roger have?',
+  ],
+  'gsm8k_md_0f422a9e07': [
+    'How many cartons did each customer receive?',
+    'How many cartons did each customer accept?',
+    'How many cartons did the four customers accept in all?',
+  ],
+  'gsm8k_md_106a1aceb2': [
+    'How many steps are two times around the field?',
+    'How many steps are half a time around the field?',
+  ],
+  'gsm8k_md_1611050a92': [
+    'How many cupcakes did Dora make?',
+    'For how many hours did Betty make cupcakes?',
+    'How many cupcakes did Betty make?',
+    'How many more cupcakes did Dora make than Betty?',
+  ],
+  'gsm8k_md_22744c3ee2': [
+    'How many action figures does she have after selling 6?',
+    'How many does she have after getting 4 more?',
+    'How many action figures does her brother give her?',
+  ],
+  'gsm8k_md_24e628be2c': [
+    'How many minutes does installing take?',
+    'How many minutes do downloading and installing take?',
+    'How many minutes does the tutorial take?',
+    'How many minutes does it take before he can play?',
+  ],
+  'gsm8k_md_28bdc21255': [
+    'How many pages did Duane give Lana?',
+  ],
+  'gsm8k_md_2d8f99d8c1': [
+    '',
+    'How many stickers does she give to her best friends?',
+  ],
+  'gsm8k_md_319b09dd63': [
+    'How many euros do the 3 games cost?',
+    'How many euros does he have left?',
+  ],
+  'gsm8k_md_3612cbab3d': [
+    'How many CDs does Tyler give away?',
+    'How many CDs does he have after that?',
+  ],
+  'gsm8k_md_36696fa858': [
+    'How many days does Mike need to read the book?',
+  ],
+  'gsm8k_md_46bf7b7d47': [
+    'How many hours of sleep does Corveus lack each day?',
+  ],
+  'gsm8k_md_4b33c6bb26': [
+    'How many seconds do the first 60 megabytes take?',
+    'How many megabytes are left after that?',
+    'How many seconds do the other megabytes take?',
+    'How many seconds does the whole download take?',
+  ],
+  'gsm8k_md_51d2f29f68': [
+    'How many extra hot dogs did he prepare?',
+    'How many hot dogs did he prepare in all?',
+    'How many hot dogs did the 40 guests want?',
+  ],
+  'gsm8k_md_577485ac54': [
+    'How many boxes does Sophie have left?',
+    'How many donuts are in those boxes?',
+    'How many donuts did she give her sister?',
+  ],
+  'gsm8k_md_5798fc742a': [
+    'How many panels did the homes need?',
+    'How many panels did the supplier bring?',
+  ],
+  'gsm8k_md_6ba375b819': [
+    'How many cups do the three drink each day?',
+    'How many cups do they drink together in one week?',
+  ],
+  'gsm8k_md_6e03c0eaad': [
+    'How many sick and vacation days does he get in all?',
+    'How many days does he have left?',
+    'How many hours are those days?',
+  ],
+  'gsm8k_md_941450588b': [
+    'How many Legos does he not use?',
+  ],
+  'gsm8k_md_945d411cb5': [
+    'How many kids are in class that day?',
+    'How many jellybeans do the kids eat?',
+  ],
+  'gsm8k_md_9a930fc7cf': [
+    'How many points is one tetris worth?',
+    'How many points did he get for the tetrises?',
+    'How many points did he get for the singles?',
+    'How many points did he score in all?',
+  ],
+  'gsm8k_md_a0b54c5b35': [
+    'How many fourth-graders does she teach?',
+    'How many fifth-graders does she teach?',
+    'How many students does she teach for the day?',
+  ],
+  'gsm8k_md_ac66bb42c3': [
+    'How many days long is one season?',
+    'How many days will the astronaut spend there?',
+  ],
+  'gsm8k_md_b52f75cea0': [
+    'How many items are there in all?',
+  ],
+  'gsm8k_md_b9e703e568': [
+    'How many bricks of type B does he need?',
+    'How many bricks of types A and B does he need?',
+    'How many bricks of other types is he going to use?',
+  ],
+  'gsm8k_md_bd44ec7874': [
+    '',
+    '',
+    'How many parking spaces are filled in all?',
+    'How many parking spaces are still available?',
+  ],
+  'gsm8k_md_c809425751': [
+    'How many cars does she have to give away?',
+    'How many years will that take?',
+  ],
+  'gsm8k_md_c95e0372bd': [
+    'How many GB does he have left?',
+    'How many MB is that?',
+    'How many songs can he store?',
+  ],
+  'gsm8k_md_e7f9249042': [
+    'How many students can the first two schools teach?',
+    'How many students can the other two schools teach?',
+    'How many students can all four schools teach at a time?',
+  ],
+  'gsm8k_md_e9c252f4c5': [
+    'How old is Hania now?',
+    'How old was Hania 10 years ago?',
+    'How old is Samir now?',
+    'How old will Samir be in five years?',
+  ],
+  'gsm8k_md_edb3ed4fb3': [
+    'How many elves quit at first?',
+    'How many elves were still there then?',
+  ],
+  'gsm8k_md_f9239e8130': [
+    'For how many seconds did he jump?',
+    'How many skips did he get?',
+  ],
+  'gsm8k_md_8d8772932c': [
+    'How many minutes does he take to read the paper and eat?',
+    'How many minutes does his whole morning routine take?',
+  ],
+  'gsm8k_md_966102de31': [
+    'How many fish do the gharials need to eat each day?',
+    'How many frogs do those fish need to eat each day?',
+  ],
+  'gsm8k_md_a8bd31b97c': [
+    'How many minutes does a calculator save on one problem?',
+    'How many minutes does it save on all the problems?',
+  ],
+  'gsm8k_md_1d93d8d361': [
+    'How many words can she type per minute now?',
+  ],
+  'gsm8k_md_4d5a011e21': [
+    '',
+    'How many passengers fit in all 5 airplanes at once?',
+  ],
+  'gsm8k_md_1a0f15c258': [
+    'How many computers are there now?',
+    'How many more computers do the 16 new students need?',
+  ],
+  'gsm8k_md_1554f3da91': [
+    'How many minutes does he spend writing?',
+    'How many minutes does he spend practicing?',
+    'How many minutes does he spend on his speech in all?',
+  ],
+  'gsm8k_md_224da0da28': [
+    '',
+    'How many good apples were left?',
+  ],
+  'gsm8k_fr_00d5503854': [
+    'How many liters did she drink the first time?',
+    '',
+    'How many liters did she drink later on?',
+    'How many liters are left in the bottle?',
+  ],
+  'gsm8k_fr_22c6fd10db': [
+    'How many red cards are there?',
+    'How many cards are not red?',
+  ],
+  'gsm8k_fr_27e5eb3fec': [
+    'How many seats are there on the plane?',
+    'How many seats may be used in each row?',
+    'How many seats may be used on the plane?',
+    'How many seats will not be used?',
+  ],
+  'gsm8k_fr_286fe5b5cc': [
+    'How many lollipops did Emily get?',
+    'How many lollipops did Marlon have left?',
+  ],
+  'gsm8k_fr_314e9d1b0f': [
+    '',
+    'How many hats are not red?',
+    'How many blue hats are there?',
+  ],
+  'gsm8k_fr_3de6f84d18': [
+    'How many hours did they work each day?',
+    'How many days are there in 3 weeks?',
+  ],
+  'gsm8k_fr_41294ae5da': [
+    'How many shoppers use the express lane?',
+  ],
+  'gsm8k_fr_5626983450': [
+    'How many students do not ride the bus?',
+    'How many students ride their own bike?',
+  ],
+  'gsm8k_fr_67c5e7d758': [
+    'How many liters of water are used?',
+    'How many liters of vinegar are used?',
+  ],
+  'gsm8k_fr_6b3a64d288': [
+    '',
+    'How many emails were not spam?',
+    'How many emails were promotional messages?',
+    'How many emails were important?',
+  ],
+  'gsm8k_fr_6c5bdc03b7': [
+    'How many liters of water are in each bottle?',
+    'How many liters of water are in one box?',
+    'How many liters of water are in all the boxes?',
+  ],
+  'gsm8k_fr_79965e05a2': [
+    'How many hours did she dream?',
+    'How many hours was she not dreaming?',
+  ],
+  'gsm8k_fr_84acdcb9ad': [
+    '',
+    'How many girls are there?',
+    'How many of the girls are in the girl scout?',
+  ],
+  'gsm8k_fr_88b1698338': [
+    'How many points were scored in all?',
+    'How many is three fifths of all the points?',
+    'How many points did Taro score?',
+  ],
+  'gsm8k_fr_9bf5d770f1': [
+    'How many MB are left after Youtube?',
+    'How many MB does she spend on Facebook?',
+  ],
+  'gsm8k_fr_9d87ec70ee': [
+    'How many centimeters tall is Mary?',
+  ],
+  'gsm8k_fr_9e816e15e3': [
+    'How many marbles does the first bowl hold?',
+  ],
+  'gsm8k_fr_b0a2ee162a': [
+    'How many cats did the boats carry away?',
+    'How many cats were left after that?',
+    'How many cats ran after the mouse?',
+  ],
+  'gsm8k_fr_b6e7d08a14': [
+    'How many slices are there in all?',
+    'How many slices did Jerry get?',
+    'How many slices were left then?',
+  ],
+  'gsm8k_fr_c861f7dbe1': [
+    'How many eggs did the doves lay?',
+    'How many eggs hatched?',
+  ],
+  'gsm8k_fr_de5d9253f2': [
+    'How many oranges are in the first box?',
+    'How many oranges are in the second box?',
+  ],
+  'gsm8k_fr_e6d585535b': [
+    'How many apples does he order?',
+    'How many apples does he sell?',
+    'How many apples are not sold?',
+  ],
+  'gsm8k_fr_f2580301e8': [
+    'How many people got on at the first stop?',
+    'How many places were still free?',
+    'How many people could not take the bus?',
+  ],
+  'gsm8k_fr_f5d7f4da58': [
+    'How many people bought coffee?',
+    'How many people did not buy coffee?',
+  ],
+  'gsm8k_fr_f9ca72ce1b': [
+    '',
+    'How many carrots were left after that?',
+    'How many carrots did he use after that?',
+  ],
+  'gsm8k_fr_fff254cd72': [
+    'How many lychees did he sell?',
+    'How many lychees did he take home?',
+    'How many lychees did they eat at home?',
+    'How many lychees are left?',
+  ],
+  'gsm8k_fr_342233026f': [
+    'How many surfers came on the second day?',
+    '',
+    'How many surfers came on the three days together?',
+  ],
 };
 
 /// One number of a worked sum: whole, or a fraction below 1 ("2/5 × 40").
@@ -1075,9 +1908,9 @@ class _StoryNumbers {
           });
 
   /// How [n], multiplied or divided by, hides in a word of the story.
-  String? hint(int n, String operator) {
+  String? hint(int n, String operator, {bool undoes = false}) {
     for (final (word, value, line) in _hiddenNumbers) {
-      if (value != n || !_hasWord(_story, word)) continue;
+      if (undoes || value != n || !_hasWord(_story, word)) continue;
       if (line.startsWith('1 ')) {
         if (operator == '×' || operator == '÷') return line;
       } else if (line.contains(operator) ||
@@ -1135,11 +1968,16 @@ List<WalkthroughStep>? _storySteps(DatasetQuestion q) {
   }
 
   final question = _storyQuestion(q.prompt);
+  final written = _writtenGoals[q.id];
   final parts = <_Part>[];
   for (final (i, line) in lines.indexed) {
     final isLast = i == lines.length - 1;
-    final goal = isLast ? (question ?? line.goal) : line.goal;
-    if (goal == null || _pointsNowhere(goal, q.prompt, isLast: isLast)) {
+    final own = written != null && i < written.length ? written[i] : '';
+    final goal = own.isNotEmpty
+        ? own
+        : (isLast ? (question ?? line.goal) : line.goal);
+    if (goal == null ||
+        (own.isEmpty && _pointsNowhere(goal, q.prompt, isLast: isLast))) {
       return null;
     }
     // Two lines asking the same thing would have two answers.
@@ -1158,7 +1996,11 @@ List<WalkthroughStep>? _storySteps(DatasetQuestion q) {
         continue;
       }
       final operator = line.operators[j == 0 ? 0 : j - 1];
-      final hint = given.hint(o.top, operator);
+      final hint = given.hint(
+        o.top,
+        operator,
+        undoes: j == 1 && _undoesTwice[q.id] == line.operands[0].top,
+      );
       if (known.contains(o.top)) {
         // The story does name this number, but for something else: "half as
         // many" beside a 2, or the 2 of "twice" in 2 × 2.
@@ -1191,7 +2033,8 @@ List<WalkthroughStep>? _storySteps(DatasetQuestion q) {
   for (final part in parts.reversed) {
     if (room > 0 &&
         part.choosable &&
-        _choosePrompt(part).length <= _maxChoosePrompt) {
+        _choosePrompt(part).length <= _maxChoosePrompt &&
+        (part.sum.left.length <= _maxPairedSum || q.prompt.length < 150)) {
       chosen.add(part);
       room--;
     }
@@ -1199,22 +2042,43 @@ List<WalkthroughStep>? _storySteps(DatasetQuestion q) {
 
   final steps = <WalkthroughStep>[];
   final done = <WorkLine>[];
+  final found = <int>{};
   for (final part in parts) {
     final sum = part.sum;
-    List<WorkLine> board(WorkLine? asking) {
+    List<WorkLine> board(String prompt, WorkLine? asking) {
       final now = [
         for (final note in part.notes) WorkLine(note),
         ?asking,
       ];
       final keep = max(0, 4 - now.length);
-      return [...done.skip(max(0, done.length - keep)), ...now];
+      final worked = done.skip(max(0, done.length - keep)).toList();
+      // Under a long story only the results this sum needs stay, so that
+      // the story can still be read.
+      bool needed(WorkLine line) =>
+          line.text.endsWith('= ${sum.x}') || line.text.endsWith('= ${sum.y}');
+      while (!_readsOnSmallPhone(
+        prompt,
+        q.prompt,
+        worked.length + now.length,
+      )) {
+        final spare = worked.indexWhere((line) => !needed(line));
+        if (spare < 0) break;
+        worked.removeAt(spare);
+      }
+      return [...worked, ...now];
     }
 
-    final highlights = _numberHighlights(q.prompt, [sum.x, sum.y]);
+    // A number worked out on the way may also stand in the story, meaning
+    // something else there.
+    final highlights = _numberHighlights(q.prompt, [
+      for (final n in part.fromStory)
+        if (!found.contains(n)) n,
+    ]);
     if (chosen.contains(part)) {
+      final prompt = _choosePrompt(part);
       steps.add(
         WalkthroughStep(
-          prompt: _choosePrompt(part),
+          prompt: prompt,
           answer: sum.left,
           distractors: _otherSums(sum),
           entry: StepEntry.choices,
@@ -1222,14 +2086,15 @@ List<WalkthroughStep>? _storySteps(DatasetQuestion q) {
           diagram: WorkBoardSpec(
             story: q.prompt,
             storyHighlights: highlights,
-            lines: board(null),
+            lines: board(prompt, null),
           ),
         ),
       );
     }
+    final prompt = _fitting([part.prompt, part.shortPrompt]);
     steps.add(
       WalkthroughStep(
-        prompt: _fitting([part.prompt, part.shortPrompt]),
+        prompt: prompt,
         answer: '${sum.result}',
         distractors: stepDistractors([
           for (final o in ['+', '−', '×', '÷'])
@@ -1245,15 +2110,24 @@ List<WalkthroughStep>? _storySteps(DatasetQuestion q) {
         diagram: WorkBoardSpec(
           story: q.prompt,
           storyHighlights: chosen.contains(part) ? const [] : highlights,
-          lines: board(_ask('${sum.left} = ?')),
+          lines: board(prompt, _ask('${sum.left} = ?')),
         ),
         practices: _practiced(sum),
       ),
     );
     done.add(_done('${sum.left} = ${sum.result}'));
+    found.add(sum.result);
   }
   if (steps.any((s) => s.prompt.length > kMaxStepPromptLength)) return null;
-  if (!steps.every(_readsOnSmallPhone)) return null;
+  if (!steps.every(
+    (s) => _readsOnSmallPhone(
+      s.prompt,
+      q.prompt,
+      (s.diagram! as WorkBoardSpec).lines.length,
+    ),
+  )) {
+    return null;
+  }
   return steps;
 }
 
@@ -1263,15 +2137,17 @@ String _choosePrompt(_Part part) =>
 /// Longer, and the card runs into the choices on a small phone.
 const _maxChoosePrompt = 95;
 
-/// Whether the story stays readable on a small phone (360 × 616) above this
-/// step's prompt and choices. The board is scaled down to the height left, so
-/// this estimates that height and the board's own at its smallest text size,
-/// and allows about a third off.
-bool _readsOnSmallPhone(WalkthroughStep step) {
-  final board = step.diagram! as WorkBoardSpec;
-  final room = 349 - 28 * (step.prompt.length / 24).ceil();
-  final natural =
-      24 + 21 * (board.story!.length / 36).ceil() + 44 * board.lines.length;
+/// Longer sums don't fit two to a row on a small phone; one to a row, they
+/// take the room a longer story needs.
+const _maxPairedSum = 9;
+
+/// Whether [story] stays readable on a small phone (360 × 616) with [lines]
+/// of working under it and a step's [prompt] and choices below. The board is
+/// scaled down to the height left, so this estimates that height and the
+/// board's own at its smallest text size, and allows about a third off.
+bool _readsOnSmallPhone(String prompt, String story, int lines) {
+  final room = min(349 - 28 * (prompt.length / 24).ceil(), 235);
+  final natural = 24 + 21 * (story.length / 36).ceil() + 44 * lines;
   return room / natural >= 0.65;
 }
 
@@ -1357,7 +2233,8 @@ class _Part {
     required this.shortPrompt,
     required this.choosable,
     this.notes = const [],
-  });
+    List<int>? fromStory,
+  }) : _fromStory = fromStory;
 
   final _Sum sum;
   final String goal;
@@ -1370,6 +2247,11 @@ class _Part {
   /// Plain lines above the sum: the whole sum it is part of, or what a word
   /// of the story means.
   final List<String> notes;
+
+  final List<int>? _fromStory;
+
+  /// The numbers of the sum that the story may give.
+  List<int> get fromStory => _fromStory ?? [sum.x, sum.y];
 }
 
 /// The sums with two numbers that make up [line].
@@ -1394,7 +2276,8 @@ List<_Part>? _partsOf(_WorkedLine line, String goal, List<String> hints) {
           prompt: goal,
           shortPrompt: goal,
           choosable: false,
-          notes: [note],
+          notes: [...hints, note],
+          fromStory: [n.top],
         ),
       ];
     }
@@ -1408,7 +2291,8 @@ List<_Part>? _partsOf(_WorkedLine line, String goal, List<String> hints) {
         prompt: start,
         shortPrompt: start,
         choosable: false,
-        notes: [note],
+        notes: [...hints, note],
+        fromStory: [n.top],
       ),
       _Part(
         sum: _Sum(f.top, '×', one.result, line.result),
@@ -1416,7 +2300,8 @@ List<_Part>? _partsOf(_WorkedLine line, String goal, List<String> hints) {
         prompt: 'Now take ${f.top} of those parts. $goal',
         shortPrompt: 'Now take ${f.top} of those parts. How many is that?',
         choosable: false,
-        notes: [note],
+        notes: [...hints, note],
+        fromStory: const [],
       ),
     ];
   }
@@ -1523,17 +2408,19 @@ List<String> _numberHighlights(String story, List<int> numbers) {
     if (alsoInWords) continue;
     final matches = [
       for (final m in RegExp(
-        r"(?<![\d.,/A-Za-z$€£])[$€£]?(\d[\d,]*)(?![\d/]|\.\d)(?: [A-Za-z']+)?",
+        r"(?<![\d.,/A-Za-z$€£])[$€£]?(\d+(?:,\d{3})*)(?![\dA-Za-z/]|[.,]\d)(?: [A-Za-z']+)?",
       ).allMatches(story))
         if (m[1]!.replaceAll(',', '') == '$n') m[0]!,
     ];
     if (matches.length == 1) {
-      final words = matches.single.replaceFirst(RegExp(r',$'), '').split(' ');
-      out.add(
-        words.length > 1 && !_nounEnd.contains(words[1]) && words[1] != 'of'
-            ? words.join(' ')
-            : words.first,
-      );
+      final words = matches.single.split(' ');
+      final counted =
+          words.length > 1 &&
+          !_nounEnd.contains(words[1]) &&
+          !_verbs.containsKey(words[1]) &&
+          !_doing.contains(words[1]) &&
+          words[1] != 'of';
+      out.add(counted ? words.join(' ') : words.first);
     }
   }
   return out;
@@ -1544,6 +2431,12 @@ String? _storyQuestion(String story) {
   final sentences = story.trim().split(RegExp(r'(?<=[.!?])\s+'));
   final last = sentences.last.replaceAll(RegExp(r'\s+'), ' ');
   if (sentences.length < 2 && last.length < 20) return null;
+  // "In three years, what is …": the beginning says when.
+  final when = RegExp(
+    '^((?:In|On|By|After|At|During|When) [^,]{2,40}, '
+    r'(?:how|what|calculate|find)\b.+)$',
+  ).firstMatch(last);
+  if (when != null) return _sentence(when[1]!);
   for (final m in RegExp(
     r'(?:^|, )(?:then |so )?((?:how|what|calculate|find|in how|at what)\b.+)$',
     caseSensitive: false,
