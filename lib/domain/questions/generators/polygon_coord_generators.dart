@@ -402,6 +402,8 @@ GeneratedQuestion transformationsTranslation(Random rand) {
     image: showImage ? iv : null,
     segments: [
       // The slide across, then the slide up (or down), from the vertex.
+      // Once the image point is there, the new x and y are in the prompt,
+      // and the room beside the slide is for the point's name.
       if (across != DiagramMark.none)
         CoordinatePlaneSegment(
           x1: pv[0],
@@ -409,7 +411,11 @@ GeneratedQuestion transformationsTranslation(Random rand) {
           x2: iv[0],
           y2: pv[1],
           mark: across,
-          label: across == DiagramMark.worked ? _signed(iv[0]) : '?',
+          label: showImage
+              ? null
+              : across == DiagramMark.worked
+              ? _signed(iv[0])
+              : '?',
           labelFlipped: dy < 0,
         ),
       if (up != DiagramMark.none)
@@ -419,7 +425,7 @@ GeneratedQuestion transformationsTranslation(Random rand) {
           x2: iv[0],
           y2: iv[1],
           mark: up,
-          label: up == DiagramMark.worked ? _signed(iv[1]) : '?',
+          label: showImage ? null : '?',
           labelFlipped: dx < 0,
         ),
     ],

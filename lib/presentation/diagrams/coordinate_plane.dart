@@ -481,17 +481,20 @@ class _CoordinatePlanePainter extends CustomPainter {
         text: TextSpan(text: label, style: style),
         textDirection: TextDirection.ltr,
       )..layout();
-      final up = centre.dy - 12 - tp.height / 2;
-      final down = centre.dy + 12 - tp.height / 2;
+      // A ringed dot is larger: its name stands outside the ring.
+      final ring = p.mark == DiagramMark.asking ? 4 : 0;
+      final up = centre.dy - 12 - ring - tp.height / 2;
+      final down = centre.dy + 12 + ring - tp.height / 2;
+      final side = 8 + ring;
       final spots = [
-        Offset(centre.dx + 8, up),
-        Offset(centre.dx - 8 - tp.width, up),
-        Offset(centre.dx + 8, down),
-        Offset(centre.dx - 8 - tp.width, down),
+        Offset(centre.dx + side, up),
+        Offset(centre.dx - side - tp.width, up),
+        Offset(centre.dx + side, down),
+        Offset(centre.dx - side - tp.width, down),
         Offset(centre.dx - tp.width / 2, up - 10),
         Offset(centre.dx - tp.width / 2, down + 10),
-        Offset(centre.dx + 12, centre.dy - tp.height / 2),
-        Offset(centre.dx - 12 - tp.width, centre.dy - tp.height / 2),
+        Offset(centre.dx + 12 + ring, centre.dy - tp.height / 2),
+        Offset(centre.dx - 12 - ring - tp.width, centre.dy - tp.height / 2),
         // Further out, when a figure or an axis crowds the dot.
         Offset(centre.dx + 15, up - 6),
         Offset(centre.dx - 15 - tp.width, up - 6),
@@ -572,7 +575,8 @@ class _CoordinatePlanePainter extends CustomPainter {
         spot(0.7, usual: true),
         spot(0.3, usual: false),
         spot(0.7, usual: false),
-        for (final far in const [0.0, 9.0])
+        // Far out, for a short stretch between a dot's ring and names.
+        for (final far in const [0.0, 9.0, 20.0, 32.0])
           for (final usual in const [true, false])
             for (final t in const [0.5, 0.2, 0.8])
               spot(t, usual: usual, far: far),
