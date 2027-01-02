@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/domain/questions/distractors.dart';
 import 'package:math_city/domain/questions/generated_question.dart';
 
@@ -144,7 +145,7 @@ List<WalkthroughStep> _signedSumSteps(int a, int b, List<WorkLine> given) {
         total,
         [
           (sizeA - sizeB).abs(),
-          total + 10,
+          total + 1,
           total - 1,
         ],
         [...given, WorkLine('$sizeA + $sizeB = ?', mark: asking)],
@@ -508,28 +509,58 @@ GeneratedQuestion absoluteValue(Random rand) {
   );
 }
 
+/// A number line around 0 with [value] named under its tick, for the
+/// steps of `absolute_value` and `opposites_and_zero`. Ten each way where
+/// that holds the number, so the steps can be counted; twenty otherwise.
+NumberLineSpec _aroundZeroLine(
+  int value, {
+  List<NumberLineSpan> spans = const [],
+  List<NumberLineTick> ticks = const [],
+}) {
+  final reach = value.abs() <= 10 ? 10 : 20;
+  return NumberLineSpec(
+    min: -reach,
+    max: reach,
+    divisions: 2 * reach,
+    labelledValues: [-reach, 0, reach],
+    markedPoints: [value],
+    spans: spans,
+    ticks: [
+      NumberLineTick(value: value, label: _signedNoParens(value)),
+      ...ticks,
+    ],
+  );
+}
+
 /// Which side of 0, then how far: the distance is the absolute value.
 List<WalkthroughStep> _absoluteValueSteps(int value) {
   final shown = _signedNoParens(value);
   final size = value.abs();
   final side = value < 0 ? 'left' : 'right';
-  final problem = WorkLine('|$shown|');
   return [
-    _pickStep(
-      'On a number line, which side of 0 is $shown?',
-      side,
-      [if (value < 0) 'right' else 'left'],
-      [problem, const WorkLine('side of 0: ?', mark: DiagramMark.asking)],
+    WalkthroughStep(
+      prompt: 'Find $shown on the line. Which side of 0 is it on?',
+      answer: side,
+      distractors: [if (value < 0) 'right' else 'left'],
+      entry: StepEntry.choices,
+      answerFormat: AnswerFormat.string,
+      diagram: _aroundZeroLine(value),
     ),
-    _signedStep(
-      '|$shown| means distance from 0. How many steps from 0 to $shown?',
-      size,
-      [-size, size + 1, size - 1],
-      [
-        problem,
-        WorkLine('$side of 0', mark: DiagramMark.worked),
-        const WorkLine('distance = ?', mark: DiagramMark.asking),
-      ],
+    WalkthroughStep(
+      prompt: '|$shown| is how far $shown is from 0. How many steps is that?',
+      answer: '$size',
+      distractors: _signedStepDistractors(size, [-size, size + 1, size - 1]),
+      diagram: _aroundZeroLine(
+        value,
+        spans: [
+          NumberLineSpan(
+            from: 0,
+            to: value,
+            mark: DiagramMark.asking,
+            label: '? steps',
+          ),
+        ],
+      ),
     ),
   ];
 }
@@ -575,7 +606,7 @@ GeneratedQuestion oppositesAndZero(Random rand) {
   );
 }
 
-/// Which side of 0, how far, then the number that far on the other side.
+/// How far from 0, then the number that far on the other side.
 /// 0 has no sides: it is its own opposite.
 List<WalkthroughStep> _oppositeSteps(int value) {
   final shown = _signedNoParens(value);
@@ -609,33 +640,47 @@ List<WalkthroughStep> _oppositeSteps(int value) {
       ),
     ];
   }
-  final side = value < 0 ? 'left' : 'right';
   final otherSide = value < 0 ? 'right' : 'left';
-  final sideLine = WorkLine('$shown is $side of 0', mark: worked);
+  final walked = NumberLineSpan(
+    from: 0,
+    to: value,
+    mark: DiagramMark.worked,
+    label: '$size steps',
+  );
   return [
-    _pickStep(
-      'On a number line, which side of 0 is $shown?',
-      side,
-      [otherSide],
-      [problem, const WorkLine('side of 0: ?', mark: asking)],
-    ),
-    _signedStep(
-      'How many steps is $shown from 0?',
-      size,
-      [-size, size + 1, size - 1],
-      [problem, sideLine, const WorkLine('distance = ?', mark: asking)],
+    WalkthroughStep(
+      prompt: 'How many steps is $shown from 0?',
+      answer: '$size',
+      distractors: _signedStepDistractors(size, [-size, size + 1, size - 1]),
+      diagram: _aroundZeroLine(
+        value,
+        spans: [
+          NumberLineSpan(from: 0, to: value, mark: asking, label: '? steps'),
+        ],
+      ),
       practices: 'absolute_value',
     ),
-    _signedStep(
-      'Go just as far the other way. Which number is there?',
-      -value,
-      [value, -value + 1, -value - 1],
-      [
-        problem,
-        sideLine,
-        WorkLine('distance = $size', mark: worked),
-        WorkLine('$otherSide of 0: ?', mark: asking),
-      ],
+    WalkthroughStep(
+      prompt: 'Go $size steps $otherSide of 0. Which number is there?',
+      answer: _signedNoParens(-value),
+      distractors: _signedStepDistractors(-value, [
+        value,
+        -value + 1,
+        -value - 1,
+      ]),
+      diagram: _aroundZeroLine(
+        value,
+        spans: [
+          walked,
+          NumberLineSpan(
+            from: 0,
+            to: -value,
+            mark: asking,
+            label: '$size steps',
+          ),
+        ],
+        ticks: [NumberLineTick(value: -value, mark: asking, label: '?')],
+      ),
     ),
   ];
 }
