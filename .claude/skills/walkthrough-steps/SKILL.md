@@ -107,6 +107,16 @@ numeral is this?). There a single step that points at the thing, or no
 walk-through at all, is right: list the concept as skipped with the
 reason.
 
+## Bundled questions
+
+33 concepts also serve questions from `assets/data/dataset_questions/`.
+Their steps come from `dataset_fact_steps.dart` (fixed wordings, parsed
+into numbers for the generator's own step builders) and
+`dataset_story_steps.dart` (worked lines of a story, and the four
+dataset-only concepts). When you change a shared step builder, the
+bundled half changes with it: `dataset_steps_test.dart` checks every item,
+and `WALK_SHOTS_DATASET=1` pictures them.
+
 ## The API in short
 
 ```dart

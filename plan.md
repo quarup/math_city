@@ -735,7 +735,7 @@ Each phase ends with something demonstrable. We do **not** start a phase until t
 - [ ] Submit to stores; respond to reviewer feedback
 - [ ] **Exit criteria:** App is live on both stores
 
-### Phase 15 — Guided walk-throughs: teach, don't just test (design agreed 2027-01-01; engine and pilots built, rollout in progress)
+### Phase 15 — Guided walk-throughs: teach, don't just test (design agreed 2027-01-01; built for every concept 2027-01-02, not yet played by kids)
 
 **Problem.** A kid who doesn't know a concept reads the question confused, answers wrong, gets a red screen with a text explanation, taps past it (most kids never read it), gets another question of the same kind, and wants to quit or re-roll. Only interaction gets them to learn.
 
@@ -753,7 +753,7 @@ Each phase ends with something demonstrable. We do **not** start a phase until t
   - *Miss on the unassisted redo:* show the answer with the worked steps and move on.
 - **Coins and streak.** A problem solved on the second try or after a walk-through pays the normal amount once, at the current streak, and the streak holds (no growth, no reset). Only a miss after the walk-through pays nothing and resets the streak. Proficiency moves on the first attempt only, so a rescued problem is still a miss for measurement.
 - **Block length.** A walk-through takes the slot of the question it rescues; a block stays the same number of problems.
-- **Fallbacks.** Concepts without `steps` keep today's red screen, so this rolls out concept by concept. Recall facts (7 × 8) need a strategy hint plus repetition, not steps. Dataset questions have no parameters and keep the static explanation.
+- **Fallbacks.** Concepts without `steps` keep today's red screen, so this rolls out concept by concept. Recall facts (7 × 8) need a strategy hint plus repetition, not steps. ~~Dataset questions have no parameters and keep the static explanation.~~ (Changed 2027-01-02: nearly all of them have steps now, see *Bundled questions* below.)
 
 **Inventory (2027-01-01).** One sample question and its explanation were dumped for every concept (354 have generators; 6 do not) and sorted by rule into the families below. The counts are approximate: the sort was by ID and diagram type, not by hand, and some concepts sit on a border. The per-concept list is [tools/curriculum/walkthrough_families.tsv](tools/curriculum/walkthrough_families.tsv); correct it by hand as concepts are taken on. 113 of the 354 have a one-line explanation that only restates the answer (`6 × 7 = 42`, `555 + 89 = 644`), so for those the steps must be written from nothing.
 
@@ -796,6 +796,8 @@ So steps fit well for roughly 215 concepts (the first three families), are unpro
 - **The keypad follows the step, not the question.** A step that asks for a whole number on a fraction question has no `/` key, and the minus key only shows where a minus sign can be meant (not for the hyphen in a written-out number).
 - **Pictures use the room there is.** Stories on the work board take the largest of four text sizes that fits, and small arrays grow their cells. Step choices sit two by two only when their measured text fits, otherwise one per row.
 - **The screen test plays a different seed at each screen size.** With one seed per concept it missed overflows that only some numbers cause; varying the seed found one at once.
+- **Bundled questions have walk-throughs too.** The rule that they keep the red screen was wrong: 33 concepts draw up to half their questions from the bundled files, so a kid would have been walked through one miss and shown the red screen for the next, on the same concept. Their fixed wordings are parsed back into numbers and given to the generator's own step builders ([dataset_fact_steps.dart](lib/domain/questions/dataset_fact_steps.dart)); word problems turn their worked lines into steps, many with a hand-written question ([dataset_story_steps.dart](lib/domain/questions/dataset_story_steps.dart)). Of the 33 concepts, 28 have steps for every bundled question. The other five have them for most or some: `sort_rationals` 150 of 200 (the rest list orders too long for a phone), `add_sub_2step_word_problems` 141 of 199, `mult_compare_word` 128 of 215, `mult_div_word_2step` 72 of 152, `fraction_word_problems` 51 of 94 (the rest are too long, or their working does not turn into clear questions). Those misses still show the red screen
+- **The prompt gets its room first, the picture the rest.** It was the other way around, and a four-line prompt was drawn over the first answer. Prompts now step their type down until they fit (the bundled stories run to 670 characters) and scroll when none does; beside a picture or a long story, short choices go two by two.
 
 **Facts and names: designs considered (stage 3, 2027-01-02).** Nothing in these two families breaks down into several operations, so they needed their own design.
 
@@ -820,8 +822,10 @@ Built as: one or two steps (never more than three) on the same engine, plus a **
 - [x] `/ux-sweep` and the debug harness learn to play a walk-through (keep the `DebugHarness.instance.attach*` calls)
 - [x] Update prd.md (*Wrong answer* and *Answer streak multiplier* describe the old behavior) when the app behavior changes
 - [x] Inventory of all concepts by walk-through family (above)
-- [ ] Roll out by family in the *Suggested order*
-- [ ] Separate designs for the *recall* and *names and rules* families
+- [x] Roll out by family in the *Suggested order*: all 354 concepts with a generator
+- [x] Separate designs for the *recall* and *names and rules* families (*Facts and names*, above)
+- [x] Walk-throughs for bundled questions, including the four concepts served only by them (`closest_to_target`, `kth_value_in_list`, `sort_rationals`, `function_evaluate_at_point`)
+- [ ] Without a walk-through, on purpose: `read_numerals_0_20` and `write_numerals_0_20` for 0–12 and 20 (the feature to look at *is* the answer; 13–19 have steps), and the bundled questions listed under *What the build changed*. `construct_triangle_given` and `derive_y_eq_mx_b` are deferred concepts that the game does not serve
 - [x] **Explain estimation misses with a to-scale drawing (`estimate_length`; user, 2027-01-02).** Built as a two-step walk-through on a new widget, [scale_scene.dart](lib/presentation/diagrams/scale_scene.dart): the object drawn to scale beside a grown-up (things in metres) or a 1 cm finger (things in centimetres), first to settle the unit, then with a ruler along it. The kid's own wrong answer is drawn at the same scale: a 20 metre doorway towers over the grown-up, a 2 centimetre one is a sliver. In the ruler step an oversized answer runs off the edge instead, since zooming out would make the ruler unreadable. All 12 objects are original drawings in code
 - [ ] **Exit criteria:** the three pilot concepts walk a kid through in the app on a real device, and a kid who misses one solves the next without help more often than with the red screen
 

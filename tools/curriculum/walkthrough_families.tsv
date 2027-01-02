@@ -267,9 +267,9 @@ integers_on_number_line	diagram
 opposites_and_zero	chain
 absolute_value	chain
 compare_order_rationals	place value
-closest_to_target	none
-kth_value_in_list	none
-sort_rationals	none
+closest_to_target	place value
+kth_value_in_list	place value
+sort_rationals	place value
 plot_four_quadrants	diagram
 coord_distance_same_line	diagram
 integers_add	chain
@@ -309,7 +309,7 @@ graph_proportional_slope	diagram
 derive_y_eq_mx_b	none
 slope_from_two_points	diagram
 linear_function_construct	diagram
-function_evaluate_at_point	none
+function_evaluate_at_point	chain
 graph_linear_equation	diagram
 identify_linear_vs_nonlinear	names
 function_definition_check	names
