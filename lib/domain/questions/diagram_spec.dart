@@ -794,7 +794,7 @@ class DotPlotSpec extends DiagramSpec {
   /// Header above the plot, e.g. "Plant heights" or "Books read".
   final String title;
 
-  /// Short caption under the axis identifying the unit, e.g. "Centimetres".
+  /// Short caption under the axis identifying the unit, e.g. "Centimeters".
   final String axisLabel;
 
   /// Singular name for what one dot stands for, e.g. "family" or
@@ -1004,7 +1004,7 @@ class ProtractorSpec extends DiagramSpec {
 
 /// A horizontal ruler showing a marked object measuring some fraction
 /// of the ruler's length. Lengths are tracked in units of
-/// `1/subdivisions` so a 3.5 cm object on a half-centimetre ruler is
+/// `1/subdivisions` so a 3.5 cm object on a half-centimeter ruler is
 /// `markedLength = 7` with `subdivisions = 2`. The renderer draws major
 /// ticks at every whole unit (labelled) and minor ticks at every
 /// subdivision (unlabelled).
@@ -2389,7 +2389,7 @@ class LengthBarsSpec extends DiagramSpec {
 
   final List<LengthBar> bars;
 
-  /// The unit noun shown after each bar's value (e.g. `cm`, `metres`,
+  /// The unit noun shown after each bar's value (e.g. `cm`, `meters`,
   /// `kilograms`, `grams`).
   final String unit;
 }
@@ -2519,14 +2519,14 @@ enum SceneObject {
 }
 
 /// An everyday object drawn to scale beside something whose size a kid
-/// knows: a grown-up for things measured in metres, a finger (1 cm wide)
-/// for things measured in centimetres. It is the walk-through picture of
+/// knows: a grown-up for things measured in meters, a finger (1 cm wide)
+/// for things measured in centimeters. It is the walk-through picture of
 /// `estimate_length`, where there is nothing to work out, only a feel for
 /// size to build.
 ///
 /// [candidates] gives the size of each answer the question offers. When
 /// the player has just picked a wrong one, the widget draws that size too,
-/// at the same scale, so they see a 20 metre doorway for what it is.
+/// at the same scale, so they see a 20 meter doorway for what it is.
 class ScaleSceneSpec extends DiagramSpec {
   const ScaleSceneSpec({
     required this.object,
@@ -2539,14 +2539,14 @@ class ScaleSceneSpec extends DiagramSpec {
   final SceneObject object;
   final int lengthCm;
 
-  /// Answer text to its size in centimetres.
+  /// Answer text to its size in centimeters.
   final Map<String, int> candidates;
 
   /// Measured upright (a doorway) rather than along the ground.
   final bool tall;
 
-  /// Whether a ruler runs along the object, in metres or centimetres.
+  /// Whether a ruler runs along the object, in meters or centimeters.
   final bool showRuler;
 
-  bool get inMetres => lengthCm >= 100;
+  bool get inMeters => lengthCm >= 100;
 }

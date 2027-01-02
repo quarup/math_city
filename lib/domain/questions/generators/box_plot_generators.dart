@@ -41,7 +41,7 @@ const _themes = <_BoxPlotTheme>[
   ),
   _BoxPlotTheme(
     title: 'Student heights',
-    axisLabel: 'Centimetres',
+    axisLabel: 'Centimeters',
     minX: 120,
     maxX: 170,
     tickStep: 10,

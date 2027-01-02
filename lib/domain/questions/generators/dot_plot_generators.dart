@@ -37,28 +37,28 @@ class _DotPlotTheme {
   /// a key under the axis so the reader never has to infer it.
   final String observationNoun;
 
-  /// Returns "How many shells are 6 centimetres long?" given `v`.
+  /// Returns "How many shells are 6 centimeters long?" given `v`.
   final String Function(int v) exactPrompt;
 
-  /// Returns "How many shells are at least 6 centimetres long?" given `v`.
+  /// Returns "How many shells are at least 6 centimeters long?" given `v`.
   final String Function(int v) atLeastPrompt;
 }
 
 final _themes = <_DotPlotTheme>[
   _DotPlotTheme(
     title: 'Shell lengths',
-    axisLabel: 'Length in centimetres',
+    axisLabel: 'Length in centimeters',
     observationNoun: 'shell',
-    exactPrompt: (v) => 'How many shells are $v centimetres long?',
-    atLeastPrompt: (v) => 'How many shells are at least $v centimetres long?',
+    exactPrompt: (v) => 'How many shells are $v centimeters long?',
+    atLeastPrompt: (v) => 'How many shells are at least $v centimeters long?',
   ),
   _DotPlotTheme(
     title: 'Seedling heights',
-    axisLabel: 'Height in centimetres',
+    axisLabel: 'Height in centimeters',
     observationNoun: 'seedling',
-    exactPrompt: (v) => 'How many seedlings are $v centimetres tall?',
+    exactPrompt: (v) => 'How many seedlings are $v centimeters tall?',
     atLeastPrompt: (v) =>
-        'How many seedlings are at least $v centimetres tall?',
+        'How many seedlings are at least $v centimeters tall?',
   ),
   _DotPlotTheme(
     title: 'Books read',
@@ -114,7 +114,7 @@ Map<int, int> _countByValue(List<int> values) {
 // line_plot_whole (Grade 2)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "How many shells are 6 centimetres long?" — count the dots above one
+/// "How many shells are 6 centimeters long?" — count the dots above one
 /// integer tick. Range 1..8, 10..15 measurements; the asked value is
 /// guaranteed to occur in the data (so the answer is never 0).
 GeneratedQuestion lineplotWhole(Random rand) {
@@ -205,7 +205,7 @@ GeneratedQuestion lineplotWhole(Random rand) {
 // dot_plot (Grade 6)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "How many shells are at least 6 centimetres long?" — count the dots from
+/// "How many shells are at least 6 centimeters long?" — count the dots from
 /// the asked tick rightward. Same range and dataset size as the G2 case;
 /// re-rolls until 1 ≤ correct ≤ n − 1 so the answer isn't trivially 0
 /// (everyone shorter) or n (everyone taller).
@@ -303,7 +303,7 @@ class _FractionalTheme {
     required this.axisLabel,
     required this.itemPlural, // "pencils"
     required this.measureNoun, // "length"
-    required this.measureUnit, // "centimetres"
+    required this.measureUnit, // "centimeters"
   });
 
   final String title;
@@ -321,38 +321,38 @@ final _fractionalThemes = <_FractionalTheme>[
   // object with a unit that keeps those sizes realistic.
   const _FractionalTheme(
     title: 'Beetle lengths',
-    axisLabel: 'Length in centimetres',
+    axisLabel: 'Length in centimeters',
     itemPlural: 'beetles',
     measureNoun: 'length',
-    measureUnit: 'centimetres',
+    measureUnit: 'centimeters',
   ),
   const _FractionalTheme(
     title: 'Ribbon lengths',
-    axisLabel: 'Length in metres',
+    axisLabel: 'Length in meters',
     itemPlural: 'ribbons',
     measureNoun: 'length',
-    measureUnit: 'metres',
+    measureUnit: 'meters',
   ),
   const _FractionalTheme(
     title: 'Leaf lengths',
-    axisLabel: 'Length in centimetres',
+    axisLabel: 'Length in centimeters',
     itemPlural: 'leaves',
     measureNoun: 'length',
-    measureUnit: 'centimetres',
+    measureUnit: 'centimeters',
   ),
   const _FractionalTheme(
     title: 'String lengths',
-    axisLabel: 'Length in centimetres',
+    axisLabel: 'Length in centimeters',
     itemPlural: 'strings',
     measureNoun: 'length',
-    measureUnit: 'centimetres',
+    measureUnit: 'centimeters',
   ),
   const _FractionalTheme(
     title: 'Worm lengths',
-    axisLabel: 'Length in centimetres',
+    axisLabel: 'Length in centimeters',
     itemPlural: 'worms',
     measureNoun: 'length',
-    measureUnit: 'centimetres',
+    measureUnit: 'centimeters',
   ),
 ];
 
@@ -414,7 +414,7 @@ String _partName(int denom) => denom == 2 ? 'halves' : 'fourths';
 // line_plot_fractional (Grade 4)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "How many beetles are 3 1/4 centimetres long?" — count dots above one
+/// "How many beetles are 3 1/4 centimeters long?" — count dots above one
 /// fractional tick on a line plot. Same shape as `line_plot_whole` but
 /// values land on halves or quarters; the asked value is one that
 /// actually occurs (so the answer is always ≥ 1).
@@ -520,7 +520,7 @@ GeneratedQuestion lineplotFractional(Random rand) {
 // line_plot_fraction_word (Grade 4)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "What is the total length of all ribbons that are 3 1/4 metres?"
+/// "What is the total length of all ribbons that are 3 1/4 meters?"
 /// — read the count above one tick, multiply by the tick's fractional
 /// value, give the total as a mixed number. Re-rolls until the asked
 /// value occurs ≥ 2 times so the multiplication is non-trivial.

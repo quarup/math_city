@@ -105,7 +105,7 @@ const List<(String, String, String, String, int, int)> _pairScenarios = [
   // realistic — an apple at "4 grams" undermined the comparison — and
   // within 20, the numbers this kindergarten concept compares.
   ('the pencil', 'the crayon', 'cm', 'longer', 2, 20),
-  ('the rope', 'the string', 'metres', 'longer', 2, 20),
+  ('the rope', 'the string', 'meters', 'longer', 2, 20),
   ('the cat', 'the dog', 'kilograms', 'heavier', 3, 20),
   ('the grape', 'the cherry', 'grams', 'heavier', 4, 12),
   ('the red ribbon', 'the blue ribbon', 'cm', 'longer', 5, 20),
@@ -217,7 +217,7 @@ String _capitalise(String s) =>
 /// shown as proportional bars on a [LengthBarsSpec] diagram. CCSS 1.MD.A.1.
 const List<(String, String, String, String)> _tripleScenarios = [
   // (subject1, subject2, subject3, unit noun)
-  ('rope A', 'rope B', 'rope C', 'metres'),
+  ('rope A', 'rope B', 'rope C', 'meters'),
   ('the pencil', 'the marker', 'the crayon', 'cm'),
   ('the red ribbon', 'the blue ribbon', 'the green ribbon', 'cm'),
   ('the snake', 'the worm', 'the lizard', 'cm'),

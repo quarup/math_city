@@ -93,6 +93,18 @@ class _SpinnerPainter extends CustomPainter {
         ..drawPath(wedge, Paint()..color = color)
         ..drawPath(wedge, stroke);
     }
+    // A pale line between the sectors: two dark neighbors of one color
+    // would otherwise look like a single big one.
+    for (var i = 0; i < n; i++) {
+      final a = start + i * sweep;
+      canvas.drawLine(
+        centre,
+        centre + Offset(math.cos(a), math.sin(a)) * r,
+        Paint()
+          ..color = surface
+          ..strokeWidth = 2.5,
+      );
+    }
 
     // Walk-through: which sectors a step is counting.
     final counting = spec.count != DiagramMark.none;

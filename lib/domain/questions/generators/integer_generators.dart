@@ -36,8 +36,8 @@ GeneratedQuestion _binaryOpQuestion({
   // Lead with the sign rule the wrong answer missed, then the worked line.
   final rule = switch (op) {
     '+' =>
-      'Same signs: add and keep the sign. '
-          "Different signs: subtract and take the bigger number's sign.",
+      'Same signs: add and keep the sign. Different signs: subtract '
+          'and take the sign of the number farther from 0.',
     '−' => 'Subtracting a number means adding its opposite.',
     _ =>
       'Same signs give a positive answer; '

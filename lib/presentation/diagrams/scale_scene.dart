@@ -50,7 +50,7 @@ class ScaleScene extends StatelessWidget {
 }
 
 /// How large each object is drawn across its measured direction, in
-/// centimetres (the measured one comes from the spec).
+/// centimeters (the measured one comes from the spec).
 const _thicknessCm = <SceneObject, double>{
   SceneObject.bed: 75,
   SceneObject.fork: 2.6,
@@ -92,9 +92,9 @@ class _ScaleScenePainter extends CustomPainter {
   double get _lyingGap => spec.showRuler ? 20 : 12;
 
   // The helper: a grown-up, or a finger standing on its base.
-  double get _helperH => spec.inMetres ? 170 : 4.5;
-  double get _helperW => spec.inMetres ? 50 : 1;
-  String get _helperLabel => spec.inMetres ? 'grown-up' : '1 cm finger';
+  double get _helperH => spec.inMeters ? 170 : 4.5;
+  double get _helperW => spec.inMeters ? 50 : 1;
+  String get _helperLabel => spec.inMeters ? 'grown-up' : '1 cm finger';
 
   /// Outlines thin out with the object, or a small one turns into a blot.
   double _stroke = 1.6;
@@ -190,7 +190,7 @@ class _ScaleScenePainter extends CustomPainter {
       _helperW * scale,
       _helperH * scale,
     );
-    if (spec.inMetres) {
+    if (spec.inMeters) {
       _paintGrownUp(canvas, helper);
     } else {
       _paintFinger(canvas, helper);
@@ -239,12 +239,12 @@ class _ScaleScenePainter extends CustomPainter {
 
   // ------------------------------------------------------------- ruler
 
-  /// The ruler's units: centimetres per unit, the unit's short name, and
+  /// The ruler's units: centimeters per unit, the unit's short name, and
   /// how many units between labels.
   (double, String, int) get _units {
-    final unit = spec.inMetres ? 100.0 : 1.0;
+    final unit = spec.inMeters ? 100.0 : 1.0;
     final count = spec.lengthCm / unit;
-    return (unit, spec.inMetres ? 'm' : 'cm', count <= 5 ? 1 : 5);
+    return (unit, spec.inMeters ? 'm' : 'cm', count <= 5 ? 1 : 5);
   }
 
   void _paintRulerAlong(Canvas canvas, double x0, double y, double scale) {

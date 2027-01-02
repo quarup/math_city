@@ -891,6 +891,12 @@ class _QuestionScreenState extends ConsumerState<QuestionScreen>
                   height: 208,
                   child: _numberPad(question, fill: true),
                 )
+              else if (pictureOnPhone && (field != null || _step != null))
+                // Keys only, the symbols beside the digits.
+                SizedBox(
+                  height: 228,
+                  child: _numberPad(question, fill: true),
+                )
               else if (_step == null &&
                   field == null &&
                   (pictureOnPhone ||

@@ -383,7 +383,8 @@ GeneratedQuestion scaledBarGraphRead(Random rand) {
     explanation: [
       'Find the bar labeled "$askedLabel".',
       'Each gridline is worth $scale.',
-      'The bar reaches $correctMultiplier gridlines × $scale = $correct.',
+      'The bar reaches $correctMultiplier gridlines.',
+      '$correctMultiplier × $scale = $correct.',
     ],
     steps: [
       WalkthroughStep(

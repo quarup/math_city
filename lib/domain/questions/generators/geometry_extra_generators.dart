@@ -185,9 +185,9 @@ GeneratedQuestion crossSection3d(Random rand) {
 // scale_drawing (G7)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "On a scale drawing, 1 centimetre represents s metres. The drawing of
-/// a park is d centimetres long. How long is the actual park?" → d × s
-/// metres.
+/// "On a scale drawing, 1 centimeter represents s meters. The drawing of
+/// a park is d centimeters long. How long is the actual park?" → d × s
+/// meters.
 /// CCSS 7.G.A.1.
 ///
 /// Two question flavours drawn 50/50: forward (drawing → real) and
@@ -196,12 +196,12 @@ GeneratedQuestion scaleDrawing(Random rand) {
   // Scale (1 small-unit = s big-units) ∈ {5, 10, 20, 25, 50}.
   const scales = [5, 10, 20, 25, 50];
   final s = scales[rand.nextInt(scales.length)];
-  // 50/50 a park drawn in metres or a road on a map in kilometres —
+  // 50/50 a park drawn in meters or a road on a map in kilometers —
   // real lengths run 10..500, so each object keeps them realistic.
   final inKm = rand.nextBool();
-  const small = 'centimetre';
-  const smalls = 'centimetres';
-  final bigs = inKm ? 'kilometres' : 'metres';
+  const small = 'centimeter';
+  const smalls = 'centimeters';
+  final bigs = inKm ? 'kilometers' : 'meters';
   final thing = inKm ? 'road' : 'park';
   // Forward: drawing length ∈ 2..10 → real = d × s.
   // Inverse: real length that is a multiple of s (so the drawing

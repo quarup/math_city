@@ -154,6 +154,8 @@ double scratchSlideDistance({
 /// out, the figure saying it all) rather than rendered as its widget.
 bool isPaperFigure(DiagramSpec? spec) => spec is ColumnArithmeticSpec;
 
+const _paperColor = Color(0xFFFBFCFC);
+
 /// The paper. Fills the box it is given.
 class ScratchPaper extends StatefulWidget {
   const ScratchPaper({
@@ -218,7 +220,7 @@ class _ScratchPaperState extends State<ScratchPaper> {
               : null;
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: const Color(0xFFFBFCFC),
+            color: _paperColor,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: theme.colorScheme.outlineVariant),
           ),
@@ -254,7 +256,18 @@ class _ScratchPaperState extends State<ScratchPaper> {
                           constraints: BoxConstraints(
                             maxWidth: c.maxWidth - 16,
                           ),
-                          child: DiagramRenderer(spec: figure),
+                          // On white: the paper's squares behind a graph's
+                          // own make every line double.
+                          child: ColoredBox(
+                            color: _paperColor,
+                            child: DiagramRenderer(
+                              spec: figure,
+                              room: Size(
+                                c.maxWidth - 16,
+                                c.maxHeight * 0.7,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),

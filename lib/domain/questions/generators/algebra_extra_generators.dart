@@ -242,10 +242,10 @@ List<WalkthroughStep> _patternRuleSteps({
 // ─────────────────────────────────────────────────────────────────────────
 
 // `{n}` is replaced with the magnitude, so the amount lands mid-phrase
-// ("is 18 metres above sea level"), not appended after it.
+// ("is 18 meters above sea level"), not appended after it.
 const _signedScenarios = [
   ('owes {n} coins', 'has {n} coins'),
-  ('is {n} metres below sea level', 'is {n} metres above sea level'),
+  ('is {n} meters below sea level', 'is {n} meters above sea level'),
   ('lost {n} points', 'gained {n} points'),
   ('is {n} degrees below zero', 'is {n} degrees above zero'),
 ];
@@ -629,16 +629,16 @@ List<WalkthroughStep> _partsOfExpressionSteps(
 // ─────────────────────────────────────────────────────────────────────────
 
 const _unitConversions = [
-  ('centimetres', 'millimetres', 10),
+  ('centimeters', 'millimeters', 10),
   ('kilograms', 'grams', 1000),
   ('hours', 'minutes', 60),
   ('minutes', 'seconds', 60),
-  ('litres', 'millilitres', 1000),
-  ('metres', 'centimetres', 100),
-  ('kilometres', 'metres', 1000),
+  ('liters', 'milliliters', 1000),
+  ('meters', 'centimeters', 100),
+  ('kilometers', 'meters', 1000),
 ];
 
-/// "How many centimetres are in 4 metres?" → 400. Big-unit → small-unit
+/// "How many centimeters are in 4 meters?" → 400. Big-unit → small-unit
 /// conversion with integer multiplier. Tests CCSS 4.MD.A.1.
 GeneratedQuestion convertUnitsWithinSystem(Random rand) {
   final c = _unitConversions[rand.nextInt(_unitConversions.length)];

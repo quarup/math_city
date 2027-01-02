@@ -672,7 +672,7 @@ String _fmtB(int b) {
 // unit_rate_with_fractions (G7)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "Sam ran 1/2 kilometre in 1/4 hour. How many kilometres per hour did
+/// "Sam ran 1/2 kilometer in 1/4 hour. How many kilometers per hour did
 /// Sam run?"
 /// → 2. Distance and time are both fractions; the quotient is forced to
 /// a small whole number so the kid sees a clean unit-rate result.
@@ -689,10 +689,10 @@ GeneratedQuestion unitRateWithFractions(Random rand) {
   final correct = '$rate';
   final timeStr = _renderFraction(time);
   final distanceStr = _renderFraction(distance);
-  const unit = 'kilometres';
+  const unit = 'kilometers';
   // The time fraction is always proper (< 1 hour), so singular "hour" —
   // "in 1/2 hours" read like a typo.
-  final ran = distanceStr == '1' ? 'kilometre' : unit;
+  final ran = distanceStr == '1' ? 'kilometer' : unit;
   final prompt =
       'Sam ran $distanceStr $ran in $timeStr hour. '
       'How many $unit per hour did Sam run?';
@@ -769,7 +769,7 @@ List<WalkthroughStep> _unitRateSteps(
         diagram: WorkBoardSpec(
           story: story,
           storyHighlights: [
-            '$distanceStr ${distanceStr == '1' ? 'kilometre' : 'kilometres'}',
+            '$distanceStr ${distanceStr == '1' ? 'kilometer' : 'kilometers'}',
           ],
           lines: [
             count,

@@ -8,17 +8,25 @@ import 'package:math_city/presentation/theme/walkthrough_colors.dart';
 /// labels inside the wedges between consecutive rays. Handles single-
 /// angle, two-adjacent-angle, and intersecting-line cases.
 class Angle extends StatelessWidget {
-  const Angle({required this.spec, this.size = 200, super.key});
+  const Angle({required this.spec, super.key});
 
   final AngleSpec spec;
-  final double size;
+
+  /// The picture is this wide, unless it would be taller than [_tallest].
+  static const double _width = 260;
+  static const double _tallest = 210;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final extent = _extentOf(spec);
+    final radius = math.min(
+      (_width - 2 * _air) / extent.width,
+      (_tallest - 2 * _air) / extent.height,
+    );
     return SizedBox(
-      width: size,
-      height: size,
+      width: extent.width * radius + 2 * _air,
+      height: extent.height * radius + 2 * _air,
       child: CustomPaint(
         painter: _AnglePainter(
           spec: spec,
@@ -30,6 +38,48 @@ class Angle extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Room around the drawing, for the labels.
+const double _air = 22;
+
+/// What an angle takes up around its vertex, in ray lengths: a 62° angle
+/// needs only one corner of a full turn.
+Rect _extentOf(AngleSpec spec) {
+  var extent = Rect.zero;
+  void add(num deg, double length) {
+    final t = -deg * math.pi / 180;
+    final x = math.cos(t) * length;
+    final y = math.sin(t) * length;
+    extent = Rect.fromLTRB(
+      math.min(extent.left, x),
+      math.min(extent.top, y),
+      math.max(extent.right, x),
+      math.max(extent.bottom, y),
+    );
+  }
+
+  final rays = spec.rayAnglesDeg;
+  for (final deg in rays) {
+    add(deg, 1);
+  }
+  // The arcs and the labels outside them.
+  for (final wedge in spec.wedgeLabels) {
+    final from = wedge.rayIndex;
+    final to = wedge.toRayIndex ?? (from + 1) % math.max(1, rays.length);
+    if (from >= rays.length || to >= rays.length) continue;
+    var span = rays[to] - rays[from];
+    if (span <= 0) span += 360;
+    for (var d = 0; d <= span; d += 15) {
+      add(rays[from] + d, wedge.toRayIndex != null ? 1 : 0.7);
+    }
+  }
+  // Never a sliver: a flat angle still has its label above the line.
+  return Rect.fromCenter(
+    center: extent.center,
+    width: math.max(extent.width, 0.5),
+    height: math.max(extent.height, 0.5),
+  );
 }
 
 class _AnglePainter extends CustomPainter {
@@ -47,8 +97,7 @@ class _AnglePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 16;
+    final (center, radius) = _place(size);
 
     final rayPaint = Paint()
       ..color = rayColor
@@ -182,6 +231,17 @@ class _AnglePainter extends CustomPainter {
         pushed: pushed,
       );
     }
+  }
+
+  /// Where the vertex goes and how long the rays are, so that what is drawn
+  /// fills the picture.
+  (Offset, double) _place(Size size) {
+    final extent = _extentOf(spec);
+    final radius = math.min(
+      (size.width - 2 * _air) / extent.width,
+      (size.height - 2 * _air) / extent.height,
+    );
+    return (size.center(Offset.zero) - extent.center * radius, radius);
   }
 
   /// Radius of an arc over several wedges, as a share of the ray length.

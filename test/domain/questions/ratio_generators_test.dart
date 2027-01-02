@@ -224,11 +224,11 @@ void main() {
         r'^A car travels at (\d+) (?:mph|km/h) for (\d+) hours\. How far',
       );
       final time = RegExp(
-        r'^A car travels (\d+) (?:miles|kilometres) at (\d+) (?:mph|km/h)\. '
+        r'^A car travels (\d+) (?:miles|kilometers) at (\d+) (?:mph|km/h)\. '
         'How many hours',
       );
       final rate = RegExp(
-        r'^A car travels (\d+) (?:miles|kilometres) in (\d+) hours\. '
+        r'^A car travels (\d+) (?:miles|kilometers) in (\d+) hours\. '
         'What is its speed',
       );
       for (var i = 0; i < _iterations; i++) {

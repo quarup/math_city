@@ -519,10 +519,13 @@ GeneratedQuestion areaPerimeterWord(Random rand) {
     ),
     steps: steps,
     explanation: [
-      if (askArea)
-        'Area = length × width = $length × $width = $correct m².'
-      else
-        'Perimeter = 2(l + w) = 2($length + $width) = $correct m.',
+      if (askArea) ...[
+        'Area = length × width',
+        '$length × $width = $correct m²',
+      ] else ...[
+        'Perimeter = 2 × (length + width)',
+        '2 × ($length + $width) = $correct m',
+      ],
     ],
   );
 }

@@ -184,11 +184,13 @@ GeneratedQuestion polygonOnCoordinatePlane(Random rand) {
     distractors: questionDistractors,
     explanation: askArea
         ? [
-            'Width = $w (from A to B); height = $h (from B to C).',
+            'Width = $w (from A to B).',
+            'Height = $h (from B to C).',
             'Area = w × h = $w × $h = $area.',
           ]
         : [
-            'Width = $w (from A to B); height = $h (from B to C).',
+            'Width = $w (from A to B).',
+            'Height = $h (from B to C).',
             'Perimeter = 2(w + h) = 2($w + $h) = $perimeter.',
           ],
     steps: [
@@ -626,7 +628,12 @@ GeneratedQuestion transformationsReflection(Random rand) {
           x2: foot[0],
           y2: foot[1],
           mark: toAxis,
-          label: toAxis == DiagramMark.worked ? '$gap' : '?',
+          // Not beside the new point, where a length reads as its name.
+          label: toAxis != DiagramMark.worked
+              ? '?'
+              : showImage
+              ? ''
+              : '$gap',
         ),
       if (beyond != DiagramMark.none)
         CoordinatePlaneSegment(
@@ -635,7 +642,11 @@ GeneratedQuestion transformationsReflection(Random rand) {
           x2: iv[0],
           y2: iv[1],
           mark: beyond,
-          label: beyond == DiagramMark.worked ? '$gap' : '?',
+          label: beyond != DiagramMark.worked
+              ? '?'
+              : showImage
+              ? ''
+              : '$gap',
         ),
     ],
   );
@@ -902,11 +913,11 @@ GeneratedQuestion transformationsRotation(Random rand) {
 String _rotationRule(int degrees) {
   switch (degrees) {
     case 90:
-      return '90° CCW about origin: (x, y) → (−y, x).';
+      return '90° CCW about origin:\n(x, y) → (−y, x).';
     case 180:
-      return '180° about origin: (x, y) → (−x, −y).';
+      return '180° about origin:\n(x, y) → (−x, −y).';
     case 270:
-      return '270° CCW about origin: (x, y) → (y, −x).';
+      return '270° CCW about origin:\n(x, y) → (y, −x).';
   }
   return '';
 }
@@ -916,7 +927,7 @@ String _rotationRule(int degrees) {
 // ─────────────────────────────────────────────────────────────────────────
 
 /// Show a preimage triangle; ask for one vertex's coordinates after a
-/// dilation by factor k ∈ {2, 3} centred at the origin. The dilated
+/// dilation by factor k ∈ {2, 3} centered at the origin. The dilated
 /// image is not drawn (it would hand over the answer), so the plane only
 /// needs to fit the preimage — a tight [-4, 4] grid keeps the triangle
 /// large instead of a speck in a [-9, 9] sea.
@@ -1034,7 +1045,7 @@ GeneratedQuestion transformationsDilation(Random rand) {
   return GeneratedQuestion(
     conceptId: 'transformations_dilation',
     prompt:
-        'Dilate the triangle by factor $k centred at the origin. '
+        'Dilate the triangle by factor $k centered at the origin. '
         "What are the coordinates of $askedLabel'?",
     diagram: CoordinatePlaneSpec(
       minX: -4,
@@ -1051,7 +1062,7 @@ GeneratedQuestion transformationsDilation(Random rand) {
     correctAnswer: correct,
     distractors: questionDistractors,
     explanation: [
-      'Dilating by k centred at origin: (x, y) → (k·x, k·y).',
+      'Dilating by k centered at origin: (x, y) → (k·x, k·y).',
       '${_coord(pv[0], pv[1])} → ${_coord(iv[0], iv[1])}.',
     ],
     answerFormat: AnswerFormat.string,

@@ -20,7 +20,7 @@ GeneratedQuestion measureWithRulerCm(Random rand) {
   final totalLength = length + 2 > 15 ? 20 : (length + 2 > 12 ? 15 : 12);
   return GeneratedQuestion(
     conceptId: 'measure_with_ruler_cm',
-    prompt: 'How long is the bar, in centimetres?',
+    prompt: 'How long is the bar, in centimeters?',
     diagram: RulerSpec(
       totalLength: totalLength,
       markedLength: length,
@@ -70,10 +70,10 @@ GeneratedQuestion measureWithRulerCm(Random rand) {
 // measure_to_half_cm (G3)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// A centimetre ruler with half-centimetre ticks; the bar ends on a half
+/// A centimeter ruler with half-centimeter ticks; the bar ends on a half
 /// tick, so the answer is a mixed number like "3 1/2". The metric take on
 /// CCSS 3.MD.B.4 (which measures to halves and quarters of an inch —
-/// quarter-centimetre ticks don't exist on real rulers).
+/// quarter-centimeter ticks don't exist on real rulers).
 GeneratedQuestion measureToHalfCm(Random rand) {
   const sub = 2;
   const totalLength = 8;
@@ -83,7 +83,7 @@ GeneratedQuestion measureToHalfCm(Random rand) {
   final next = whole + 1;
   return GeneratedQuestion(
     conceptId: 'measure_to_half_cm',
-    prompt: 'How long is the bar, in centimetres?',
+    prompt: 'How long is the bar, in centimeters?',
     diagram: RulerSpec(
       totalLength: totalLength,
       markedLength: rawLength,
@@ -96,13 +96,13 @@ GeneratedQuestion measureToHalfCm(Random rand) {
       '$whole',
       // Misconception: read up to the next whole tick.
       '${whole + 1}',
-      // Misconception: counted half ticks as centimetres.
+      // Misconception: counted half ticks as centimeters.
       '$rawLength',
       // Last-resort: nudge whole by 1.
       _mixedOrFraction(whole - 1, 1, sub),
     ]),
     explanation: [
-      'Each small tick is half a centimetre.',
+      'Each small tick is half a centimeter.',
       'The bar stops halfway from $whole to $next → $correct cm.',
     ],
     answerFormat: AnswerFormat.mixedNumber,

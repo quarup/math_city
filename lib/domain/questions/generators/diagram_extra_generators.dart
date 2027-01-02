@@ -185,9 +185,18 @@ GeneratedQuestion numberLineAddSub(Random rand) {
       rand,
       misconception: isAdd ? a - b : a + b,
     ),
-    explanation: ['$a $op $b = $correct'],
+    explanation: _hopLines(a, b, isAdd: isAdd),
     steps: _hopSteps(a, b, isAdd: isAdd),
   );
+}
+
+/// The hops of [_hopSteps], one sum a line.
+List<String> _hopLines(int a, int b, {required bool isAdd}) {
+  var at = a;
+  return [
+    for (final hop in _hopParts(a, b, isAdd: isAdd))
+      isAdd ? '$at + $hop = ${at += hop}' : '$at − $hop = ${at -= hop}',
+  ];
 }
 
 /// The hops a teacher would make for `a ± b` on a number line: the tens

@@ -127,15 +127,15 @@ void main() {
         expect(nums.length, greaterThanOrEqualTo(2));
         final ans = int.parse(q.correctAnswer);
         if (q.prompt.contains('How long is the actual')) {
-          // Forward: "1 centimetre represents s metres. drawing is d
-          // centimetres. How long is the actual park?" — nums = [1, s, d].
+          // Forward: "1 centimeter represents s meters. drawing is d
+          // centimeters. How long is the actual park?" — nums = [1, s, d].
           final s = nums[1];
           final d = nums[2];
           expect(ans, d * s);
           forwardCount++;
         } else {
-          // Inverse: "A park is r metres long. ... 1 centimetre
-          // represents s metres, how many centimetres?" — nums = [r, 1, s].
+          // Inverse: "A park is r meters long. ... 1 centimeter
+          // represents s meters, how many centimeters?" — nums = [r, 1, s].
           final r = nums[0];
           final s = nums[2];
           expect(ans, r ~/ s);

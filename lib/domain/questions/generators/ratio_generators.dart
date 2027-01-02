@@ -474,7 +474,7 @@ List<WalkthroughStep> _shareSteps({
 // unit_rate (Grade 6)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "60 kilometres in 3 hours. What's the unit rate (kilometres per
+/// "60 kilometers in 3 hours. What's the unit rate (kilometers per
 /// hour)?" → 20.
 /// Parameters picked so the unit rate is always a whole number.
 GeneratedQuestion unitRate(Random rand) {
@@ -486,7 +486,7 @@ GeneratedQuestion unitRate(Random rand) {
 
   // Choose a (unit, denom-noun) context for the prompt wording.
   const contexts = <(String, String, String)>[
-    ('kilometres', 'hours', 'kilometres per hour'),
+    ('kilometers', 'hours', 'kilometers per hour'),
     ('words', 'minutes', 'words per minute'),
     ('pages', 'days', 'pages per day'),
     ('apples', 'baskets', 'apples per basket'),
@@ -609,15 +609,15 @@ GeneratedQuestion unitPricing(Random rand) {
 // convert_units_using_ratio (Grade 6)
 // ─────────────────────────────────────────────────────────────────────────
 
-/// "1 metre = 100 centimetres. How many centimetres are in 4 metres?"
+/// "1 meter = 100 centimeters. How many centimeters are in 4 meters?"
 /// → 400. Uses small whole-number conversion factors so the answer is
 /// always an integer.
 GeneratedQuestion convertUnitsUsingRatio(Random rand) {
   // Curated (from-unit, to-unit, factor) triples; factor = to/from.
   const conversions = <(String, String, int)>[
-    ('centimetre', 'millimetres', 10),
-    ('litre', 'millilitres', 1000),
-    ('metre', 'centimetres', 100),
+    ('centimeter', 'millimeters', 10),
+    ('liter', 'milliliters', 1000),
+    ('meter', 'centimeters', 100),
     ('hour', 'minutes', 60),
     ('minute', 'seconds', 60),
     ('day', 'hours', 24),
@@ -1026,7 +1026,7 @@ GeneratedQuestion constantSpeed(Random rand) {
   final rate = (rand.nextInt(9) + 2) * 5; // 10, 15, 20, …, 50
   final time = rand.nextInt(7) + 2; // 2..8 hours
   final distance = rate * time;
-  const unit = 'kilometres';
+  const unit = 'kilometers';
   const speedUnit = 'km/h';
 
   final whichBlank = rand.nextInt(3); // 0 = distance, 1 = time, 2 = rate

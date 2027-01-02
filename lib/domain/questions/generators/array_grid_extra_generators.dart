@@ -173,6 +173,7 @@ GeneratedQuestion equalGroupsIntro(Random rand) {
   final rows = rand.nextInt(4) + 2; // 2..5
   final cols = rand.nextInt(4) + 2;
   final correct = rows * cols;
+  final added = List.filled(rows, cols).join(' + ');
   return GeneratedQuestion(
     conceptId: 'equal_groups_intro',
     prompt:
@@ -193,7 +194,9 @@ GeneratedQuestion equalGroupsIntro(Random rand) {
       rand,
       misconception: rows + cols,
     ),
-    explanation: ['$rows × $cols = $correct.'],
+    explanation: [
+      '$rows groups of $cols: $added = $correct.',
+    ],
     steps: [
       ..._readArraySteps(
         rows,

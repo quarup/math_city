@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:math_city/domain/questions/diagram_spec.dart';
 import 'package:math_city/presentation/theme/walkthrough_colors.dart';
@@ -29,7 +31,19 @@ class PictureGraph extends StatelessWidget {
     // letterSpacing keeps a visible gap between icons — some emoji
     // advance widths are tighter than the glyph, so repeated icons
     // (rain clouds, dog ears) touched and became uncountable.
-    const iconStyle = TextStyle(fontSize: 20, letterSpacing: 6);
+    // A row of few is drawn larger, to be counted by the youngest.
+    var most = 1;
+    for (final v in spec.values) {
+      most = math.max(most, v ~/ spec.scale);
+    }
+    final iconStyle = TextStyle(
+      fontSize: most <= 4
+          ? 34
+          : most <= 6
+          ? 27
+          : 20,
+      letterSpacing: 6,
+    );
 
     DiagramMark rowMark(int i) =>
         i < spec.rowMarks.length ? spec.rowMarks[i] : DiagramMark.none;

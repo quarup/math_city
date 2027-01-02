@@ -216,7 +216,7 @@ GeneratedQuestion partitionCircleRectHalves(Random rand) {
 // ─────────────────────────────────────────────────────────────────────────
 
 /// "About how {long|tall} is {object}?" — MC over plausible
-/// lengths in centimetres or metres, with distractors that swap the
+/// lengths in centimeters or meters, with distractors that swap the
 /// unit or shift the number by a factor of ten. CCSS 2.MD.A.3.
 /// Each object names the dimension asked about: a doorway has a height, a
 /// width and a depth, so "how long" alone leaves the kid guessing.
@@ -228,92 +228,92 @@ _estimateScenarios = [
     SceneObject.bed,
     'a bed',
     'long',
-    '2 metres',
-    ['2 metres', '2 centimetres', '20 metres', '20 centimetres'],
+    '2 meters',
+    ['2 meters', '2 centimeters', '20 meters', '20 centimeters'],
   ),
   (
     SceneObject.fork,
     'a fork',
     'long',
-    '20 centimetres',
-    ['20 centimetres', '20 metres', '2 centimetres', '2 metres'],
+    '20 centimeters',
+    ['20 centimeters', '20 meters', '2 centimeters', '2 meters'],
   ),
   (
     SceneObject.crayon,
     'a crayon',
     'long',
-    '9 centimetres',
-    ['9 centimetres', '9 metres', '90 centimetres', '1 centimetre'],
+    '9 centimeters',
+    ['9 centimeters', '9 meters', '90 centimeters', '1 centimeter'],
   ),
   (
     SceneObject.swimmingPool,
     'a swimming pool',
     'long',
-    '25 metres',
-    ['25 metres', '25 centimetres', '2 metres', '250 metres'],
+    '25 meters',
+    ['25 meters', '25 centimeters', '2 meters', '250 meters'],
   ),
   (
     SceneObject.pictureBook,
     'a picture book',
     'tall',
-    '25 centimetres',
-    ['25 centimetres', '25 metres', '2 centimetres', '2 metres'],
+    '25 centimeters',
+    ['25 centimeters', '25 meters', '2 centimeters', '2 meters'],
   ),
   (
     SceneObject.car,
     'a car',
     'long',
-    '4 metres',
-    ['4 metres', '4 centimetres', '40 metres', '40 centimetres'],
+    '4 meters',
+    ['4 meters', '4 centimeters', '40 meters', '40 centimeters'],
   ),
   (
     SceneObject.pencil,
     'a new pencil',
     'long',
-    '18 centimetres',
-    ['18 centimetres', '2 centimetres', '2 metres', '18 metres'],
+    '18 centimeters',
+    ['18 centimeters', '2 centimeters', '2 meters', '18 meters'],
   ),
   (
     SceneObject.doorway,
     'a doorway',
     'tall',
-    '2 metres',
-    ['2 metres', '2 centimetres', '20 metres', '50 centimetres'],
+    '2 meters',
+    ['2 meters', '2 centimeters', '20 meters', '50 centimeters'],
   ),
   (
     SceneObject.paperClip,
     'a paper clip',
     'long',
-    '3 centimetres',
-    ['3 centimetres', '3 metres', '30 centimetres', '1 metre'],
+    '3 centimeters',
+    ['3 centimeters', '3 meters', '30 centimeters', '1 meter'],
   ),
   (
     SceneObject.schoolBus,
     'a school bus',
     'long',
-    '12 metres',
-    ['12 metres', '12 centimetres', '1 metre', '120 metres'],
+    '12 meters',
+    ['12 meters', '12 centimeters', '1 meter', '120 meters'],
   ),
   (
     SceneObject.notebookPaper,
     'a sheet of notebook paper',
     'long',
-    '30 centimetres',
-    ['30 centimetres', '30 metres', '3 centimetres', '3 metres'],
+    '30 centimeters',
+    ['30 centimeters', '30 meters', '3 centimeters', '3 meters'],
   ),
   (
     SceneObject.marker,
     'a marker',
     'long',
-    '13 centimetres',
-    ['13 centimetres', '13 metres', '130 centimetres', '1 centimetre'],
+    '13 centimeters',
+    ['13 centimeters', '13 meters', '130 centimeters', '1 centimeter'],
   ),
 ];
 
-/// "20 metres" as centimetres, for drawing it to scale.
-int _centimetresIn(String length) {
+/// "20 meters" as centimeters, for drawing it to scale.
+int _centimetersIn(String length) {
   final [number, unit] = length.split(' ');
-  return int.parse(number) * (unit.startsWith('metre') ? 100 : 1);
+  return int.parse(number) * (unit.startsWith('meter') ? 100 : 1);
 }
 
 GeneratedQuestion estimateLength(Random rand) {
@@ -325,25 +325,25 @@ GeneratedQuestion estimateLength(Random rand) {
   // the object is drawn to scale beside something the kid knows, first to
   // settle the unit, then with a ruler along it. A wrong answer already
   // given is drawn at the same scale.
-  final lengthCm = _centimetresIn(answer);
-  final inMetres = lengthCm >= 100;
+  final lengthCm = _centimetersIn(answer);
+  final inMeters = lengthCm >= 100;
   ScaleSceneSpec scene({required bool showRuler}) => ScaleSceneSpec(
     object: drawing,
     lengthCm: lengthCm,
     tall: dimension == 'tall',
-    candidates: {for (final c in pool) c: _centimetresIn(c)},
+    candidates: {for (final c in pool) c: _centimetersIn(c)},
     showRuler: showRuler,
   );
   final thing = object.replaceFirst(RegExp('^an? '), 'the ');
   final steps = [
     WalkthroughStep(
-      prompt: inMetres
-          ? 'A metre is one big step. '
-                'Is $thing metres or centimetres $dimension?'
-          : 'A finger is 1 centimetre wide. '
-                'Is $thing metres or centimetres $dimension?',
-      answer: inMetres ? 'metres' : 'centimetres',
-      distractors: [if (inMetres) 'centimetres' else 'metres'],
+      prompt: inMeters
+          ? 'A meter is one big step. '
+                'Is $thing meters or centimeters $dimension?'
+          : 'A finger is 1 centimeter wide. '
+                'Is $thing meters or centimeters $dimension?',
+      answer: inMeters ? 'meters' : 'centimeters',
+      distractors: [if (inMeters) 'centimeters' else 'meters'],
       entry: StepEntry.choices,
       answerFormat: AnswerFormat.string,
       diagram: scene(showRuler: false),

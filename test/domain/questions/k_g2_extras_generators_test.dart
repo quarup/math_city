@@ -84,8 +84,8 @@ void main() {
             q.correctAnswer.contains('inch') ||
             q.correctAnswer.contains('foot') ||
             q.correctAnswer.contains('feet') ||
-            q.correctAnswer.contains('centimetre') ||
-            q.correctAnswer.contains('metre');
+            q.correctAnswer.contains('centimeter') ||
+            q.correctAnswer.contains('meter');
         expect(
           hasUnit,
           isTrue,
@@ -102,7 +102,7 @@ void main() {
       expect(doorways, isNotEmpty);
       for (final q in doorways) {
         expect(q.prompt, 'About how tall is a doorway?');
-        expect(q.explanation, ['Typically, a doorway is about 2 metres tall.']);
+        expect(q.explanation, ['Typically, a doorway is about 2 meters tall.']);
       }
     });
   });

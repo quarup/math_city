@@ -118,9 +118,9 @@ GeneratedQuestion percentIntro(Random rand) {
       ),
     WalkthroughStep(
       prompt: fullRows > 0 && rest > 0
-          ? 'Percent means out of 100. $tens and $rest more are shaded. '
+          ? 'Percent means out of 100. You counted $tens and $rest more. '
                 'What percent is that?'
-          : 'Percent means out of 100. $n out of 100 is what percent?',
+          : 'Percent means out of 100. What percent is $n out of 100?',
       answer: correct,
       distractors: _percentStepChoices(n, [
         100 - n, // the unshaded part
