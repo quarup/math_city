@@ -17,6 +17,13 @@ const _minus = '−'; // U+2212
 // Shared helpers
 // ─────────────────────────────────────────────────────────────────────────
 
+/// `5x`, `−3x`, and plain `x` or `−x` where the number would be 1.
+String _term(int k, String letter) => switch (k) {
+  1 => letter,
+  -1 => '$_minus$letter',
+  _ => '${_signed(k)}$letter',
+};
+
 String _signed(int n) => n >= 0 ? '$n' : '$_minus${-n}';
 
 /// Three distinct signed-integer-string distractors that differ from
@@ -879,18 +886,19 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
   if (actualA < 0) return addSubtractLinearExpressions(rand);
 
   final correct = actualB > 0
-      ? '${actualA}x + $actualB'
-      : '${actualA}x $_minus ${-actualB}';
+      ? '${_term(actualA, 'x')} + $actualB'
+      : '${_term(actualA, 'x')} $_minus ${-actualB}';
   // Both groups parenthesised so the two expressions read as parallel
   // units — parens on only the second looked like a typo.
-  final prompt2 = 'Simplify: (${a1}x + $b1) $op (${a2}x + $b2)';
+  final prompt2 =
+      'Simplify: (${_term(a1, 'x')} + $b1) $op (${_term(a2, 'x')} + $b2)';
   // Misconception distractors. The "didn't apply sign to constant"
   // distractor is the same as correct when isPlus, so use it only in
   // the subtraction branch.
   // A negative constant is written "2x − 3", never "2x + -3": that
   // reads as the right answer in another spelling.
   String linear(int a, int b) =>
-      b >= 0 ? '${_signed(a)}x + $b' : '${_signed(a)}x $_minus ${-b}';
+      b >= 0 ? '${_term(a, 'x')} + $b' : '${_term(a, 'x')} $_minus ${-b}';
   final candidatePool = <String>[
     if (!isPlus) linear(actualA, b1 + b2),
     // Combined x coefficients only (forgot to apply sign to a2).
@@ -913,7 +921,8 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
     for (final delta in <int>[i, -i]) {
       final na = actualA + delta;
       if (na < 1) continue;
-      final s = '${na}x ${actualB > 0 ? "+" : _minus} ${actualB.abs()}';
+      final s =
+          '${_term(na, 'x')} ${actualB > 0 ? "+" : _minus} ${actualB.abs()}';
       if (seen.add(s)) distractors.add(s);
       if (distractors.length >= 3) break;
     }
@@ -924,11 +933,14 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
   final problem = WorkLine(prompt2.replaceFirst('Simplify: ', ''));
-  final spread = '${a1}x + $b1 $_minus ${a2}x $_minus $b2';
+  final spread =
+      '${_term(a1, 'x')} + $b1 $_minus ${_term(a2, 'x')} $_minus $b2';
   // Once the minus is spread, that line stands in for the problem: the
   // board stays at four lines.
   final opened = [if (isPlus) problem else WorkLine(spread, mark: worked)];
-  final xDone = WorkLine('${a1}x $op ${a2}x = ${actualA}x', mark: worked);
+  final xSum =
+      '${_term(a1, 'x')} $op ${_term(a2, 'x')} = ${_term(actualA, 'x')}';
+  final xDone = WorkLine(xSum, mark: worked);
   final numbersDone = WorkLine(
     '$b1 $op $b2 = ${_signed(actualB)}',
     mark: worked,
@@ -936,23 +948,31 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
   final size = actualB.abs();
   final sign = actualB > 0 ? '+' : _minus;
   final lastWrong = <String>{
-    '${actualA}x ${actualB > 0 ? _minus : '+'} $size',
-    if (!isPlus) '${actualA}x + ${b1 + b2}' else '${actualA + size}x',
-    '${size}x $sign $actualA',
-    '${actualA + 1}x $sign $size',
+    '${_term(actualA, 'x')} ${actualB > 0 ? _minus : '+'} $size',
+    if (!isPlus)
+      '${_term(actualA, 'x')} + ${b1 + b2}'
+    else
+      _term(actualA + size, 'x'),
+    '${_term(size, 'x')} $sign $actualA',
+    '${_term(actualA + 1, 'x')} $sign $size',
   }..remove(correct);
   final steps = [
     if (!isPlus)
       WalkthroughStep(
-        prompt: 'You take away all of (${a2}x + $b2). What do you write?',
-        answer: '$_minus ${a2}x $_minus $b2',
-        distractors: ['$_minus ${a2}x + $b2', '+ ${a2}x + $b2'],
+        prompt:
+            'You take away all of (${_term(a2, 'x')} + $b2). '
+            'What do you write?',
+        answer: '$_minus ${_term(a2, 'x')} $_minus $b2',
+        distractors: [
+          '$_minus ${_term(a2, 'x')} + $b2',
+          '+ ${_term(a2, 'x')} + $b2',
+        ],
         entry: StepEntry.choices,
         answerFormat: AnswerFormat.string,
         diagram: WorkBoardSpec(
           lines: [
             problem,
-            WorkLine('${a1}x + $b1  ?', mark: asking),
+            WorkLine('${_term(a1, 'x')} + $b1  ?', mark: asking),
           ],
         ),
       ),
@@ -969,7 +989,10 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
       diagram: WorkBoardSpec(
         lines: [
           ...opened,
-          WorkLine('${a1}x $op ${a2}x = ?x', mark: asking),
+          WorkLine(
+            '${_term(a1, 'x')} $op ${_term(a2, 'x')} = ?x',
+            mark: asking,
+          ),
         ],
       ),
     ),
@@ -1016,7 +1039,7 @@ GeneratedQuestion addSubtractLinearExpressions(Random rand) {
     distractors: distractors.take(3).toList(),
     steps: steps,
     explanation: [
-      'Combine x terms: ${a1}x ${isPlus ? "+" : _minus} ${a2}x = ${actualA}x.',
+      'Combine x terms: $xSum.',
       'Combine constants: $b1 ${isPlus ? "+" : _minus} $b2 = $actualB.',
       'Result: $correct.',
     ],
@@ -1269,10 +1292,9 @@ GeneratedQuestion solveLinearEqOneSolution(Random rand) {
   final b = (c - a) * x + d;
   // Require b ≥ 1 so the prompt reads naturally (no negative constants).
   if (b < 1) return solveLinearEqOneSolution(rand);
-  final prompt = 'Solve for x: ${a}x + $b = ${c}x + $d';
+  final prompt = 'Solve for x: ${_term(a, 'x')} + $b = ${_term(c, 'x')} + $d';
   final correct = '$x';
   // Coefficient after moving cx across: shown bare when it is 1.
-  final coeff = a - c == 1 ? '' : '${a - c}';
   final candidates = <String>[
     // Misconception: divided d by a.
     '${d ~/ (a == 0 ? 1 : a)}',
@@ -1286,13 +1308,13 @@ GeneratedQuestion solveLinearEqOneSolution(Random rand) {
   // negative), then the number on that side, then divide.
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
-  final equation = WorkLine('${a}x + $b = ${c}x + $d');
+  final equation = WorkLine('${_term(a, 'x')} + $b = ${_term(c, 'x')} + $d');
   final xOnLeft = a > c;
   final small = xOnLeft ? c : a;
   final big = xOnLeft ? a : c;
   final left = big - small;
-  final smallTerm = small == 1 ? 'x' : '${small}x';
-  final term = left == 1 ? 'x' : '${left}x';
+  final smallTerm = _term(small, 'x');
+  final term = _term(left, 'x');
   final product = left * x;
   final collected = WorkLine(
     xOnLeft ? '$term + $b = $d' : '$b = $term + $d',
@@ -1360,6 +1382,7 @@ GeneratedQuestion solveLinearEqOneSolution(Random rand) {
       ),
   ];
 
+  final xLeft = _term(a - c, 'x');
   return GeneratedQuestion(
     conceptId: 'solve_linear_eq_one_solution',
     prompt: prompt,
@@ -1369,8 +1392,8 @@ GeneratedQuestion solveLinearEqOneSolution(Random rand) {
     explanation: [
       // Full walkthrough even when a−c == 1 — the collapsed one-liner
       // ("x = 6.") restated the answer without teaching the two moves.
-      'Subtract ${c}x from both sides: ${coeff}x + $b = $d.',
-      'Subtract $b from both sides: ${coeff}x = ${d - b}.',
+      'Subtract ${_term(c, 'x')} from both sides: $xLeft + $b = $d.',
+      'Subtract $b from both sides: $xLeft = ${d - b}.',
       if (a - c != 1) 'Divide by ${a - c}: x = ${d - b} ÷ ${a - c} = $x.',
     ],
   );
@@ -1703,7 +1726,7 @@ GeneratedQuestion solveLinearEqWithDistribCollect(Random rand) {
   final c = rand.nextInt(7) + 1; // 1..7
   // d = a·x + a·b + c·x = (a + c)·x + a·b
   final d = (a + c) * x + a * b;
-  final prompt = 'Solve for x: $a(x + $b) + ${c}x = $d';
+  final prompt = 'Solve for x: $a(x + $b) + ${_term(c, 'x')} = $d';
   final correct = '$x';
 
   final candidates = <String>[
@@ -1719,13 +1742,19 @@ GeneratedQuestion solveLinearEqWithDistribCollect(Random rand) {
   // divide.
   const asking = DiagramMark.asking;
   const worked = DiagramMark.worked;
-  final equation = WorkLine('$a(x + $b) + ${c}x = $d');
+  final equation = WorkLine('$a(x + $b) + ${_term(c, 'x')} = $d');
   final product = a * b;
   final coeff = a + c;
   final rest = d - product;
-  final cTerm = c == 1 ? 'x' : '${c}x';
-  final expanded = WorkLine('${a}x + $product + $cTerm = $d', mark: worked);
-  final collected = WorkLine('${coeff}x + $product = $d', mark: worked);
+  final cTerm = _term(c, 'x');
+  final expanded = WorkLine(
+    '${_term(a, 'x')} + $product + $cTerm = $d',
+    mark: worked,
+  );
+  final collected = WorkLine(
+    '${_term(coeff, 'x')} + $product = $d',
+    mark: worked,
+  );
   final steps = [
     WalkthroughStep(
       prompt: 'Multiply both parts inside by $a. What is $a × $b?',
@@ -1735,12 +1764,12 @@ GeneratedQuestion solveLinearEqWithDistribCollect(Random rand) {
       diagram: WorkBoardSpec(
         lines: [
           equation,
-          WorkLine('${a}x + ? + $cTerm = $d', mark: asking),
+          WorkLine('${_term(a, 'x')} + ? + $cTerm = $d', mark: asking),
         ],
       ),
     ),
     WalkthroughStep(
-      prompt: 'Put ${a}x and $cTerm together. How many x is that?',
+      prompt: 'Put ${_term(a, 'x')} and $cTerm together. How many x is that?',
       answer: '$coeff',
       distractors: stepDistractors([a * c, a, coeff + product], answer: coeff),
       diagram: WorkBoardSpec(
@@ -1764,7 +1793,7 @@ GeneratedQuestion solveLinearEqWithDistribCollect(Random rand) {
           equation,
           expanded,
           collected,
-          WorkLine('${coeff}x = ?', mark: asking),
+          WorkLine('${_term(coeff, 'x')} = ?', mark: asking),
         ],
       ),
     ),
@@ -1778,7 +1807,7 @@ GeneratedQuestion solveLinearEqWithDistribCollect(Random rand) {
           equation,
           expanded,
           collected,
-          WorkLine('${coeff}x = $rest', mark: worked),
+          WorkLine('${_term(coeff, 'x')} = $rest', mark: worked),
           const WorkLine('x = ?', mark: asking),
         ],
       ),
@@ -1792,9 +1821,9 @@ GeneratedQuestion solveLinearEqWithDistribCollect(Random rand) {
     distractors: _intDistractors(x, candidates, rand),
     steps: steps,
     explanation: [
-      'Distribute: ${a}x + ${a * b} + ${c}x = $d.',
-      'Combine x terms: ${a + c}x + ${a * b} = $d.',
-      'Subtract ${a * b}: ${a + c}x = ${d - a * b}.',
+      'Distribute: ${_term(a, 'x')} + ${a * b} + ${_term(c, 'x')} = $d.',
+      'Combine x terms: ${_term(a + c, 'x')} + ${a * b} = $d.',
+      'Subtract ${a * b}: ${_term(a + c, 'x')} = ${d - a * b}.',
       'Divide by ${a + c}: x = $x.',
     ],
   );
@@ -2231,7 +2260,7 @@ GeneratedQuestion solveSystemElimination(Random rand) {
       diagram: WorkBoardSpec(
         lines: [
           ...equations,
-          WorkLine('${coeff}x = ?', mark: asking),
+          WorkLine('${_term(coeff, 'x')} = ?', mark: asking),
         ],
       ),
     ),
@@ -2244,7 +2273,7 @@ GeneratedQuestion solveSystemElimination(Random rand) {
       diagram: WorkBoardSpec(
         lines: [
           ...equations,
-          WorkLine('${coeff}x = $total', mark: worked),
+          WorkLine('${_term(coeff, 'x')} = $total', mark: worked),
           const WorkLine('x = ?', mark: asking),
         ],
       ),
@@ -2310,8 +2339,11 @@ GeneratedQuestion solveSystemElimination(Random rand) {
     distractors: _stringDistractors(correct, candidates, x, y),
     steps: steps,
     explanation: [
-      'Add the equations: ${a + d}x = ${c1 + c2}, so x = $x.',
-      'Substitute x = $x back: ${b}y = ${c1 - a * x}, so y = $y.',
+      'Add the equations: ${_term(a + d, 'x')} = ${c1 + c2}, so x = $x.',
+      if (b == 1)
+        'Substitute x = $x back: y = $y.'
+      else
+        'Substitute x = $x back: ${_term(b, 'y')} = ${c1 - a * x}, so y = $y.',
       'Answer: $correct.',
     ],
     answerFormat: AnswerFormat.string,

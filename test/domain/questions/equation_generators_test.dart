@@ -196,18 +196,18 @@ void main() {
   group('add_subtract_linear_expressions', () {
     test('answer is (a1±a2)x + (b1±b2)', () {
       final re = RegExp(
-        r'^Simplify: \((\d+)x \+ (\d+)\) ([+−]) \((\d+)x \+ (\d+)\)$',
+        r'^Simplify: \((\d*)x \+ (\d+)\) ([+−]) \((\d*)x \+ (\d+)\)$',
       );
       // Answer shape: NX + N or NX − N. Coefficient always positive.
-      final ansRe = RegExp(r'^(\d+)x ([+−]) (\d+)$');
+      final ansRe = RegExp(r'^(\d*)x ([+−]) (\d+)$');
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'add_subtract_linear_expressions', i);
         final m = re.firstMatch(q.prompt);
         expect(m, isNotNull, reason: q.prompt);
-        final a1 = int.parse(m!.group(1)!);
+        final a1 = _times(m!.group(1)!);
         final b1 = int.parse(m.group(2)!);
         final op = m.group(3)!;
-        final a2 = int.parse(m.group(4)!);
+        final a2 = _times(m.group(4)!);
         final b2 = int.parse(m.group(5)!);
         final isPlus = op == '+';
         final expectedA = a1 + (isPlus ? a2 : -a2);
@@ -217,7 +217,7 @@ void main() {
         expect(expectedB, isNot(0));
         final am = ansRe.firstMatch(q.correctAnswer);
         expect(am, isNotNull, reason: q.correctAnswer);
-        expect(int.parse(am!.group(1)!), expectedA);
+        expect(_times(am!.group(1)!), expectedA);
         if (expectedB > 0) {
           expect(am.group(2), '+');
           expect(int.parse(am.group(3)!), expectedB);
@@ -288,15 +288,15 @@ void main() {
   group('solve_linear_eq_one_solution', () {
     test('answer x satisfies ax + b = cx + d; a != c', () {
       final re = RegExp(
-        r'^Solve for x: (\d+)x \+ (\d+) = (\d+)x \+ (\d+)$',
+        r'^Solve for x: (\d*)x \+ (\d+) = (\d*)x \+ (\d+)$',
       );
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'solve_linear_eq_one_solution', i);
         final m = re.firstMatch(q.prompt);
         expect(m, isNotNull, reason: q.prompt);
-        final a = int.parse(m!.group(1)!);
+        final a = _times(m!.group(1)!);
         final b = int.parse(m.group(2)!);
-        final c = int.parse(m.group(3)!);
+        final c = _times(m.group(3)!);
         final d = int.parse(m.group(4)!);
         expect(a, isNot(c));
         final x = int.parse(q.correctAnswer);
@@ -447,7 +447,7 @@ void main() {
   group('solve_linear_eq_with_distrib_collect', () {
     test('answer x satisfies a(x + b) + cx = d', () {
       final re = RegExp(
-        r'^Solve for x: (\d+)\(x \+ (\d+)\) \+ (\d+)x = (\d+)$',
+        r'^Solve for x: (\d+)\(x \+ (\d+)\) \+ (\d*)x = (\d+)$',
       );
       for (var i = 0; i < _iterations; i++) {
         final q = _gen(registry, 'solve_linear_eq_with_distrib_collect', i);
@@ -455,7 +455,7 @@ void main() {
         expect(m, isNotNull, reason: q.prompt);
         final a = int.parse(m!.group(1)!);
         final b = int.parse(m.group(2)!);
-        final c = int.parse(m.group(3)!);
+        final c = _times(m.group(3)!);
         final d = int.parse(m.group(4)!);
         final x = int.parse(q.correctAnswer);
         expect(a * (x + b) + c * x, d);
@@ -544,3 +544,6 @@ int _evalMxPlusB(String rhs, int x) {
   final b = int.parse(m.group(3)!);
   return slope * x + (op == '+' ? b : -b);
 }
+
+/// The number in front of x: plain "x" is one of it.
+int _times(String written) => written.isEmpty ? 1 : int.parse(written);
